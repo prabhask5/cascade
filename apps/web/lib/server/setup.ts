@@ -11,7 +11,7 @@ import {
 import { DecryptError } from "./crypto";
 import { ApiError } from "./http";
 import { clearLockout } from "./lockout";
-import { hashPin, isValidPin, PIN_MIN, shapeOf } from "./pin";
+import { hashPin, isValidPin, shapeOf } from "./pin";
 import { adminClient, decodeJwt, statelessClient } from "./supabase";
 import { normalizeSupabaseUrl } from "./url";
 
@@ -66,7 +66,7 @@ export function setupState(): SetupState {
 
 // ── the connection ─────────────────────────────────────────────────────────
 export interface Check {
-  id: "url" | "auth" | "rest" | "service";
+  id: "url" | "auth" | "rest" | "service" | "postgres";
   label: string;
   ok: boolean;
   message: string;
@@ -193,6 +193,7 @@ export async function saveConnection(input: {
   anon_key?: string;
   service_role_key?: string;
   database_url?: string;
+  check_only?: boolean;
 }): Promise<{ ok: boolean; checks: Check[] }> {
   const now = getConfig();
   const candidate = {
@@ -216,7 +217,7 @@ export async function saveConnection(input: {
       await pg.end().catch(() => {});
     } catch (err) {
       checks.push({
-        id: "rest",
+        id: "postgres",
         label: "Postgres connection",
         ok: false,
         message: `Could not connect to Postgres: ${err instanceof Error ? err.message : "unknown error"}.`,
@@ -224,7 +225,7 @@ export async function saveConnection(input: {
     }
   }
   const ok = checks.every((check) => check.ok);
-  if (ok) {
+  if (ok && !input.check_only) {
     const stored = readStoredConfig();
     const url = normalizeSupabaseUrl(candidate.url);
     // Another Supabase is another database: its schema has not been seen yet.
@@ -384,7 +385,7 @@ export async function migrate(): Promise<MigrateOutcome> {
     schemaVersion: version ?? 0,
     error:
       version === null
-        ? "Cascade's tables were not found. Run the SQL in your Supabase SQL editor, then check again."
+        ? "Cascade’s tables were not found. Run the SQL in your Supabase SQL editor, then check again."
         : `The database is at schema version ${version}; version ${LATEST_SCHEMA_VERSION} is needed. Run the SQL again.`,
   });
 }
@@ -460,8 +461,8 @@ async function endEverySession(
 
 export function pinProblem(pin: string, confirm: string): string | null {
   if (!isValidPin(pin))
-    return `A pin is ${PIN_MIN} or more digits, or a phrase of ${PIN_MIN} or more characters.`;
-  if (pin !== confirm) return "The two pins are not the same.";
+    return "A PIN is 6 to 12 digits.";
+  if (pin !== confirm) return "The two PINs are not the same.";
   return null;
 }
 
@@ -471,7 +472,7 @@ export async function createPin(pin: string, confirm: string): Promise<void> {
   if (c.stage === "connect" || c.stage === "database")
     throw new ApiError("bad_request", "Finish connecting the database first.");
   if (c.stage === "complete")
-    throw new ApiError("forbidden", "A pin is already set. Change it in Settings.");
+    throw new ApiError("forbidden", "There is a PIN already. Change it in Sources.");
   const problem = pinProblem(pin, confirm);
   if (problem) throw new ApiError("bad_request", problem);
 

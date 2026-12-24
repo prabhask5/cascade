@@ -1,29 +1,27 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getConfig } from "@/lib/server/config";
 import { AUTH_COOKIE } from "@/lib/server/cookies";
-import { demoOnly } from "@/lib/server/mode";
 
 /**
- * Which page a visitor may open, and the Content-Security-Policy of every page and API
- * answer (the other headers are in next.config.ts, on every file too).
+ * Which page a visitor may open, and the Content-Security-Policy of every page and API answer
+ * (the other headers are in next.config.ts, on every file too).
  *
- *  - The demo and the design's screens are always open: they hold nothing of the owner's.
- *  - In demo-only mode every other page leads to the demo, and no API answers but health.
+ *  - The demo is always open: it holds nothing of the owner's.
  *  - Before setup is finished every page leads to /setup.
  *  - After it, a browser without a session cookie is led to /signin.
  *
- * Only the presence of the cookie is looked at, so that a page never waits on the network;
- * the pages hold no data, and the data is guarded by its own checks.
+ * Only the presence of the cookie is looked at, so that a page never waits on the network; the
+ * pages hold no data, and the data is guarded by its own checks.
  */
 export function proxy(req: NextRequest) {
-  // The API may be called from any origin by a client that sends its own token (spec 22).
-  // `*` and no credentials: a browser on another origin can never make it send a cookie.
+  // The API may be called from any origin by a client that sends its own token. `*` and no
+  // credentials: a browser on another origin can never make it send a cookie.
   if (req.nextUrl.pathname.startsWith("/api/v1/")) {
     const res = req.method === "OPTIONS" ? new NextResponse(null, { status: 204 }) : route(req);
     res.headers.set("Access-Control-Allow-Origin", "*");
     res.headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
-    res.headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
-    res.headers.set("Access-Control-Expose-Headers", "X-Cascade-Map, X-Cascade-Map-Count, Retry-After");
+    res.headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type, Range");
+    res.headers.set("Access-Control-Expose-Headers", "Content-Range, Retry-After");
     res.headers.set("Access-Control-Max-Age", "600");
     return withPolicy(res);
   }
@@ -32,35 +30,21 @@ export function proxy(req: NextRequest) {
 
 function route(req: NextRequest): NextResponse {
   const { pathname } = req.nextUrl;
-  const demo = pathname === "/demo" || pathname === "/design" || pathname.startsWith("/design/");
-  const to = (path: string, next?: string) => {
+  if (pathname === "/demo" || pathname.startsWith("/api/") || pathname.startsWith("/art/"))
+    return NextResponse.next();
+  const to = (path: string) => {
     const url = req.nextUrl.clone();
     url.pathname = path;
-    url.search = next ? `?next=${encodeURIComponent(next)}` : "";
+    url.search = "";
     return NextResponse.redirect(url);
   };
-
-  if (demoOnly()) {
-    if (demo || pathname === "/api/v1/health") return NextResponse.next();
-    if (pathname.startsWith("/api/")) {
-      return NextResponse.json(
-        { error: { code: "demo_only", message: "This instance serves only the demo." } },
-        { status: 404 },
-      );
-    }
-    return to("/demo");
-  }
-  if (demo || pathname.startsWith("/api/")) return NextResponse.next();
-
-  if (!configured()) return pathname === "/setup" ? NextResponse.next() : to("/setup");
+  const setup = pathname === "/setup";
+  if (!configured()) return setup ? NextResponse.next() : to("/setup");
   const signedIn = req.cookies.has(AUTH_COOKIE);
-  if (pathname === "/setup") return to(signedIn ? "/" : "/signin");
+  // Setup's last pages (what do you like, filling the library) are the owner's, signed in.
+  if (setup) return signedIn ? NextResponse.next() : to("/signin");
   if (pathname === "/signin") return signedIn ? to("/") : NextResponse.next();
-  if (!signedIn) {
-    const asked = pathname + req.nextUrl.search;
-    return to("/signin", asked === "/" ? undefined : asked);
-  }
-  return NextResponse.next();
+  return signedIn ? NextResponse.next() : to("/signin");
 }
 
 function configured(): boolean {
@@ -80,8 +64,8 @@ function configured(): boolean {
 function withPolicy(res: NextResponse): NextResponse {
   let supabase = "";
   try {
-    const url = demoOnly() ? null : getConfig().supabaseUrl;
-    if (url) supabase = ` ${new URL(url).origin} ${new URL(url).origin.replace(/^http/, "ws")}`;
+    const url = getConfig().supabaseUrl;
+    if (url) supabase = ` ${new URL(url).origin.replace(/^http/, "ws")}`;
   } catch {
     // No Supabase to name.
   }
@@ -93,6 +77,7 @@ function withPolicy(res: NextResponse): NextResponse {
       `script-src 'self' 'unsafe-inline'${dev}`,
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob:",
+      "media-src 'self' blob:",
       "font-src 'self'",
       `connect-src 'self'${supabase}`,
       "worker-src 'self' blob:",
