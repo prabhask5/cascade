@@ -38,7 +38,18 @@ interface Listed {
   content_file?: string;
   rating?: number;
   series?: string;
+  /** Pages that gather a series of tales, by their links. */
+  hubs?: string[];
+  created_at?: string;
 }
+
+/** "antimemetics-division-hub" as it is said: Antimemetics Division. */
+const seriesOf = (hubs: string[] | undefined): string | null => {
+  const hub = hubs?.map((h) => h.split("/").at(-1) ?? "").find((h) => /-(hub|series|canon)(-page)?$/.test(h));
+  if (!hub) return null;
+  const words = hub.replace(/-(hub|series|canon)(-page)?$/, "").split("-").filter(Boolean);
+  return words.map((w) => (w[0]?.toUpperCase() ?? "") + w.slice(1)).join(" ") || null;
+};
 
 /** What an index lists, as rows of the catalogue. */
 export function rowsOf(kind: ScpKind, index: Record<string, Listed>): CatalogueRow[] {
@@ -47,7 +58,8 @@ export function rowsOf(kind: ScpKind, index: Record<string, Listed>): CatalogueR
     .filter((a) => a.link && a.content_file)
     .map((a) => ({
       key: `scp:${a.link}`, kind,
-      list: a.series ?? null,
+      list: a.series ?? (kind === "tale" ? seriesOf(a.hubs) : null),
+      written_at: a.created_at && !Number.isNaN(Date.parse(a.created_at)) ? new Date(a.created_at).toISOString() : null,
       title: squash(kind === "scp" ? (a.scp ?? a.title ?? a.link) : (a.title ?? a.link)) || (a.link as string),
       author: squash(a.creator) || null,
       class: kind === "scp" ? className(a.tags) : null,

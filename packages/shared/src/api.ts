@@ -363,6 +363,13 @@ export const catalogueEntrySchema = z.object({
   blurb: z.string().nullable(),
 });
 export type CatalogueEntry = z.infer<typeof catalogueEntrySchema>;
+export const seriesSchema = z.object({
+  /** The series it belongs to, when the library knows one. */
+  series: z.string().nullable(),
+  /** The next part of it that is not finished or removed. */
+  next: catalogueEntrySchema.nullable(),
+});
+export type Series = z.infer<typeof seriesSchema>;
 export const catalogueSchema = z.object({ entries: z.array(catalogueEntrySchema) });
 const countSchema = z.object({ all: z.number().int(), classes: z.record(z.string(), z.number().int()) });
 export const catalogueCountsSchema = z.object({ counts: z.record(z.string(), countSchema) });
@@ -513,6 +520,7 @@ export const ROUTES: readonly Route[] = [
   { method: "GET", path: "/table", summary: "What is on the table now, the newest deal first.", auth: "owner", response: tableSchema },
   { method: "POST", path: "/table/deal", summary: "Deal more, of everything by the widths or of one kind.", auth: "owner", request: dealRequestSchema, response: dealResponseSchema },
   { method: "GET", path: "/items/{id}", summary: "One item with its clean text. Fetched again if it was put away.", auth: "owner", response: itemWithBody },
+  { method: "GET", path: "/items/{id}/next", summary: "The series a tale belongs to, and its next part.", auth: "owner", response: seriesSchema },
   { method: "POST", path: "/items/bodies", summary: "The texts of many items at once, for keeping on a device.", auth: "owner", request: bodiesRequestSchema, response: bodiesResponseSchema },
   { method: "GET", path: "/pictures/{hash}", summary: "A picture of a text, through this server.", auth: "cookie", type: "image/*" },
   { method: "GET", path: "/sync", summary: "Everything that changed after a number.", auth: "owner", query: syncQuerySchema, response: changesSchema },

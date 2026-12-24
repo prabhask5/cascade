@@ -178,7 +178,7 @@ export function SignalStrip() {
             <div className="strip-sea" aria-hidden><Water period={65} amplitude={3} height={40} width={100} seconds={16} top={54} fill="color-mix(in srgb, var(--deep) 60%, #8FA8E6)" /></div>
             <Boat scale={0.85} />
             <svg className="anchor" width="60" height="60" viewBox="0 0 60 60" fill="none" aria-hidden><path d="M40 12 V34" stroke="currentColor" strokeWidth="2" strokeDasharray="3 3" /><path d="M33 32 a7 7 0 0 0 14 0" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg>
-            <div><strong>No signal</strong><span>{count(stories, "story", "stories")} and {count(episodes, "episode", "episodes")} are here.</span></div>
+            <div><strong>No signal</strong><span>{count(stories, "story", "stories")}{episodes ? ` and ${count(episodes, "episode", "episodes")}` : ""} {stories + episodes === 1 ? "is" : "are"} here.</span></div>
           </>
         ) : (
           <>
@@ -193,4 +193,4 @@ export function SignalStrip() {
 }
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const online = (sent: number, fresh: number) =>
-  sent && fresh ? `${sent} finished ${sent === 1 ? "thing" : "things"} sent, ${fresh} new ${fresh === 1 ? "one" : "ones"} here.` : sent ? `${count(sent, "thing", "things")} you did sent.` : fresh ? `${fresh} new ${fresh === 1 ? "one" : "ones"} here.` : "Everything is up to date.";
+  sent && fresh ? `${sent} finished ${sent === 1 ? "thing" : "things"} sent, ${fresh} new ${fresh === 1 ? "one" : "ones"} here.` : sent ? `Sent ${count(sent, "thing", "things")} you did.` : fresh ? `${fresh} new ${fresh === 1 ? "one" : "ones"} here.` : "Everything is up to date.";

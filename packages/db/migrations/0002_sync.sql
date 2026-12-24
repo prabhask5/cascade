@@ -255,6 +255,23 @@ returns jsonb language sql stable as $fn$
   ) r;
 $fn$;
 
+-- The tale after this one in its series, by when they were written; not one that is done with.
+create or replace function public.cr_next(owner uuid, of_key text)
+returns jsonb language sql stable as $fn$
+  select jsonb_build_object('series', c.list, 'next', (
+    select to_jsonb(r) from (
+      select n.key, n.kind, n.list, n.title, n.author, n.class, n.url, n.words,
+             i.id as item_id, s.state, s.finished_at, s.at, i.minutes, i.blurb
+      from public.cr_catalogue n
+      left join public.cr_items i on i.key = n.key and i.user_id = owner
+      left join public.cr_states s on s.item_id = i.id
+      where n.kind = 'tale' and n.list = c.list and n.key <> c.key and n.written_at > c.written_at
+        and coalesce(s.state, '') not in ('finished', 'removed')
+      order by n.written_at, n.key limit 1
+    ) r))
+  from public.cr_catalogue c where c.key = of_key;
+$fn$;
+
 create or replace function public.cr_catalogue_counts()
 returns jsonb language sql stable as $fn$
   select coalesce(jsonb_object_agg(kind, jsonb_build_object('all', n, 'classes', classes)), '{}') from (
@@ -272,7 +289,7 @@ begin
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated, service_role', f);
   end loop;
-  foreach f in array array['cr_deal(uuid, uuid[], boolean)', 'cr_ready(uuid)', 'cr_pick(uuid, text, text, text, int)', 'cr_search(uuid, text, text, text, text, text, int)', 'cr_catalogue_counts()'] loop
+  foreach f in array array['cr_deal(uuid, uuid[], boolean)', 'cr_ready(uuid)', 'cr_pick(uuid, text, text, text, int)', 'cr_search(uuid, text, text, text, text, text, int)', 'cr_next(uuid, text)', 'cr_catalogue_counts()'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
     execute format('grant execute on function public.%s to service_role', f);
   end loop;

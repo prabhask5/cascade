@@ -25,7 +25,7 @@ export interface PlayerHooks {
   listen: (number: number) => Listen | undefined;
   place: (number: number, second: number, duration: number) => void;
   heard: (number: number) => void;
-  device: string;
+  device: () => string;
 }
 
 const EVERY = 5000;
@@ -98,7 +98,7 @@ export class Player {
     const furthest = listen?.furthest ?? 0;
     this.live.set({
       episode, second, duration: known, playing: false, waiting: false, trouble: null,
-      ask: listen && !listen.heard && listen.device !== this.hooks.device && furthest - second > ASK_OVER ? { here: second, there: furthest } : null,
+      ask: listen && !listen.heard && listen.device !== this.hooks.device() && furthest - second > ASK_OVER ? { here: second, there: furthest } : null,
     });
     const address = (await this.hooks.file(episode.number)) ?? this.hooks.away(episode.number);
     if (mine !== this.loading) return;

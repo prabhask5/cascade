@@ -4,6 +4,7 @@ import { deal as dealHand, type Kind, type Widths } from "@cascade/shared";
 import type { Body, CatalogueEntry, Item, ItemKind } from "@cascade/shared/api";
 import { requireConfig } from "./config";
 import type { Picture } from "./clean";
+import { artAhead } from "./art";
 import { ApiError } from "./http";
 import { RemoteError } from "./net";
 import { adminClient } from "./supabase";
@@ -45,7 +46,8 @@ export async function keep(made: Made): Promise<string> {
   const user_id = owner();
   const inserted = await db.from("cr_items").upsert({ ...item, user_id }, { onConflict: "user_id,key", ignoreDuplicates: true }).select("id");
   let id = check(inserted, "keep an item")[0]?.id as string | undefined;
-  if (!id) {
+  if (id) artAhead(made.art);
+  else {
     const found = await db.from("cr_items").select("id").eq("user_id", user_id).eq("key", made.key).single();
     id = check(found, "find an item").id as string;
   }

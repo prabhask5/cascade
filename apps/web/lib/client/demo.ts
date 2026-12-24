@@ -9,7 +9,7 @@ type Sample = [kind: ItemKind, title: string, label: string, blurb: string, minu
 const SAMPLES: Sample[] = [
   ["wiki", "Blood Falls", "Wikipedia", "A glacier in Antarctica that pours out rust-red water.", 6, "b-wiki", "<p>At the edge of Taylor Glacier, in one of the driest valleys on Earth, a slow red stream runs out of the ice and stains it all the way down to the lake below.</p><p>The geologist Griffith Taylor found it in 1911, and the colour was first put down to red algae. It is iron. Salty water trapped under the glacier carries it dissolved, and it rusts the moment it meets the air.</p><h2>Life without light</h2><p>That water has been sealed away for more than a million years.</p>"],
   ["scp", "SCP-1772", "SCP page, Safe", "A pocket dictionary with flaws no other printing has.", 5, "b-scp", '<details open><summary>Special containment procedures</summary><p>SCP-1772 is kept in a locked plexiglass box in the High-Value Documents section of the Site-19 Archives.</p></details><p><strong>Description.</strong> SCP-1772 is a copy of the 1983 edition of the ███████-███████ Pocket Spanish-English Dictionary, though it has been discovered to have flaws not present in any printings released by the publisher.</p>'],
-  ["tale", "Introductory Antimemetics", "SCP tale by qntm", "", 14, "f-tale1", "<p>[The story’s own text goes here. A tale is set like a short story: larger margins, no containment box, no class, its author first.]</p>"],
+  ["tale", "Introductory Antimemetics", "SCP tale by qntm", "", 14, "f-tale1", "<p>[The story’s own text goes here. A tale is set like a short story: larger margins, no containment box, no class, its author first, and the next part of the same series offered at the end.]</p>"],
   ["wiki", "The Emu War", "Wikipedia", "In 1932 Australia sent soldiers against emus. The emus did well.", 7, "f-emu", "<p>In late 1932, farmers in Western Australia were losing their wheat to some twenty thousand emus. The army sent soldiers with two machine guns.</p><p>The birds scattered into small groups, ran fast, and took a great deal of stopping. After about a month the soldiers were called home.</p>"],
   ["feed", "The last lighthouse keeper’s log", "Slow Signals", "", 9, "f-feed1"],
   ["wiki", "Toynbee tiles", "Wikipedia", "Messages pressed into city streets, and nobody is sure by whom.", 5, "f-tiles"],
@@ -84,6 +84,10 @@ export function demoApp(): App {
       if (path.startsWith("/catalogue/fetch")) {
         const found = itemOf(SAMPLES[(body as { key: string }).key.includes("scp-") ? 6 : 2] as Sample, 300 + more++);
         return wait({ item: found, body: { id: found.id, html: found.html, words: 100 } } as T);
+      }
+      if (path.endsWith("/next")) {
+        const mine = path.includes(id(3));
+        return { series: mine ? "Antimemetics Division" : null, next: mine ? entry("scp:unforgettable", "tale", "Unforgettable, That’s What You Are", { author: "qntm", minutes: 12 }) : null } as T;
       }
       if (path.startsWith("/catalogue")) {
         const asked = new URLSearchParams(path.split("?")[1]);

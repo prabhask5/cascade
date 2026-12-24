@@ -22,9 +22,10 @@ export interface CatalogueRow {
   file: string | null;
   words: number | null;
   rating: number | null;
+  written_at: string | null;
 }
 const row = (title: string, list: string): CatalogueRow => ({
-  key: `wiki:${title}`, kind: "wiki", list, title, author: null, class: null, url: pageUrl(title), file: null, words: null, rating: null,
+  key: `wiki:${title}`, kind: "wiki", list, title, author: null, class: null, url: pageUrl(title), file: null, words: null, rating: null, written_at: null,
 });
 
 /** Names that are lists or overviews rather than something to read. */

@@ -1,6 +1,6 @@
 // The reader. The card grows into the page and shrinks back into it; the text writes itself in
 // if it had to be fetched; the place is kept to the line; "Done with it" is always in reach.
-import type { CatalogueEntry, Item } from "@cascade/shared/api";
+import type { CatalogueEntry, Item, Series } from "@cascade/shared/api";
 import { type CSSProperties, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { artUrl } from "@/lib/client/art";
 import { close, onLeave, useApp, useStore, useView } from "@/lib/client/go";
@@ -46,6 +46,7 @@ export function Reader() {
   const [place, setPlace] = useState(item?.place ?? 0);
   const [sizing, setSizing] = useState(false);
   const signal = useView((v) => v.signal);
+  const series = useSeries(item);
 
   // ── its text ─────────────────────────────────────────────────────────────
   const key = id ?? entry?.key ?? "";
@@ -225,14 +226,14 @@ export function Reader() {
           <article className="reader-page">
             {kind !== "scp" && <p className="from">{[item?.label.replace(/ by .+$/, "") ?? { tale: "SCP tale", group: "SCP group piece", wiki: "Wikipedia", scp: "", feed: "" }[kind], minutes && `${minutes} min`].filter(Boolean).join(", ")}</p>}
             <h1 style={{ "--name": `${size(title, look.size)}px` } as CSSProperties}>{title}</h1>
-            <Tags item={item} />
+            <Tags item={item} series={series.series} />
             {trouble ? (
               <Trouble message={trouble} signal={signal} later={item && item.state !== "later" ? () => app.later(item.id) : null} again={() => setTries((n) => n + 1)} />
             ) : html ? (
               <>
                 <Prose html={html} at={prose} />
+                <NextPart next={series.next} />
                 <Credit item={item} />
-                <Another item={item} />
               </>
             ) : slow ? (
               <div className="bones-text" role="status" aria-label="Fetching its text">
@@ -279,13 +280,14 @@ const Prose = memo(function Prose({ html, at }: { html: string; at: React.RefObj
   return <div className="prose" ref={at} dangerouslySetInnerHTML={{ __html: html }} />;
 });
 
-function Tags({ item }: { item: Item | null }) {
+function Tags({ item, series }: { item: Item | null; series: string | null }) {
   if (!item || (item.kind !== "scp" && item.kind !== "tale" && item.kind !== "group")) return null;
   return (
     <div className="tags">
       {item.class && <span style={{ background: `var(--${CLASS_COLOUR[item.class] ?? "sheet"})` }}>{item.class}</span>}
       {item.kind === "scp" && <span style={{ background: "var(--rose)" }}>SCP page</span>}
       {item.author && <span style={{ background: "var(--sheet)" }}>by {item.author}</span>}
+      {series && <span style={{ background: "var(--lil)" }}>{series}</span>}
     </div>
   );
 }
@@ -299,31 +301,30 @@ function Credit({ item }: { item: Item | null }) {
   );
 }
 
-/** At the end of a tale: something else by its author, if the library has it. */
-function Another({ item }: { item: Item | null }) {
+/** The series a tale belongs to, and its next part: known only with signal. */
+function useSeries(item: Item | null): Series {
   const app = useApp();
-  const [next, setNext] = useState<CatalogueEntry | null>(null);
-  const author = item?.kind === "tale" ? item.author : null;
-  const title = item?.title;
+  const [found, setFound] = useState<Series>(NO_SERIES);
+  const id = item?.kind === "tale" ? item.id : null;
   useEffect(() => {
-    if (!author || !app.view.value.signal || app.backend.demo) return;
+    if (!id || !app.view.value.signal) return;
     let live = true;
-    app.backend.call<{ entries: CatalogueEntry[] }>("GET", `/catalogue?kind=tale&limit=30&q=${encodeURIComponent(author)}`).then(
-      ({ entries }) => {
-        const others = entries.filter((e) => e.author === author && e.title !== title && e.state !== "finished" && e.state !== "removed");
-        if (live) setNext(others[(title?.length ?? 0) % Math.max(1, others.length)] ?? null);
-      },
-      () => {},
-    );
+    app.backend.call<Series>("GET", `/items/${id}/next`).then((s) => live && setFound(s), () => {});
     return () => void (live = false);
-  }, [app, author, title]);
+  }, [app, id]);
+  return found;
+}
+const NO_SERIES: Series = { series: null, next: null };
+
+function NextPart({ next }: { next: CatalogueEntry | null }) {
+  const app = useApp();
   if (!next) return null;
   return (
     <button type="button" className="another" onClick={() => {
       close();
       setTimeout(() => openEntry(app, next), ms("open") + 80);
     }}>
-      <span>Another by {author}</span>
+      <span>Next in this series</span>
       <strong>{next.title}</strong>
     </button>
   );

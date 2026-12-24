@@ -112,7 +112,7 @@ main { height: 100%; }
 .cell[data-held] .card { scale: 1.05; rotate: -1.5deg; }
 .card-open { display: block; width: 100%; text-align: left; border-radius: 20px; }
 .card-open:focus-visible { outline-offset: -3px; }
-.card .art { width: 100%; object-fit: cover; }
+.card .art { width: 100%; object-fit: cover; background: color-mix(in srgb, var(--colour, var(--peri)) 45%, var(--sheet)); }
 .card-text { display: block; padding: 10px 13px 17px; }
 .card-text > span, .plain .card-open > span { display: block; }
 .card-label { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -236,7 +236,7 @@ main { height: 100%; }
 [data-theme="night"] .listen-name { color: var(--ink); }
 .listen-sheet { position: relative; margin-top: calc(max(var(--top), 9px) + 81px); min-height: calc(100% - 128px); filter: drop-shadow(0 -4px 8px var(--shade)); }
 .listen-sheet > div { background: var(--ground); padding: 11px 16px 0; min-height: 70vh; }
-.stick.low { background: none; position: static; padding: 14px 16px 16px; }
+.stick.low { background: none; box-shadow: none; clip-path: none; position: static; padding: 14px 16px 16px; }
 .strips { position: relative; }
 .strips > li { position: absolute; left: 0; right: 0; top: 0; height: 70px; }
 .year { font-size: 24px; line-height: 44px; padding-left: 4px; }
@@ -340,7 +340,7 @@ main { height: 100%; }
 .cascade { position: absolute; inset: 0; z-index: 50; background: #e4eafb; overflow: hidden; }
 .cascade h1 { position: absolute; left: 28px; top: calc(max(var(--top), 9px) + 45px); font-size: 62px; line-height: 64px; color: #25243f; } .cascade p { position: absolute; left: 30px; top: calc(max(var(--top), 9px) + 117px); font-size: 18px; font-weight: 600; color: #504f6e; animation: sayin 0.35s ease-out; } @keyframes sayin { from { opacity: 0; transform: translateY(8px); } }
 .cascade-sun { position: absolute; left: 60%; top: 268px; width: 96px; height: 96px; border-radius: 48px; background: #f5e8b2; transform: translateY(60px); transition: transform 1.6s cubic-bezier(0.2, 0.8, 0.2, 1); animation: rise 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; } @keyframes rise { from { transform: translateY(60px); } to { transform: translateY(-30px); } }
-.cascade > div { position: absolute; inset: 0; } .cascade-boat { position: absolute; left: 0; animation: fall 0.9s linear both, drift 9s 0.9s ease-out forwards; } .cascade-boat[data-step="0"] { animation: drift 9s ease-out both; --from: 40px; } .cascade-boat[data-step="1"] { --from: 122px; } .cascade-boat[data-step="2"] { --from: 212px; }
+.cascade > div:not(.cascade-sun) { position: absolute; inset: 0; } .cascade-boat { position: absolute; left: 0; animation: fall 0.9s linear both, drift 9s 0.9s ease-out forwards; } .cascade-boat[data-step="0"] { animation: drift 9s ease-out both; --from: 40px; } .cascade-boat[data-step="1"] { --from: 122px; } .cascade-boat[data-step="2"] { --from: 212px; }
 @keyframes fall { 0% { transform: translate(calc(var(--from) - 52px), -114px); } 38% { transform: translate(calc(var(--from) - 30px), -140px) rotate(8deg); } 82% { transform: translate(calc(var(--from) - 8px), 8px) rotate(-6deg); } 100% { transform: translateX(var(--from)); } } @keyframes drift { from { transform: translateX(var(--from)); } to { transform: translateX(calc(var(--from) + 110px)); } }
 .setup, .layers, .signin { position: fixed; inset: 0; overflow: hidden auto; background: var(--tint, var(--ground)); --sheet-top: 170px; } .setup-art { position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--sheet-top) + 60px); object-fit: cover; object-position: 50% 40%; } .setup-sheet { position: relative; margin-top: var(--sheet-top); min-height: calc(100% - var(--sheet-top)); display: flex; flex-direction: column; filter: drop-shadow(0 -4px 8px var(--shade)); } .setup-sheet > div { flex: 1; background: var(--tint); padding: 2px 24px calc(max(var(--bottom), 24px)); display: flex; flex-direction: column; } .setup-sheet > div > * { width: 100%; max-width: 460px; margin-left: auto; margin-right: auto; }
 .setup h1 { font-size: 34px; line-height: 38px; margin-top: 4px; margin-bottom: 12px; } .fields { display: flex; flex-direction: column; gap: 14px; flex: 1; } .fields label { display: grid; gap: 6px; font-weight: 600; } .fields label > span { height: 50px; border-radius: 14px; background: var(--sheet); display: flex; align-items: center; padding: 0 14px; gap: 8px; } .fields label > span[data-bad] { background: var(--apr); } .fields input { font-size: 16px; } .fields small { font-size: 14px; line-height: 19px; font-weight: 500; }

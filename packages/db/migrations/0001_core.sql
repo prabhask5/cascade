@@ -84,8 +84,10 @@ create table if not exists public.cr_catalogue (
   key text primary key,
   -- wiki, scp (a page), tale, group.
   kind text not null,
-  -- wiki: unusual or best. SCP: the series.
+  -- wiki: unusual or best. SCP: the series a page or a tale belongs to.
   list text,
+  -- When it was written, for what comes next in a series of tales.
+  written_at timestamptz,
   title text not null,
   author text,
   class text,

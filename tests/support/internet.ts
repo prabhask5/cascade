@@ -47,10 +47,23 @@ function episode(n: number, title: string): string {
   return `<!doctype html><html><head><meta name="description" content="About ${title}."></head><body><main><article class="node-episode"><h1>${title}</h1><a href="/sites/default/files/audio/upload/clean/${n}.mp3">BEEPED VERSION.</a><a href="/sites/default/files/audio/${n}/x/${n}.mp3">Download</a><div>${ACTS.map(([a, t, m]) => `<article class="node-act"><div class="act-label">${a}</div><h2><a href="/${n}/${slug(title)}/x">${t || a}</a></h2><div><p>By somebody. (${m} minutes)</p></div></article>`).join("")}</div></article></main></body></html>`;
 }
 
-/** An hour's worth of bytes that begin like an mp3: enough to be saved, stopped, and carried on. */
+/** Five minutes of a low hum, as a plain WAV: any browser plays it, and it is long enough to be stopped and carried on. */
 export const AUDIO = (() => {
-  const b = Buffer.alloc(3_000_000);
-  for (let i = 0; i < b.length; i++) b[i] = (i * 31 + (i >> 8)) & 255;
+  const [rate, seconds] = [8000, 300];
+  const b = Buffer.alloc(44 + rate * seconds, 128);
+  b.write("RIFF", 0);
+  b.writeUInt32LE(b.length - 8, 4);
+  b.write("WAVEfmt ", 8);
+  b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20);
+  b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24);
+  b.writeUInt32LE(rate, 28);
+  b.writeUInt16LE(1, 32);
+  b.writeUInt16LE(8, 34);
+  b.write("data", 36);
+  b.writeUInt32LE(rate * seconds, 40);
+  for (let i = 44; i < b.length; i++) b[i] = 128 + Math.round(12 * Math.sin((i / rate) * 2 * Math.PI * 110));
   return b;
 })();
 let audio = AUDIO;
@@ -110,7 +123,7 @@ export async function startInternet(port = 0): Promise<Internet> {
     }
     if (host === "www.thisamericanlife.org") {
       if (path === "/archive") return send("text/html", archive(q.get("year")));
-      if (/\.mp3$/.test(path)) return send("audio/mpeg", audio, { "content-length": String(audio.length) });
+      if (/\.mp3$/.test(path)) return send("audio/wav", audio, { "content-length": String(audio.length) });
       const n = Number(path.split("/")[1]);
       const found = EPISODES.find(([number]) => number === n);
       if (found) return send("text/html", episode(n, found[1]));

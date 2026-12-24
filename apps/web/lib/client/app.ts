@@ -82,7 +82,7 @@ export class App {
     this.backend = backend;
     this.shelf = new DownloadShelf(this.backend.call, this.online);
     this.player = new Player({
-      device: this.device(),
+      device: this.device,
       file: (number) => (backend.demo ? Promise.resolve(null) : fileAddress(number)),
       away: (number) => (this.view.value.signal && !backend.demo ? `/api/v1/episodes/${number}/audio` : null),
       listen: (number) => this.store.snapshot.listens.get(number),
@@ -91,8 +91,8 @@ export class App {
     });
   }
   private named: string | null = null;
-  device = (): string => (this.named ??= typeof navigator === "undefined" ? "" : `${deviceName()} ${recall("device", "")}`.trim());
-  private online = (): boolean => typeof navigator === "undefined" || navigator.onLine;
+  device = (): string => (this.named ??= typeof window === "undefined" ? "" : `${deviceName()} ${recall("device", "")}`.trim());
+  private online = (): boolean => typeof window === "undefined" || navigator.onLine;
 
   // ── beginning ────────────────────────────────────────────────────────────
   async start(): Promise<void> {
@@ -159,6 +159,8 @@ export class App {
       if (this.reached !== false) this.lost();
       return;
     }
+    // An answer that was already on its way when the signal went says nothing of now.
+    if (!this.online()) return;
     const was = this.reached;
     this.reached = true;
     this.view.set({ signal: true });
@@ -194,21 +196,27 @@ export class App {
   private async keepPictures(urls: string[]): Promise<void> {
     if (typeof caches === "undefined" || this.backend.demo) return;
     const cache = await caches.open(PICTURES);
-    for (const url of new Set(urls)) {
-      try {
-        if (!(await cache.match(url))) await cache.add(url);
-      } catch {
-        // One picture less; the text says what it can without it.
-      }
-    }
+    const line = [...new Set(urls)];
+    await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        for (let url = line.shift(); url && this.online(); url = line.shift()) {
+          try {
+            if (await cache.match(url)) continue;
+            const response = await fetch(url);
+            if (response.ok) await cache.put(url, response);
+          } catch {
+            // One picture less; the text says what it can without it.
+          }
+        }
+      }),
+    );
   }
   /** The paper of everything on the table, and none of what has gone. */
   async keepArt(): Promise<void> {
     if (typeof caches === "undefined" || this.backend.demo) return;
-    const { items, listens } = this.store.snapshot;
+    const { items } = this.store.snapshot;
     const wanted = [...items.values()].filter(keeps).flatMap((i) => [artUrl(i.art, "card"), artUrl(i.art, "wide")]);
     for (const number of this.shelf.live.value.all.keys()) wanted.push(episodeArt(number));
-    void listens;
     await this.keepPictures(wanted);
     const cache = await caches.open(PICTURES);
     const keep = new Set(wanted);
@@ -228,7 +236,7 @@ export class App {
 
   say(text: string, undo: Undo | null = null): void {
     clearTimeout(this.toastTimer);
-    this.view.set({ toast: { text, undo, n: ++this.toasts } });
+    this.view.set({ toast: { text, undo, n: ++this.toasts }, strip: null });
     this.toastTimer = setTimeout(() => this.view.set({ toast: null }), 5000);
   }
   hush = (): void => {

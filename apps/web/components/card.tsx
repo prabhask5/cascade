@@ -114,7 +114,7 @@ export const Card = memo(function Card({ item, width, done = true }: { item: Ite
   const minutes = `${item.minutes} min`;
   const { spent, handlers } = useGestures(item.id, minutes);
   return (
-    <article className="card" data-item={item.id} data-colour={COLOUR[item.kind]} {...handlers}>
+    <article className="card" data-item={item.id} data-colour={COLOUR[item.kind]} style={{ "--colour": `var(--${COLOUR[item.kind]})` } as React.CSSProperties} {...handlers}>
       <button
         type="button" className="card-open" aria-haspopup="dialog"
         onClick={(e) => {
