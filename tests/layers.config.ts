@@ -3,6 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 import { chromium, PORT, servers } from "./playwright.config.ts";
 
 const here = import.meta.dirname;
+/** The whole browser, without a window: Playwright's small one spaces letters in another way. */
+const whole = "launchOptions" in chromium ? chromium : { channel: "chromium" };
 /** The layers beside the end-to-end tests: the comparison with the board, and the measures of speed. */
 export default defineConfig({
   outputDir: path.join(here, "test-results"),
@@ -19,7 +21,7 @@ export default defineConfig({
       testDir: path.join(here, "visual"),
       grepInvert: /desktop/,
       use: {
-        ...chromium,
+        ...whole,
         browserName: "chromium",
         viewport: { width: 390, height: 844 },
         isMobile: true,
@@ -32,7 +34,7 @@ export default defineConfig({
       testDir: path.join(here, "visual"),
       grep: /desktop/,
       use: {
-        ...chromium,
+        ...whole,
         browserName: "chromium",
         viewport: { width: 1280, height: 860 },
         deviceScaleFactor: 1,

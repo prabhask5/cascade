@@ -157,7 +157,17 @@ export class App {
     }
     this.applySettings(this.store.snapshot.settings, true);
     this.stops.push(this.store.subscribe(() => this.applySettings(this.store.snapshot.settings)));
-    if (!this.store.snapshot.filled) this.view.set({ first: this.online() ? 1 : 0 });
+    if (!this.store.snapshot.filled) {
+      this.view.set({ first: this.online() ? 1 : 0 });
+      // The scene is over when there is something to show: the texts may still be on their way.
+      const done = this.store.subscribe(() => {
+        if (!this.store.snapshot.filled) return;
+        done();
+        this.view.set({ first: 2 });
+        setTimeout(() => this.view.set({ first: null }), 700);
+      });
+      this.stops.push(done);
+    }
     this.shelf.onHere = () => {
       void this.sync.kick();
       void this.keepArt();
@@ -200,10 +210,6 @@ export class App {
   private async arrive(): Promise<void> {
     const ok = await this.sync.kick();
     this.shelf.tidy(this.store.snapshot.listens, this.player.live.value.episode?.number ?? null);
-    if (this.view.value.first !== null && this.store.snapshot.filled) {
-      this.view.set({ first: 2 });
-      setTimeout(() => this.view.set({ first: null }), 700);
-    }
     if (!ok) return;
     this.shelf.carryOn();
     void this.keepArt();

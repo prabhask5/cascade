@@ -235,3 +235,24 @@ test("signing out takes everything off the device", async ({ page }) => {
     await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name)),
   ).not.toContain("cascade");
 });
+
+test("a new device shows its cards before their texts have come, and a story waits for its own", async ({
+  browser,
+}) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  let answer = false;
+  await page.route(/\/api\/v1\/items\//, async (route) => {
+    while (!answer) await new Promise((r) => setTimeout(r, 50));
+    await route.continue().catch(() => {});
+  });
+  await signIn(page);
+  expect((await holds(page)).texts).toBe(0);
+  await card(page, await first(page))
+    .locator(".card-open")
+    .click();
+  await expect(page.locator(".reader .bones-text").first()).toBeVisible();
+  answer = true;
+  await expect(page.locator(".reader .prose p").first()).toBeVisible();
+  await context.close();
+});
