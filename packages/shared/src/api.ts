@@ -1,0 +1,613 @@
+// The shape of `/api/v1`: its errors, the body of every request and response as zod schemas,
+// and the list of routes. The OpenAPI document is built from this list, and a test fails when
+// a route file exists that is not in it. Pages import only the types from here: zod stays out
+// of the first bundle.
+import { z } from "zod";
+
+export const ERROR_STATUS = {
+  bad_request: 400,
+  unauthorized: 401,
+  forbidden: 403,
+  not_found: 404,
+  conflict: 409,
+  locked: 423,
+  rate_limited: 429,
+  internal_error: 500,
+  upstream_error: 502,
+  not_configured: 503,
+} as const;
+export type ErrorCode = keyof typeof ERROR_STATUS;
+const errorCodes = Object.keys(ERROR_STATUS) as [ErrorCode, ...ErrorCode[]];
+
+/** Every failure, from every route. */
+export const errorSchema = z.object({
+  error: z.object({
+    code: z.enum(errorCodes),
+    message: z.string(),
+    retry_after_seconds: z.number().int().optional(),
+  }),
+});
+export type ApiErrorBody = z.infer<typeof errorSchema>;
+
+const uuid = z.uuid();
+const moment = z.iso.datetime({ offset: true });
+const ok = z.object({ ok: z.literal(true) });
+const kind = z.enum(["wiki", "scp", "tale", "group", "feed"]);
+export type ItemKind = z.infer<typeof kind>;
+
+// ── health and setup ───────────────────────────────────────────────────────
+const healthSchema = z.object({
+  status: z.enum(["ok", "degraded"]),
+  checks: z.record(z.string(), z.enum(["ok", "failing"])),
+});
+const pinShape = z.object({ kind: z.literal("digits"), length: z.number().int() });
+export type PinShape = z.infer<typeof pinShape>;
+
+export const setupStateSchema = z.object({
+  stage: z.enum(["connect", "database", "pin", "complete"]),
+  /** True when the saved configuration cannot be read with this `APP_SECRET`. */
+  unreadable: z.boolean(),
+  /** Which values the server's environment sets; the wizard shows those as fixed. */
+  from_env: z.object({
+    supabase_url: z.boolean(),
+    anon_key: z.boolean(),
+    service_role_key: z.boolean(),
+    database_url: z.boolean(),
+  }),
+  /** How many digits the PIN has. Null until there is one. */
+  pin: pinShape.nullable(),
+  pin_version: z.number().int(),
+});
+export type SetupState = z.infer<typeof setupStateSchema>;
+
+export const connectRequestSchema = z.object({
+  supabase_url: z.string().trim().max(500).optional(),
+  anon_key: z.string().trim().max(2000).optional(),
+  service_role_key: z.string().trim().max(2000).optional(),
+  database_url: z.string().trim().max(2000).optional(),
+  /** Check only: nothing is saved. The wizard asks this as each field is left. */
+  check_only: z.boolean().optional(),
+});
+export type ConnectRequest = z.infer<typeof connectRequestSchema>;
+const checkSchema = z.object({
+  id: z.enum(["url", "auth", "rest", "service", "postgres"]),
+  label: z.string(),
+  ok: z.boolean(),
+  message: z.string(),
+});
+export type SetupCheck = z.infer<typeof checkSchema>;
+export const connectResponseSchema = z.object({
+  ok: z.boolean(),
+  checks: z.array(checkSchema),
+  state: setupStateSchema,
+});
+export type ConnectResponse = z.infer<typeof connectResponseSchema>;
+export const migrateResponseSchema = z.object({
+  ok: z.boolean(),
+  /** `manual`: there is no automatic way in, and the owner pastes the SQL. */
+  method: z.enum(["connection", "pg-meta", "manual"]),
+  applied: z.array(z.number().int()),
+  schema_version: z.number().int(),
+  latest_version: z.number().int(),
+  message: z.string(),
+  state: setupStateSchema,
+});
+export type MigrateResponse = z.infer<typeof migrateResponseSchema>;
+const pin = z.string().min(1).max(200);
+export const createPinRequestSchema = z.object({ pin, confirm: pin });
+export const setupSourcesRequestSchema = z.object({
+  wiki: z.boolean(),
+  scp: z.boolean(),
+  tale: z.boolean(),
+  feeds: z.array(z.string().trim().min(3).max(2000)).max(500).default([]),
+  opml: z.string().max(5_000_000).optional(),
+  episodes: z.boolean(),
+});
+export type SetupSourcesRequest = z.infer<typeof setupSourcesRequestSchema>;
+const libraryStep = z.object({
+  id: z.enum(["wiki", "scp", "tale", "episodes"]),
+  state: z.enum(["waiting", "working", "done", "failed"]),
+  count: z.number().int(),
+  message: z.string().nullable(),
+});
+/** How far the first filling of the library is: the paper layers of setup's last page. */
+export const libraryStateSchema = z.object({
+  steps: z.array(libraryStep),
+  ready: z.number().int(),
+  done: z.boolean(),
+});
+export type LibraryState = z.infer<typeof libraryStateSchema>;
+
+// ── sign-in ────────────────────────────────────────────────────────────────
+export const pinRequestSchema = z.object({
+  pin,
+  device: z.object({
+    name: z.string().trim().min(1).max(120),
+    /** A browser is given its session in a cookie; a `client` is given its tokens, and keeps them. */
+    kind: z.enum(["web", "pwa", "client"]),
+  }),
+});
+export type PinRequest = z.infer<typeof pinRequestSchema>;
+export const changePinRequestSchema = z.object({ current: pin, pin, confirm: pin });
+export const sessionSchema = z.object({
+  access_token: z.string(),
+  /** Epoch seconds. */
+  expires_at: z.number().int(),
+  user_id: uuid,
+  device_id: uuid.nullable(),
+  /** Where changes are listened for: the owner's Supabase and its public (anon) key. */
+  supabase_url: z.string(),
+  anon_key: z.string(),
+});
+export type Session = z.infer<typeof sessionSchema>;
+/** What a client that is not a browser is given: the session, and the token that renews it. */
+export const clientSessionSchema = sessionSchema.extend({
+  /** Used once: `POST /auth/refresh` answers with the next. */
+  refresh_token: z.string(),
+});
+export type ClientSession = z.infer<typeof clientSessionSchema>;
+export const refreshRequestSchema = z.object({ refresh_token: z.string().min(1).max(4000) });
+
+/** What a server says of itself to whoever has its address: enough for a client to begin. */
+export const instanceSchema = z.object({
+  name: z.literal("Cascade Reader"),
+  version: z.string(),
+  api_version: z.literal(1),
+  configured: z.boolean(),
+  stage: setupStateSchema.shape.stage,
+  pin: pinShape.nullable(),
+  supabase_url: z.string().nullable(),
+  anon_key: z.string().nullable(),
+  limits: z.object({
+    notes_per_request: z.number().int(),
+    rows_per_pull: z.number().int(),
+    audio_piece_bytes: z.number().int(),
+  }),
+});
+export type Instance = z.infer<typeof instanceSchema>;
+
+// ── what is synced ─────────────────────────────────────────────────────────
+const stateName = z.enum(["table", "open", "later", "finished", "removed"]);
+export type StateName = z.infer<typeof stateName>;
+
+export const itemSchema = z.object({
+  id: uuid,
+  source_id: uuid.nullable(),
+  kind,
+  title: z.string(),
+  /** The line above the title: "Wikipedia", "SCP page, Safe", "SCP tale by qntm", the feed's name. */
+  label: z.string(),
+  author: z.string().nullable(),
+  class: z.string().nullable(),
+  blurb: z.string(),
+  minutes: z.number().int(),
+  url: z.string(),
+  credit: z.string(),
+  /** The path of its picture: `/art/{art}/card.webp` and `/art/{art}/wide.webp`. */
+  art: z.string(),
+  published_at: moment.nullable(),
+  state: stateName,
+  kept: z.boolean(),
+  /** How far it is read, 0 to 1. */
+  place: z.number(),
+  /** Its order in Browse: higher is nearer the top. */
+  dealt: z.number(),
+  at: z.string(),
+  finished_at: moment.nullable(),
+});
+export type Item = z.infer<typeof itemSchema>;
+
+export const sourceSchema = z.object({
+  id: uuid,
+  kind: z.enum(["wiki-unusual", "wiki-best", "scp-page", "scp-tale", "scp-group", "feed"]),
+  title: z.string(),
+  subtitle: z.string().nullable(),
+  address: z.string().nullable(),
+  enabled: z.boolean(),
+  removed: z.boolean(),
+  last_checked_at: moment.nullable(),
+  last_error: z.string().nullable(),
+  created_at: moment,
+});
+export type Source = z.infer<typeof sourceSchema>;
+
+const act = z.object({ title: z.string(), minutes: z.number() });
+export type Act = z.infer<typeof act>;
+export const episodeSchema = z.object({
+  number: z.number().int(),
+  title: z.string(),
+  aired: z.string().nullable(),
+  summary: z.string(),
+  acts: z.array(act),
+  minutes: z.number().int().nullable(),
+  url: z.string(),
+});
+export type Episode = z.infer<typeof episodeSchema>;
+export const listenSchema = z.object({
+  number: z.number().int(),
+  second: z.number(),
+  furthest: z.number(),
+  duration: z.number().nullable(),
+  heard: z.boolean(),
+  heard_at: moment.nullable(),
+  on_list: z.boolean(),
+  list_order: z.number().int().nullable(),
+  at: z.string(),
+  device: z.string().nullable(),
+});
+export type Listen = z.infer<typeof listenSchema>;
+
+const percent = z.number().int().min(0).max(100);
+export const widthsSchema = z.object({ wiki: percent, scp: percent, tale: percent, feed: percent });
+export const settingsSchema = z.object({
+  theme: z.enum(["system", "day", "night"]),
+  text_size: z.number().int().min(15).max(27),
+  speed: z.number().min(0.5).max(3),
+  widths: widthsSchema,
+});
+export type Settings = z.infer<typeof settingsSchema>;
+
+const changesSchema = z.object({
+  /** Ask from here next. */
+  seq: z.number().int(),
+  more: z.boolean(),
+  items: z.array(itemSchema).optional(),
+  sources: z.array(sourceSchema).optional(),
+  episodes: z.array(episodeSchema).optional(),
+  listens: z.array(listenSchema).optional(),
+  settings: settingsSchema.nullable().optional(),
+});
+export type Changes = z.infer<typeof changesSchema>;
+export const syncQuerySchema = z.object({
+  after: z.coerce.number().int().min(0).default(0),
+  limit: z.coerce.number().int().min(1).max(2000).default(500),
+});
+
+// ── notes ──────────────────────────────────────────────────────────────────
+const base = { id: uuid, at: moment };
+const onItem = { ...base, item: uuid };
+const onEpisode = { ...base, number: z.number().int().positive() };
+export const noteSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("open"), ...onItem }),
+  z.object({ kind: z.literal("later"), ...onItem }),
+  z.object({ kind: z.literal("keep"), ...onItem, kept: z.boolean() }),
+  z.object({ kind: z.literal("remove"), ...onItem }),
+  z.object({ kind: z.literal("done"), ...onItem }),
+  z.object({ kind: z.literal("place"), ...onItem, place: z.number().min(0).max(1) }),
+  z.object({
+    kind: z.literal("undo"),
+    ...onItem,
+    /** What it was before. */
+    state: z.enum(["table", "open", "later", "removed", "finished"]),
+    kept: z.boolean().optional(),
+  }),
+  z.object({
+    kind: z.literal("listen"),
+    ...onEpisode,
+    second: z.number().min(0),
+    duration: z.number().positive().optional(),
+    device: z.string().max(120).optional(),
+  }),
+  z.object({ kind: z.literal("heard"), ...onEpisode, heard: z.boolean() }),
+  z.object({
+    kind: z.literal("list"),
+    ...onEpisode,
+    on: z.boolean(),
+    order: z.number().int().optional(),
+  }),
+  z.object({ kind: z.literal("settings"), ...base, changes: settingsSchema.partial() }),
+]);
+export type Note = z.infer<typeof noteSchema>;
+export const notesRequestSchema = z.object({ notes: z.array(noteSchema).min(1).max(100) });
+const noteResult = z.object({
+  id: uuid,
+  status: z.enum(["applied", "replayed", "refused"]),
+  code: z.string().optional(),
+  message: z.string().optional(),
+});
+export type NoteResult = z.infer<typeof noteResult>;
+export const notesResponseSchema = z.object({ results: z.array(noteResult) });
+
+// ── the table, items, the catalogue ────────────────────────────────────────
+export const dealRequestSchema = z.object({
+  count: z.number().int().min(1).max(60).default(20),
+  /** Only of this kind; all of them, by the widths, when left out. */
+  kind: kind.optional(),
+});
+export const dealResponseSchema = z.object({
+  /** How many were put on the table. They arrive by `/sync`. */
+  dealt: z.number().int(),
+  /** How many more are ready. When it is low the server is fetching more. */
+  ready: z.number().int(),
+});
+export type DealResponse = z.infer<typeof dealResponseSchema>;
+const tableSchema = z.object({ items: z.array(itemSchema), ready: z.number().int() });
+
+export const bodySchema = z.object({ id: uuid, html: z.string(), words: z.number().int() });
+export type Body = z.infer<typeof bodySchema>;
+export const bodiesRequestSchema = z.object({ ids: z.array(uuid).min(1).max(60) });
+export const bodiesResponseSchema = z.object({
+  bodies: z.array(bodySchema),
+  /** Asked for and not here yet: ask for them one at a time at `/items/{id}`. */
+  missing: z.array(uuid),
+});
+export type Bodies = z.infer<typeof bodiesResponseSchema>;
+const itemWithBody = z.object({ item: itemSchema, body: bodySchema });
+
+export const catalogueQuerySchema = z.object({
+  q: z.string().trim().max(200).optional(),
+  kind: z.enum(["wiki", "scp", "tale", "group"]).optional(),
+  class: z.string().max(40).optional(),
+  after_title: z.string().max(1000).optional(),
+  after_key: z.string().max(1000).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+export const catalogueEntrySchema = z.object({
+  key: z.string(),
+  kind: z.enum(["wiki", "scp", "tale", "group"]),
+  list: z.string().nullable(),
+  title: z.string(),
+  author: z.string().nullable(),
+  class: z.string().nullable(),
+  url: z.string(),
+  words: z.number().int().nullable(),
+  /** When it has been fetched before: its item, and what was done with it. */
+  item_id: uuid.nullable(),
+  state: stateName.nullable(),
+  finished_at: z.string().nullable(),
+  at: z.string().nullable(),
+  minutes: z.number().int().nullable(),
+});
+export type CatalogueEntry = z.infer<typeof catalogueEntrySchema>;
+export const catalogueSchema = z.object({ entries: z.array(catalogueEntrySchema) });
+const countSchema = z.object({ all: z.number().int(), classes: z.record(z.string(), z.number().int()) });
+export const catalogueCountsSchema = z.object({ counts: z.record(z.string(), countSchema) });
+export type CatalogueCounts = z.infer<typeof catalogueCountsSchema>["counts"];
+export const fetchEntryRequestSchema = z.object({
+  key: z.string().min(1).max(1000),
+  /** Put it on the table as well, on top. */
+  deal: z.boolean().default(true),
+});
+/** The SCP library's titles, for searching with no signal: rows of [key, title, author, class]. */
+const titlesSchema = z.object({
+  version: z.string(),
+  titles: z.array(z.tuple([z.string(), z.string(), z.string().nullable(), z.string().nullable()])),
+});
+export type Titles = z.infer<typeof titlesSchema>;
+
+// ── episodes ───────────────────────────────────────────────────────────────
+export const episodesQuerySchema = z.object({
+  q: z.string().trim().max(200).optional(),
+  year: z.coerce.number().int().min(1995).max(2200).optional(),
+  list: z.enum(["mine", "heard", "unheard"]).optional(),
+});
+const episodeRow = episodeSchema.extend({ listen: listenSchema.nullable() });
+const audioState = z.object({
+  state: z.enum(["none", "fetching", "ready", "failed"]),
+  /** Bytes the server has, and how many there are, when it knows. */
+  have: z.number().int(),
+  size: z.number().int().nullable(),
+  type: z.string().nullable(),
+  message: z.string().nullable(),
+});
+export type AudioState = z.infer<typeof audioState>;
+export const listRequestSchema = z.object({
+  /** Episode numbers, in the order of the list. */
+  numbers: z.array(z.number().int().positive()).min(1).max(2000),
+  replace: z.boolean().default(false),
+});
+const listResponse = z.object({ added: z.number().int(), unknown: z.array(z.number().int()) });
+
+// ── sources ────────────────────────────────────────────────────────────────
+export const addSourceRequestSchema = z.object({ address: z.string().trim().min(3).max(2000) });
+export const changeSourceRequestSchema = z.object({
+  enabled: z.boolean().optional(),
+  title: z.string().trim().min(1).max(300).optional(),
+});
+export const opmlRequestSchema = z.object({ opml: z.string().min(1).max(5_000_000) });
+const opmlResponse = z.object({
+  added: z.number().int(),
+  already: z.number().int(),
+  failed: z.array(z.object({ address: z.string(), message: z.string() })),
+});
+export type OpmlResponse = z.infer<typeof opmlResponse>;
+
+// ── devices, tokens, the rest ──────────────────────────────────────────────
+export const deviceSchema = z.object({
+  id: uuid,
+  name: z.string(),
+  kind: z.enum(["web", "pwa", "client"]),
+  last_seen_at: moment,
+  created_at: moment,
+  current: z.boolean(),
+});
+export type Device = z.infer<typeof deviceSchema>;
+export const createTokenRequestSchema = z.object({ name: z.string().trim().min(1).max(120) });
+const tokenSchema = z.object({
+  id: uuid,
+  name: z.string(),
+  hint: z.string(),
+  last_used_at: moment.nullable(),
+  created_at: moment,
+});
+export type ApiToken = z.infer<typeof tokenSchema>;
+export const exportSchema = z.object({
+  app: z.literal("Cascade Reader"),
+  version: z.literal(1),
+  exported_at: moment,
+  items: z.array(
+    z.object({
+      key: z.string(),
+      kind,
+      title: z.string(),
+      label: z.string(),
+      author: z.string().nullable(),
+      class: z.string().nullable(),
+      blurb: z.string(),
+      minutes: z.number().int(),
+      url: z.string(),
+      credit: z.string(),
+      art: z.string(),
+      published_at: moment.nullable(),
+      state: stateName,
+      kept: z.boolean(),
+      place: z.number(),
+      dealt: z.number(),
+      at: z.string(),
+      finished_at: moment.nullable(),
+    }),
+  ),
+  listens: z.array(listenSchema),
+  sources: z.array(z.object({ title: z.string(), address: z.string(), enabled: z.boolean() })),
+  settings: settingsSchema.nullable(),
+});
+export type Export = z.infer<typeof exportSchema>;
+const importResponse = z.object({
+  items: z.number().int(),
+  listens: z.number().int(),
+  sources: z.number().int(),
+});
+const storageSchema = z.object({
+  /** Episodes the server holds, and their size. It deletes each two weeks after it was fetched. */
+  episodes: z.array(z.object({ number: z.number().int(), bytes: z.number().int(), fetched_at: moment })),
+  pictures_bytes: z.number().int(),
+  library_bytes: z.number().int(),
+});
+
+// ── the routes ─────────────────────────────────────────────────────────────
+export interface Route {
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  path: string;
+  summary: string;
+  /** open: anyone. setup: anyone until setup is finished, then the owner. */
+  auth: "open" | "setup" | "cookie" | "owner";
+  query?: z.ZodType;
+  request?: z.ZodType;
+  response?: z.ZodType;
+  status?: number;
+  /** For an answer that is not JSON. */
+  type?: string;
+}
+
+export const ROUTES: readonly Route[] = [
+  { method: "GET", path: "/instance", summary: "What this server is: the first thing a client asks.", auth: "open", response: instanceSchema },
+  { method: "GET", path: "/health", summary: "Whether the server is well. Open, for an uptime monitor.", auth: "open", response: healthSchema },
+  { method: "GET", path: "/openapi.json", summary: "This description.", auth: "open", response: z.record(z.string(), z.unknown()) },
+  { method: "GET", path: "/setup/state", summary: "How far setup is.", auth: "open", response: setupStateSchema },
+  { method: "POST", path: "/setup/connect", summary: "Check a Supabase connection, and save it when every check passes.", auth: "setup", request: connectRequestSchema, response: connectResponseSchema },
+  { method: "POST", path: "/setup/migrate", summary: "Make or update the tables.", auth: "setup", response: migrateResponseSchema },
+  { method: "GET", path: "/setup/sql", summary: "The SQL to paste, when there is no automatic way in.", auth: "setup", type: "text/plain" },
+  { method: "POST", path: "/setup/pin", summary: "Choose the PIN: setup's last step before the sources.", auth: "setup", request: createPinRequestSchema, response: ok },
+  { method: "POST", path: "/setup/sources", summary: "Choose what to be dealt, and start filling the library.", auth: "owner", request: setupSourcesRequestSchema, response: libraryStateSchema },
+  { method: "GET", path: "/setup/library", summary: "How far the library is filled.", auth: "owner", response: libraryStateSchema },
+  { method: "POST", path: "/auth/pin", summary: "Sign in with the PIN. A `client` is answered with its tokens; a browser gets a cookie.", auth: "open", request: pinRequestSchema, response: z.union([clientSessionSchema, sessionSchema]) },
+  { method: "POST", path: "/auth/pin/change", summary: "Choose another PIN.", auth: "owner", request: changePinRequestSchema, response: ok },
+  { method: "GET", path: "/auth/session", summary: "The browser's session, renewed when it is about to end.", auth: "cookie", response: sessionSchema },
+  { method: "POST", path: "/auth/refresh", summary: "A client's next tokens.", auth: "open", request: refreshRequestSchema, response: clientSessionSchema },
+  { method: "POST", path: "/auth/logout", summary: "Sign this device out.", auth: "owner", response: ok },
+  { method: "POST", path: "/auth/logout-everywhere", summary: "Sign every device out.", auth: "owner", response: ok },
+  { method: "GET", path: "/table", summary: "What is on the table now, the newest deal first.", auth: "owner", response: tableSchema },
+  { method: "POST", path: "/table/deal", summary: "Deal more, of everything by the widths or of one kind.", auth: "owner", request: dealRequestSchema, response: dealResponseSchema },
+  { method: "GET", path: "/items/{id}", summary: "One item with its clean text. Fetched again if it was put away.", auth: "owner", response: itemWithBody },
+  { method: "POST", path: "/items/bodies", summary: "The texts of many items at once, for keeping on a device.", auth: "owner", request: bodiesRequestSchema, response: bodiesResponseSchema },
+  { method: "GET", path: "/pictures/{hash}", summary: "A picture of a text, through this server.", auth: "cookie", type: "image/*" },
+  { method: "GET", path: "/sync", summary: "Everything that changed after a number.", auth: "owner", query: syncQuerySchema, response: changesSchema },
+  { method: "POST", path: "/notes", summary: "Up to 100 things done on a device, each applied once however often it is sent.", auth: "owner", request: notesRequestSchema, response: notesResponseSchema },
+  { method: "GET", path: "/catalogue", summary: "Search and lists of SCP and Wikipedia, and what was finished or removed.", auth: "owner", query: catalogueQuerySchema, response: catalogueSchema },
+  { method: "GET", path: "/catalogue/counts", summary: "How many there are of each kind and class.", auth: "owner", response: catalogueCountsSchema },
+  { method: "GET", path: "/catalogue/titles", summary: "The SCP library's titles, for searching with no signal.", auth: "owner", response: titlesSchema },
+  { method: "POST", path: "/catalogue/fetch", summary: "Fetch one entry of the catalogue, with its text.", auth: "owner", request: fetchEntryRequestSchema, response: itemWithBody },
+  { method: "GET", path: "/episodes", summary: "The archive of This American Life, with how far each is heard.", auth: "owner", query: episodesQuerySchema, response: z.object({ episodes: z.array(episodeRow) }) },
+  { method: "GET", path: "/episodes/{number}", summary: "One episode with its acts, read from its page the first time.", auth: "owner", response: episodeRow },
+  { method: "POST", path: "/episodes/list", summary: "Put episodes on My list, in order.", auth: "owner", request: listRequestSchema, response: listResponse },
+  { method: "POST", path: "/episodes/{number}/fetch", summary: "Have the server get an episode's audio.", auth: "owner", response: audioState },
+  { method: "GET", path: "/episodes/{number}/fetch", summary: "How far that is.", auth: "owner", response: audioState },
+  { method: "GET", path: "/episodes/{number}/audio", summary: "The audio, in ranges, so that a download can stop and carry on.", auth: "cookie", type: "audio/mpeg", status: 206 },
+  { method: "GET", path: "/sources", summary: "The sources.", auth: "owner", response: z.object({ sources: z.array(sourceSchema) }) },
+  { method: "POST", path: "/sources", summary: "Add a feed, by its address or its website's.", auth: "owner", request: addSourceRequestSchema, response: sourceSchema, status: 201 },
+  { method: "PATCH", path: "/sources/{id}", summary: "Switch a source on or off, or rename a feed.", auth: "owner", request: changeSourceRequestSchema, response: sourceSchema },
+  { method: "DELETE", path: "/sources/{id}", summary: "Take a feed away. What came from it stays.", auth: "owner", response: ok },
+  { method: "POST", path: "/sources/{id}/check", summary: "Check a feed now.", auth: "owner", response: sourceSchema },
+  { method: "GET", path: "/sources/opml", summary: "The feeds as OPML.", auth: "owner", type: "text/x-opml" },
+  { method: "POST", path: "/sources/opml", summary: "Add the feeds of an OPML file.", auth: "owner", request: opmlRequestSchema, response: opmlResponse },
+  { method: "GET", path: "/settings", summary: "The settings.", auth: "owner", response: settingsSchema },
+  { method: "PATCH", path: "/settings", summary: "Change settings.", auth: "owner", request: settingsSchema.partial(), response: settingsSchema },
+  { method: "GET", path: "/devices", summary: "The devices that are signed in.", auth: "owner", response: z.object({ devices: z.array(deviceSchema) }) },
+  { method: "DELETE", path: "/devices/{id}", summary: "Sign one device out.", auth: "owner", response: ok },
+  { method: "GET", path: "/tokens", summary: "The API tokens. Their secret part is never shown again.", auth: "owner", response: z.object({ tokens: z.array(tokenSchema) }) },
+  { method: "POST", path: "/tokens", summary: "Make an API token. The answer is the only time it is shown.", auth: "owner", request: createTokenRequestSchema, response: tokenSchema.extend({ token: z.string() }), status: 201 },
+  { method: "DELETE", path: "/tokens/{id}", summary: "Revoke an API token.", auth: "owner", response: ok },
+  { method: "GET", path: "/export", summary: "Everything the owner did, as one JSON file.", auth: "owner", response: exportSchema },
+  { method: "POST", path: "/import", summary: "Bring an export back. Nothing finished is undone by it.", auth: "owner", request: exportSchema, response: importResponse },
+  { method: "GET", path: "/storage", summary: "What the server holds in its data folder.", auth: "owner", response: storageSchema },
+  { method: "DELETE", path: "/storage", summary: "Delete the episodes the server holds.", auth: "owner", response: ok },
+];
+
+export function openApiDocument(version: string): Record<string, unknown> {
+  const paths: Record<string, Record<string, unknown>> = {};
+  const json = (schema: z.ZodType) => ({
+    "application/json": { schema: z.toJSONSchema(schema, { io: "input" }) },
+  });
+  const failure = {
+    description: "A failure, in the envelope every route uses.",
+    content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+  };
+  for (const route of ROUTES) {
+    const asked = route.query
+      ? (z.toJSONSchema(route.query, { io: "input" }) as {
+          properties?: Record<string, unknown>;
+          required?: string[];
+        })
+      : undefined;
+    const parameters = [
+      ...[...route.path.matchAll(/\{(\w+)\}/g)].map(([, name]) => ({
+        name,
+        in: "path",
+        required: true,
+        schema:
+          name === "number"
+            ? { type: "integer" }
+            : { type: "string", ...(name === "id" ? { format: "uuid" } : {}) },
+      })),
+      ...Object.entries(asked?.properties ?? {}).map(([name, schema]) => ({
+        name,
+        in: "query",
+        required: asked?.required?.includes(name) ?? false,
+        schema,
+      })),
+    ];
+    const content = route.type
+      ? { [route.type]: { schema: { type: "string", format: "binary" } } }
+      : route.response && json(route.response);
+    (paths[route.path] ??= {})[route.method.toLowerCase()] = {
+      operationId: `${route.method.toLowerCase()}${route.path.replace(/[{}]/g, "").replace(/\.json$/, "").replace(/[/-](\w)/g, (_, c: string) => c.toUpperCase())}`,
+      summary: route.summary,
+      ...(parameters.length ? { parameters } : {}),
+      ...(route.auth === "owner" ? { security: [{ bearer: [] }] } : {}),
+      ...(route.auth === "cookie" ? { security: [{ bearer: [] }, { cookie: [] }] } : {}),
+      ...(route.request ? { requestBody: { required: true, content: json(route.request) } } : {}),
+      responses: {
+        [route.status ?? 200]: { description: "Done.", ...(content ? { content } : {}) },
+        default: failure,
+      },
+    };
+  }
+  return {
+    openapi: "3.1.0",
+    info: {
+      title: "Cascade Reader",
+      version,
+      description:
+        "The API of one Cascade Reader. A client signs in with `POST /auth/pin` and device kind `client`, or sends an API token made in Sources. Both go in `Authorization: Bearer <token>`. A request over a limit is answered 429 with `Retry-After`.",
+    },
+    servers: [{ url: "/api/v1" }],
+    paths,
+    components: {
+      schemas: { Error: z.toJSONSchema(errorSchema) },
+      securitySchemes: {
+        bearer: { type: "http", scheme: "bearer" },
+        cookie: { type: "apiKey", in: "cookie", name: "cr-auth" },
+      },
+    },
+  };
+}
