@@ -1,28 +1,32 @@
 "use client";
 // The one hidden owner is let in by the PIN.
 import type { Instance } from "@cascade/shared/api";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ask, Refused } from "@/lib/client/api";
 import { deviceName, installed, note, recall } from "@/lib/client/device";
 import { Boat, Edge, Water } from "./paper";
-import { PinPad } from "./pin-pad";
+import { PinPad, PinSays } from "./pin-pad";
 
 export function SignIn() {
+  const [pin, setPin] = useState("");
+  const [wrong, setWrong] = useState(0);
   const [length, setLength] = useState<number | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [until, setUntil] = useState(0);
   const [, tick] = useState(0);
-  useEffect(() => {
-    setLength(recall<number | null>("pin-length", null));
-    ask<Instance>("GET", "/instance").then(
-      (i) => {
+  const look = useCallback(
+    () =>
+      ask<Instance>("GET", "/instance").then((i) => {
         setLength(i.pin?.length ?? null);
         note("pin-length", i.pin?.length ?? null);
-      },
-      () => setTrouble("The server is not reached."),
-    );
-  }, []);
+      }),
+    [],
+  );
+  useEffect(() => {
+    setLength(recall<number | null>("pin-length", null));
+    look().catch(() => setTrouble("The server is not reached."));
+  }, [look]);
   useEffect(() => {
     if (!until) return;
     const id = setInterval(() => {
@@ -35,6 +39,31 @@ export function SignIn() {
     return () => clearInterval(id);
   }, [until]);
   const wait = until ? Math.max(1, Math.ceil((until - Date.now()) / 1000)) : 0;
+  const send = async (value: string) => {
+    if (busy || wait) return;
+    setBusy(true);
+    setTrouble(null);
+    try {
+      await ask("POST", "/auth/pin", {
+        pin: value,
+        device: { name: deviceName(), kind: installed() ? "pwa" : "web" },
+      });
+      note("pin-length", value.length);
+      location.replace("/");
+    } catch (error) {
+      setPin("");
+      setWrong((n) => n + 1);
+      setTrouble((error as Error).message);
+      if (error instanceof Refused) {
+        if (error.retryAfter) setUntil(Date.now() + error.retryAfter * 1000);
+        // The PIN may have been changed on another device, to one that is longer or shorter: until
+        // that is known, no digit is the last one.
+        setLength(null);
+        void look().catch(() => {});
+      }
+      setBusy(false);
+    }
+  };
   return (
     <main className="signin">
       <div className="signin-sea art" aria-hidden>
@@ -75,31 +104,27 @@ export function SignIn() {
       <div className="signin-sheet">
         <Edge seed={6} parts={2} fill="var(--ground)" />
         <div>
-          <PinPad
-            label="Your PIN"
-            length={length}
-            busy={busy || wait > 0}
+          <PinSays
             trouble={
               wait
                 ? `Too many tries. Again in ${wait > 90 ? `${Math.ceil(wait / 60)} minutes` : `${wait} seconds`}.`
                 : trouble
             }
-            done={async (pin) => {
-              setBusy(true);
+          >
+            Your PIN
+          </PinSays>
+          <PinPad
+            label="Your PIN"
+            value={pin}
+            change={(value) => {
+              setPin(value);
               setTrouble(null);
-              try {
-                await ask("POST", "/auth/pin", {
-                  pin,
-                  device: { name: deviceName(), kind: installed() ? "pwa" : "web" },
-                });
-                location.replace("/");
-              } catch (error) {
-                setBusy(false);
-                if (error instanceof Refused && error.retryAfter)
-                  setUntil(Date.now() + error.retryAfter * 1000);
-                setTrouble((error as Error).message);
-              }
             }}
+            send={(value) => void send(value)}
+            length={length}
+            sender="Open"
+            busy={busy || wait > 0}
+            wrong={wrong}
           />
         </div>
       </div>

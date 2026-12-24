@@ -203,17 +203,25 @@ test("the PIN is changed from a keyboard, and a field keeps what is typed in it"
   // A number typed in another field is not a PIN.
   await page.getByLabel("Episode numbers").pressSequentially("550");
   await expect(dots).toHaveCount(0);
-  await page.locator(".pin").focus();
-  for (const [asks, pin] of [
-    ["Your PIN now", PIN],
-    ["The new one", PIN],
-    ["Once more", PIN],
-  ] as const) {
-    await expect(page.locator(".pin-asks")).toContainText(asks);
+  await page.getByLabel("Episode numbers").blur();
+  const enter = async (asks: string, pin: string) => {
+    await expect(page.locator(".pin-says")).toContainText(asks);
     await page.keyboard.type(pin);
     await expect(dots).toHaveCount(pin.length);
     await page.keyboard.press("Enter");
-  }
+  };
+  // A wrong one is asked for again, and counts once: twice, and the fifth would come too soon.
+  let tries = 0;
+  page.on("request", (r) => void (r.url().endsWith("/auth/pin/change") && tries++));
+  await enter("Your PIN now", "111111");
+  await enter("The new one, 6", PIN);
+  await enter("The new one again", PIN);
+  await enter("That PIN didn’t work", PIN);
+  expect(tries).toBe(1);
+  await enter("The new one, 6", PIN);
+  await enter("The new one again", "222222");
+  await enter("Those didn’t match", PIN);
+  await enter("The new one again", PIN);
   await expect(page.getByText("The PIN is changed.")).toBeVisible();
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
 });

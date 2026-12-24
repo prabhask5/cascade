@@ -4,12 +4,13 @@ import { GROUPS, megabytes, moveEdge, type Widths } from "@cascade/shared";
 import type { ApiToken, Device, Export, OpmlResponse, Settings, Source } from "@cascade/shared/api";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { forgetDevice } from "@/lib/client/app";
-import { installed } from "@/lib/client/device";
+import { installed, note } from "@/lib/client/device";
 import { close, useApp, useStore, useView } from "@/lib/client/go";
 import { useLive } from "@/lib/client/live";
+import { still } from "@/lib/motion";
 import { Icon, Round } from "./paper";
 import { usePanel } from "./panel";
-import { PinPad } from "./pin-pad";
+import { PinPad, PinSays } from "./pin-pad";
 
 const NAMES = { wiki: "Wikipedia", scp: "SCP", tale: "Tales", feed: "Feeds" } as const;
 const PAPER = { wiki: "peri", scp: "rose", tale: "lil", feed: "pis" } as const;
@@ -609,7 +610,7 @@ function Rest({ run, busy }: { run: Run; busy: string | null }) {
       <Server run={run} busy={busy} />
       <Devices run={run} />
       <Tokens run={run} />
-      <Pin run={run} />
+      <Pin />
       <Group title="This device">
         <div className="buttons">
           <Sure
@@ -808,59 +809,95 @@ function Tokens({ run }: { run: Run }) {
   );
 }
 
-function Pin({ run }: { run: Run }) {
-  const { backend } = useApp();
-  const [step, setStep] = useState<"no" | "current" | "new" | "again">("no");
-  const [typed, setTyped] = useState({ current: "", pin: "" });
-  const [wrong, setWrong] = useState<string | null>(null);
+const ASKS = {
+  current: "Your PIN now",
+  new: "The new one, 6 to 12 digits",
+  again: "The new one again",
+} as const;
+function Pin() {
+  const app = useApp();
+  const [step, setStep] = useState<"no" | keyof typeof ASKS>("no");
+  const [typed, setTyped] = useState({ current: "", next: "" });
+  const [pin, setPin] = useState("");
+  const [trouble, setTrouble] = useState<string | null>(null);
+  const [wrong, setWrong] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const go = (to: typeof step, said: string | null = null) => {
+    setPin("");
+    setTrouble(said);
+    if (said) setWrong((n) => n + 1);
+    setStep(to);
+  };
+  // All of the pad is in sight, and not under the bar.
+  const asking = step !== "no";
+  const pad = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (asking)
+      pad.current?.scrollIntoView({ block: "center", behavior: still() ? "auto" : "smooth" });
+  }, [asking]);
   if (step === "no")
     return (
       <Group title="PIN">
         <div className="buttons">
-          <button type="button" className="act" onClick={() => setStep("current")}>
+          <button type="button" className="act" onClick={() => go("current")}>
             Change the PIN
           </button>
         </div>
       </Group>
     );
-  const says = { current: "Your PIN now", new: "The new one, 6 to 12 digits", again: "Once more" }[
-    step
-  ];
+  const send = async (value: string) => {
+    if (busy) return;
+    if (step === "current") {
+      setTyped({ current: value, next: "" });
+      return go("new");
+    }
+    if (step === "new") {
+      setTyped((t) => ({ ...t, next: value }));
+      return go("again");
+    }
+    if (value !== typed.next) return go("new", "Those didn’t match. Enter the new PIN again.");
+    setBusy(true);
+    try {
+      await app.backend.call("POST", "/auth/pin/change", {
+        current: typed.current,
+        pin: value,
+        confirm: value,
+      });
+      note("pin-length", value.length);
+      go("no");
+      app.say("The PIN is changed. Other devices ask for it again.");
+    } catch (error) {
+      go("current", (error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <Group title="PIN">
-      <PinPad
-        key={step}
-        label={says}
-        trouble={wrong}
-        done={async (value) => {
-          setWrong(null);
-          if (step === "current") {
-            setTyped({ current: value, pin: "" });
-            return setStep("new");
-          }
-          if (step === "new") {
-            setTyped((t) => ({ ...t, pin: value }));
-            return setStep("again");
-          }
-          if (value !== typed.pin) {
-            setWrong("Those two were not the same.");
-            return setStep("new");
-          }
-          await run(
-            "pin",
-            () =>
-              backend.call("POST", "/auth/pin/change", {
-                current: typed.current,
-                pin: typed.pin,
-                confirm: value,
-              }),
-            () => "The PIN is changed. Other devices ask for it again.",
-          );
-          setStep("no");
-        }}
-      />
+      <PinSays trouble={trouble}>{ASKS[step]}</PinSays>
+      <div ref={pad}>
+        <PinPad
+          label={ASKS[step]}
+          value={pin}
+          change={(value) => {
+            setPin(value);
+            setTrouble(null);
+          }}
+          send={(value) => void send(value)}
+          busy={busy}
+          wrong={wrong}
+        />
+      </div>
       <div className="buttons">
-        <button type="button" className="act" onClick={() => setStep("no")}>
+        <button
+          type="button"
+          className="act"
+          disabled={pin.length < 6 || busy}
+          onClick={() => void send(pin)}
+        >
+          {step === "again" ? "Change the PIN" : "Continue"}
+        </button>
+        <button type="button" className="act" disabled={busy} onClick={() => go("no")}>
           Leave it as it is
         </button>
       </div>

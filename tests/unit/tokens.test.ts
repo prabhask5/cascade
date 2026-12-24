@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import { contrast, renderTokens, tokens } from "@cascade/ui-tokens";
 import { describe, expect, it } from "vitest";
 
@@ -21,4 +22,13 @@ describe("the colours of paper", () => {
       readFileSync(new URL("../../packages/ui-tokens/css/tokens.css", import.meta.url), "utf8"),
     ).toBe(renderTokens());
   });
+});
+
+it("the night of the system and the one that is chosen are the same", () => {
+  const css = readFileSync(
+    path.join(import.meta.dirname, "../../apps/web/app/globals.css"),
+    "utf8",
+  );
+  // Such a rule misses a phone that is dark by itself: use a token, or light-dark().
+  expect(css).not.toMatch(/data-theme|prefers-color-scheme/);
 });

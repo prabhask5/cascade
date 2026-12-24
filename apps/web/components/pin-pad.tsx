@@ -1,139 +1,129 @@
-// The PIN: large keys in reach of the thumb, and the keys of a keyboard. There is no field at all:
-// a browser would fill one with a password it knows, and offer to keep what is typed in it.
-import { useEffect, useId, useRef, useState } from "react";
+// The PIN: large keys in reach of the thumb, and with a keyboard you just type (digits, Backspace,
+// Enter). There is no field at all: a browser would fill one with a password it knows, and offer
+// to keep what is typed in it.
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { move } from "@/lib/motion";
-import { Icon } from "./paper";
+
+const LEAST = 6;
+const MOST = 12;
 
 export function PinPad({
   label,
-  length,
-  trouble,
-  busy,
-  done,
+  value,
+  change,
+  send,
+  length = null,
+  sender = null,
+  busy = false,
+  wrong = 0,
 }: {
   label: string;
-  /** How many digits, when it is known: the last one sends it. */ length?: number | null;
-  trouble?: string | null;
+  value: string;
+  change: (value: string) => void;
+  /** On Enter; and by itself with the last digit, when it is known how many there are. */
+  send: (value: string) => void;
+  length?: number | null;
+  /** The name of the key that sends it. None where a button under the pad does. */
+  sender?: string | null;
   busy?: boolean;
-  done: (pin: string) => void | Promise<void>;
+  /** Counts what was wrong: each time, the dots shake. */
+  wrong?: number;
 }) {
-  const [pin, setPin] = useState("");
-  const box = useRef<HTMLFormElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const dots = useRef<HTMLDivElement>(null);
-  const most = length ?? 12;
-  const enough = length ? pin.length === length : pin.length >= 6;
-  const sending = useRef(false);
-  const send = async (value: string) => {
-    if (sending.current || value.length < 6) return;
-    sending.current = true;
-    try {
-      await done(value);
-    } finally {
-      sending.current = false;
-      setPin("");
-    }
-  };
-  const put = (change: (pin: string) => string) => {
-    if (busy || sending.current) return;
-    setPin((now) => change(now).replace(/\D/g, "").slice(0, most));
-  };
-  const add = (digits: string) => put((now) => now + digits);
-  const takeBack = () => put((now) => now.slice(0, -1));
+  const [ready, setReady] = useState(false);
+  // Keys can come faster than the page is drawn: no digit builds on one that is old.
+  const now = useRef({ value, change, send, length, busy });
   useEffect(() => {
-    if (trouble)
+    now.current = { value, change, send, length, busy };
+  });
+  const put = (next: string) => {
+    now.current.value = next;
+    now.current.change(next);
+  };
+  const press = (key: string) => {
+    const s = now.current;
+    if (s.busy) return;
+    if (key === "Delete") return put(s.value.slice(0, -1));
+    if (key === "Enter") return void (s.value.length >= LEAST && s.send(s.value));
+    if (s.value.length >= (s.length ?? MOST)) return;
+    put(s.value + key);
+    if (now.current.value.length === s.length) s.send(now.current.value);
+  };
+  const latest = useRef(press);
+  useEffect(() => {
+    latest.current = press;
+  });
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target instanceof Element && e.target.closest("input, textarea, select")) return;
+      const pressed = e.key === "Backspace" ? "Delete" : e.key;
+      if (!/^(\d|Delete|Enter)$/.test(pressed)) return;
+      // Enter on a button outside of the pad presses that button.
+      const button = e.target instanceof Element && e.target.closest("button, a");
+      if (pressed === "Enter" && button && !box.current?.contains(button)) return;
+      e.preventDefault();
+      latest.current(pressed);
+    };
+    document.addEventListener("keydown", key);
+    setReady(true);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
+  // Tried from an early place, the length was not known yet: the last digit sends it all the same.
+  useEffect(() => {
+    if (length && now.current.value.length === length && !now.current.busy)
+      now.current.send(now.current.value);
+  }, [length]);
+  useEffect(() => {
+    if (wrong)
       move(
         dots.current,
         [0, -10, 9, -6, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })),
         { duration: 380, easing: "linear", calm: [{}, {}] },
       );
-  }, [trouble]);
-  // Typed before it was known how many digits there are: the last one sends it all the same.
-  const full = length ? pin.length === length : false;
-  const send_ = useRef(send);
-  useEffect(() => {
-    send_.current = send;
-  });
-  useEffect(() => {
-    if (full) void send_.current(pin);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [full]);
-  const [ready, setReady] = useState(false);
-  const keys = useRef({ add, takeBack, send: () => {} });
-  useEffect(() => {
-    keys.current = { add, takeBack, send: () => void send(pin) };
-  });
-  useEffect(() => {
-    // Wherever the focus is, unless it is in a field of its own.
-    const elsewhere = (e: Event) =>
-      e.defaultPrevented ||
-      (e.target instanceof Element &&
-        e.target.closest("input, textarea, select, [contenteditable]") !== null);
-    const key = (e: KeyboardEvent) => {
-      if (elsewhere(e) || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (/^\d$/.test(e.key)) keys.current.add(e.key);
-      else if (e.key === "Backspace") keys.current.takeBack();
-      // On a button, Enter presses that button.
-      else if (e.key === "Enter" && !(e.target as Element).closest("button, a"))
-        keys.current.send();
-      else return;
-      e.preventDefault();
-    };
-    const paste = (e: ClipboardEvent) => {
-      if (!elsewhere(e)) keys.current.add(e.clipboardData?.getData("text") ?? "");
-    };
-    document.addEventListener("keydown", key);
-    document.addEventListener("paste", paste);
-    box.current?.focus({ preventScroll: true });
-    setReady(true);
-    return () => {
-      document.removeEventListener("keydown", key);
-      document.removeEventListener("paste", paste);
-    };
-  }, []);
-  const id = useId();
+  }, [wrong]);
+
+  const count = Math.max(length ?? LEAST, value.length);
   return (
-    <form
-      className="pin"
-      data-ready={ready || undefined}
-      ref={box}
-      tabIndex={-1}
-      aria-labelledby={id}
-      onSubmit={(e) => {
-        e.preventDefault();
-        void send(pin);
-      }}
-    >
-      <p className="pin-asks" id={id}>
-        {label}
-      </p>
-      <p className="unseen" role="status">
-        {pin && `${pin.length}${length ? ` of ${length}` : ""} digits`}
-      </p>
-      <div className="dots" ref={dots} aria-hidden>
-        {Array.from({ length: length ?? Math.max(6, pin.length) }, (_, i) => (
-          <i key={i} data-on={i < pin.length || undefined} />
+    <div className="pin" data-ready={ready || undefined} ref={box}>
+      <div
+        className="dots"
+        ref={dots}
+        role="status"
+        aria-label={`${label}: ${value.length} ${value.length === 1 ? "digit" : "digits"}`}
+      >
+        {Array.from({ length: count }, (_, i) => (
+          <i key={i} data-on={i < value.length || undefined} />
         ))}
       </div>
-      <p className="pin-says" role="alert">
-        {trouble ?? ""}
-      </p>
-      {/* A pressed key does not take the focus, so that Enter on a keyboard still sends. */}
-      <div className="keys" onMouseDown={(e) => e.preventDefault()}>
+      <div className="keys" role="group" aria-label="Keypad">
         {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((n) => (
-          <button key={n} type="button" onClick={() => add(n)}>
+          <button key={n} type="button" onClick={() => press(n)}>
             {n}
           </button>
         ))}
-        <button type="button" aria-label="Delete the last digit" onClick={takeBack}>
-          <Icon name="back" size={26} width={2} />
-        </button>
-        <button type="button" onClick={() => add("0")}>
+        {sender && !length && value.length >= LEAST ? (
+          <button type="button" data-word disabled={busy} onClick={() => press("Enter")}>
+            {sender}
+          </button>
+        ) : (
+          <span />
+        )}
+        <button type="button" onClick={() => press("0")}>
           0
         </button>
-        <button type="submit" aria-label="Go on" disabled={!enough || busy} data-go>
-          <Icon name="check" size={28} width={2.4} />
+        <button type="button" data-word disabled={!value || busy} onClick={() => press("Delete")}>
+          Delete
         </button>
       </div>
-    </form>
+    </div>
   );
 }
+
+/** The line above the pad: what is asked for, or what was wrong with the last one. */
+export const PinSays = ({ trouble, children }: { trouble: string | null; children: ReactNode }) => (
+  <p className="pin-says" role="alert" data-trouble={trouble ? "" : undefined}>
+    {trouble ?? children}
+  </p>
+);

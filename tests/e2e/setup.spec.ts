@@ -80,23 +80,37 @@ test("from nothing to a full table, by the wizard alone", async ({ page }) => {
       await page.locator(".keys").getByRole("button", { name: d, exact: true }).click();
   };
   const dots = page.locator(".dots [data-on]");
+  const next = page.getByRole("button", { name: "Continue" });
+  await expect(page.locator(".pin[data-ready]")).toBeVisible();
   await expect(dots).toHaveCount(0);
   await expect(page.locator("input")).toHaveCount(0);
+  await expect(next).toBeDisabled();
   // The keys of the page and those of a keyboard, one after the other.
   await type(PIN.slice(0, 2));
   await page.keyboard.type(`${PIN.slice(2)}9`);
   await expect(dots).toHaveCount(PIN.length + 1);
   await page.keyboard.press("Backspace");
-  await expect(dots).toHaveCount(PIN.length);
+  await page.locator(".keys").getByRole("button", { name: "Delete" }).click();
+  await expect(dots).toHaveCount(PIN.length - 1);
+  await page.keyboard.type(PIN.slice(-1));
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Once more" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Enter it again" })).toBeVisible();
   await expect(dots).toHaveCount(0);
-  // Not the same: it is chosen again.
-  await type("111111");
+  // Back, and once more.
+  await page.getByRole("button", { name: "Back" }).click();
   await expect(page.getByRole("heading", { name: "Choose a PIN" })).toBeVisible();
   await type(PIN);
-  await page.getByRole("button", { name: "Go on" }).click();
+  await next.click();
+  // Not the same: it is chosen again.
+  await type("111111");
+  await page.getByRole("button", { name: "Set the PIN" }).click();
+  await expect(page.getByText("Those didn’t match. Start again.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose a PIN" })).toBeVisible();
   await type(PIN);
+  await expect(page.getByText("Those didn’t match")).toHaveCount(0);
+  await next.click();
+  await type(PIN);
+  await page.getByRole("button", { name: "Set the PIN" }).click();
 
   await expect(page.getByRole("heading", { name: "What do you like?" })).toBeVisible({
     timeout: 20_000,
@@ -117,6 +131,10 @@ test("from nothing to a full table, by the wizard alone", async ({ page }) => {
   // A keyboard alone signs in, with no field for a browser to fill.
   await expect(page.locator(".pin[data-ready]")).toBeVisible();
   await expect(page.locator("input")).toHaveCount(0);
+  await page.keyboard.type("111111");
+  await expect(page.getByText("That PIN didn’t work. Try again.")).toBeVisible();
+  await expect(dots).toHaveCount(0);
+  await expect(page.locator(".dots i")).toHaveCount(PIN.length);
   await page.keyboard.type(PIN);
   await expect(page).toHaveURL("/");
 });
