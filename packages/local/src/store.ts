@@ -49,6 +49,8 @@ export class Store {
   private factory: IDBFactory | undefined;
   private name: string;
   private writing: Promise<unknown> = Promise.resolve();
+  /** Texts, for a store that was never opened: the demo's, which is gone when its page is. */
+  private held = new Map<string, Body>();
   snapshot: Snapshot = {
     loaded: false, filled: false, items: new Map(), sources: [], episodes: new Map(), listens: new Map(), settings: DEFAULTS, texts: new Set(), waiting: 0,
   };
@@ -66,6 +68,11 @@ export class Store {
   private show(change: Partial<Snapshot>): void {
     this.snapshot = { ...this.snapshot, ...change };
     for (const listener of this.listeners) listener();
+  }
+
+  /** Begins empty and in memory only, with nothing on the device. */
+  begin(): void {
+    this.show({ loaded: true });
   }
 
   // ── reading what is here ─────────────────────────────────────────────────
@@ -273,6 +280,7 @@ export class Store {
   }
   async keepTexts(bodies: Body[]): Promise<void> {
     if (!bodies.length) return;
+    if (!this.db) for (const body of bodies) this.held.set(body.id, body);
     await this.write(["bodies"], (s) => {
       for (const body of bodies) s.bodies!.put(body);
     });
@@ -288,7 +296,7 @@ export class Store {
     });
   }
   async text(id: string): Promise<Body | null> {
-    if (!this.db) return null;
+    if (!this.db) return this.held.get(id) ?? null;
     return (await transact(this.db, ["bodies"], "readonly", (s) => request(s.bodies!.get(id) as IDBRequest<Body | undefined>))) ?? null;
   }
 

@@ -1,4 +1,43 @@
+import { tokens } from "@cascade/ui-tokens";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { preload } from "react-dom";
+import "@cascade/ui-tokens/css/tokens.css";
+import "./globals.css";
+import { Pwa } from "@/components/pwa";
+import { THEME_SCRIPT } from "@/lib/client/theme";
+
+export const metadata: Metadata = {
+  title: "Cascade",
+  description: "Good things to read and hear, all on your phone before you go underground.",
+  robots: { index: false, follow: false },
+  icons: {
+    icon: [{ url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" }],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+  },
+  appleWebApp: { capable: true, title: "Cascade", statusBarStyle: "black-translucent" },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: tokens.color.ground.day },
+    { media: "(prefers-color-scheme: dark)", color: tokens.color.ground.night },
+  ],
+};
+
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return (<html lang="en"><body>{children}</body></html>);
+  for (const face of ["caprasimo", "newsreader"]) preload(`/fonts/${face}.woff2`, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <body>
+        {/* Before anything is painted: the owner's day or night, if it is not the system's. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {children}
+        <Pwa />
+      </body>
+    </html>
+  );
 }

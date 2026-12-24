@@ -313,6 +313,8 @@ export const dealRequestSchema = z.object({
   count: z.number().int().min(1).max(60).default(20),
   /** Only of this kind; all of them, by the widths, when left out. */
   kind: kind.optional(),
+  /** Under what is there instead of on top: for whoever has scrolled to the end. */
+  below: z.boolean().default(false),
 });
 export const dealResponseSchema = z.object({
   /** How many were put on the table. They arrive by `/sync`. */
@@ -357,6 +359,8 @@ export const catalogueEntrySchema = z.object({
   finished_at: z.string().nullable(),
   at: z.string().nullable(),
   minutes: z.number().int().nullable(),
+  /** What it is about, when it has been fetched before. */
+  blurb: z.string().nullable(),
 });
 export type CatalogueEntry = z.infer<typeof catalogueEntrySchema>;
 export const catalogueSchema = z.object({ entries: z.array(catalogueEntrySchema) });

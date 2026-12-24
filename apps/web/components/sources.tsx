@@ -1,0 +1,425 @@
+// Sources and settings: how much of each, what is on, what this device holds, and the rest of
+// what the app can be told.
+import { GROUPS, megabytes, moveEdge, type Widths } from "@cascade/shared";
+import type { ApiToken, Device, Export, OpmlResponse, Settings, Source } from "@cascade/shared/api";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { forgetDevice } from "@/lib/client/app";
+import { installed } from "@/lib/client/device";
+import { close, useApp, useStore, useView } from "@/lib/client/go";
+import { useLive } from "@/lib/client/live";
+import { Icon, Round } from "./paper";
+import { usePanel } from "./panel";
+import { PinPad } from "./pin-pad";
+
+const NAMES = { wiki: "Wikipedia", scp: "SCP", tale: "Tales", feed: "Feeds" } as const;
+const PAPER = { wiki: "peri", scp: "rose", tale: "lil", feed: "pis" } as const;
+const colourOf = (kind: Source["kind"]) => (kind.startsWith("wiki") ? "peri" : kind === "scp-page" ? "rose" : kind.startsWith("scp") ? "lil" : "pis");
+
+export function Sources() {
+  const app = useApp();
+  const panel = usePanel("sources");
+  const sources = useStore((s) => s.sources);
+  const signal = useView((v) => v.signal);
+  const [busy, setBusy] = useState<string | null>(null);
+  const run = useCallback(async <T,>(name: string, act: () => Promise<T>, said?: (got: T) => string | null) => {
+    setBusy(name);
+    try {
+      const got = await act();
+      void app.sync.kick();
+      const text = said?.(got);
+      if (text) app.say(text);
+      return true;
+    } catch (error) {
+      app.say((error as Error).message);
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  }, [app]);
+  return (
+    <div className="panel" ref={panel} role="dialog" aria-modal="true" aria-label="Sources and settings">
+      <div className="page">
+        <header className="head">
+          <h1>Sources</h1>
+          <div className="head-buttons"><Round label="Close" bg="var(--sheet)" onClick={close}><Icon name="x" /></Round></div>
+        </header>
+        <p className="under-head">Wider means more of it in Browse. Drag an edge.</p>
+        <Mix />
+        <ul className="rows sources">
+          {sources.filter((s) => !s.removed).map((s) => <SourceRow key={s.id} source={s} busy={busy} run={run} signal={signal} />)}
+        </ul>
+        <AddFeed busy={busy === "add"} run={run} />
+        <OnThisDevice />
+        <Rest run={run} busy={busy} />
+      </div>
+    </div>
+  );
+}
+type Run = <T>(name: string, act: () => Promise<T>, said?: (got: T) => string | null) => Promise<boolean>;
+
+// ── how much of each ───────────────────────────────────────────────────────
+function Mix() {
+  const app = useApp();
+  const kept = useStore((s) => s.settings.widths);
+  const [now, setNow] = useState<Widths | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const from = useRef<{ x: number; edge: number; widths: Widths } | null>(null);
+  const widths = now ?? kept;
+  const settle = (w: Widths) => {
+    app.settings({ widths: w });
+    setNow(null);
+  };
+  return (
+    <div className="mix" ref={box} role="group" aria-label="How much of each">
+      {GROUPS.map((g, i) => (
+        <div key={g} style={{ flex: `${Math.max(widths[g], 0.01)} 1 0`, background: `var(--${PAPER[g]})` }} data-thin={widths[g] < 13 || undefined}>
+          <span>{NAMES[g]}</span>
+          <strong>{widths[g]}%</strong>
+          {i < GROUPS.length - 1 && (
+            <span
+              className="mix-edge" role="slider" tabIndex={0} aria-label={`Between ${NAMES[g]} and ${NAMES[GROUPS[i + 1] as keyof typeof NAMES]}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={widths[g]} aria-valuetext={`${NAMES[g]} ${widths[g]} percent`}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                from.current = { x: e.clientX, edge: i, widths };
+              }}
+              onPointerMove={(e) => {
+                const f = from.current;
+                if (f && box.current) setNow(moveEdge(f.widths, f.edge, ((e.clientX - f.x) / box.current.clientWidth) * 100));
+              }}
+              onPointerUp={() => {
+                from.current = null;
+                if (now) settle(now);
+              }}
+              onPointerCancel={() => {
+                from.current = null;
+                setNow(null);
+              }}
+              onKeyDown={(e) => {
+                const by = { ArrowLeft: -2, ArrowRight: 2, ArrowDown: -2, ArrowUp: 2 }[e.key];
+                if (!by) return;
+                e.preventDefault();
+                settle(moveEdge(widths, i, by));
+              }}
+            />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── the sources ────────────────────────────────────────────────────────────
+const ago = (at: string | null): string => {
+  if (!at) return "Not checked yet";
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000));
+  return m < 1 ? "Checked just now" : m < 60 ? `Checked ${m} min ago` : m < 1440 ? `Checked ${Math.round(m / 60)} h ago` : `Checked ${Math.round(m / 1440)} days ago`;
+};
+function Switch({ on, label, flip, disabled }: { on: boolean; label: string; flip: () => void; disabled?: boolean }) {
+  return <button type="button" className="switch" role="switch" aria-checked={on} aria-label={label} onClick={flip} disabled={disabled}><span><i /></span></button>;
+}
+function SourceRow({ source: s, busy, run, signal }: { source: Source; busy: string | null; run: Run; signal: boolean }) {
+  const app = useApp();
+  const [more, setMore] = useState(false);
+  const [on, setOn] = useState(s.enabled);
+  useEffect(() => setOn(s.enabled), [s.enabled]);
+  const feed = s.kind === "feed";
+  return (
+    <li style={{ background: `var(--${colourOf(s.kind)})` }} data-more={more || undefined}>
+      <button type="button" className="row-open" aria-expanded={more} disabled={!feed && !s.last_error} onClick={() => setMore((m) => !m)}>
+        <strong>{s.title}</strong>
+        <span>{s.last_error ? "Not answering. What came is still here." : (s.subtitle ?? ago(s.last_checked_at))}</span>
+      </button>
+      <Switch on={on} label={s.title} disabled={!signal && !app.backend.demo} flip={() => {
+        setOn(!on);
+        void run(s.id, () => app.backend.call("PATCH", `/sources/${s.id}`, { enabled: !on })).then((ok) => !ok && setOn(on));
+      }} />
+      {more && (
+        <div className="row-more">
+          {s.last_error && <p>{s.last_error}</p>}
+          <p>{ago(s.last_checked_at)}{s.address ? <>. {s.address}</> : null}</p>
+          <div>
+            <button type="button" className="act" disabled={busy !== null} onClick={() => void run(`check-${s.id}`, () => app.backend.call("POST", `/sources/${s.id}/check`), () => "Checked")}>{busy === `check-${s.id}` ? "Checking" : "Check now"}</button>
+            {feed && <Sure label="Take it away" sure="Take it away? What came stays." act={() => void run(s.id, () => app.backend.call("DELETE", `/sources/${s.id}`))} />}
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+function Sure({ label, sure, act }: { label: string; sure: string; act: () => void }) {
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    if (!asked) return;
+    const id = setTimeout(() => setAsked(false), 5000);
+    return () => clearTimeout(id);
+  }, [asked]);
+  return (
+    <button type="button" className="act warn" onClick={() => {
+      if (!asked) return setAsked(true);
+      setAsked(false);
+      act();
+    }}>{asked ? sure : label}</button>
+  );
+}
+
+function AddFeed({ busy, run }: { busy: boolean; run: Run }) {
+  const app = useApp();
+  const [asking, setAsking] = useState(false);
+  const [address, setAddress] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (asking) input.current?.focus();
+  }, [asking]);
+  if (!asking) return <button type="button" className="add" onClick={() => setAsking(true)}><Icon name="plus" />Add a feed or a website</button>;
+  return (
+    <form className="add" onSubmit={(e) => {
+      e.preventDefault();
+      if (address.trim().length < 3) return;
+      void run("add", () => app.backend.call<Source>("POST", "/sources", { address: address.trim() }), (s) => `Added ${s.title}`).then((ok) => {
+        if (!ok) return;
+        setAddress("");
+        setAsking(false);
+      });
+    }}>
+      <input ref={input} type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" aria-label="Address of a feed or a website" placeholder="example.com" value={address} onChange={(e) => setAddress(e.target.value)} onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.stopPropagation();
+        setAsking(false);
+      }} />
+      <button type="submit" className="act" disabled={busy}>{busy ? "Looking" : "Add"}</button>
+    </form>
+  );
+}
+
+// ── what this device holds ─────────────────────────────────────────────────
+function OnThisDevice() {
+  const app = useApp();
+  const items = useStore((s) => s.items);
+  const texts = useStore((s) => s.texts);
+  const listens = useStore((s) => s.listens);
+  const { all, lasting } = useLive(app.shelf.live, (s) => s);
+  const [stories, setStories] = useState<number | null>(null);
+  const audio = app.shelf.bytes();
+  const count = [...items.values()].filter((i) => texts.has(i.id)).length;
+  const held = [...all.values()].filter((d) => d.step === "here");
+  const heard = held.filter((d) => listens.get(d.number)?.heard);
+  useEffect(() => {
+    if (app.backend.demo) return setStories(count * 3.2e6);
+    void navigator.storage?.estimate?.().then(({ usage }) => setStories(Math.max(0, (usage ?? 0) - audio)));
+  }, [app, audio, count]);
+  const whole = (stories ?? 0) + audio;
+  return (
+    <section className="holds">
+      <div><strong>On this phone</strong><strong>{stories === null ? "" : megabytes(whole)}</strong></div>
+      <div className="holds-bar" aria-hidden><span style={{ flex: Math.max(1, stories ?? 1), background: "var(--peri)" }} /><span style={{ flex: Math.max(whole * 0.01, audio), background: "var(--but)" }} /></div>
+      <div><span>{count} {count === 1 ? "story" : "stories"}</span><span>{held.length} {held.length === 1 ? "episode" : "episodes"}</span></div>
+      <div className="holds-do">
+        <button type="button" className="act" onClick={() => {
+          app.shelf.carryOn();
+          void app.sync.kick().then((ok) => {
+            void app.keepArt();
+            app.say(ok ? `${app.store.snapshot.texts.size} stories are here for the ride` : "No signal. What is here is here.");
+          });
+        }}>Fetch now for a ride</button>
+        {heard.length > 0 && <button type="button" className="act" onClick={() => heard.forEach((d) => app.shelf.drop(d.number))}>Clear {heard.length} heard</button>}
+      </div>
+      {lasting === false && <p>This browser may clear what is kept here when it runs out of room. {installed() ? "" : "Add Cascade to the Home Screen, and it is asked to keep it."}</p>}
+    </section>
+  );
+}
+
+// ── everything else ────────────────────────────────────────────────────────
+const THEMES = [["system", "As the phone"], ["day", "Day"], ["night", "Night"]] as const;
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return <section className="group"><h2>{title}</h2>{children}</section>;
+}
+function download(name: string, text: string, type: string): void {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
+}
+function File({ label, accept, take, busy }: { label: string; accept: string; take: (text: string) => void; busy: boolean }) {
+  return (
+    <label className="act file" aria-disabled={busy || undefined}>
+      {busy ? "Working" : label}
+      <input type="file" accept={accept} disabled={busy} onChange={(e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (file) void file.text().then(take);
+      }} />
+    </label>
+  );
+}
+
+function Rest({ run, busy }: { run: Run; busy: string | null }) {
+  const app = useApp();
+  const settings = useStore((s) => s.settings);
+  const set = (changes: Partial<Settings>) => app.settings(changes);
+  const [numbers, setNumbers] = useState("");
+  const { call } = app.backend;
+  return (
+    <>
+      <Group title="Looks">
+        <div className="segments three" role="group" aria-label="Day or night">
+          {THEMES.map(([id, text]) => <button key={id} type="button" aria-pressed={settings.theme === id} onClick={() => set({ theme: id })}>{text}</button>)}
+        </div>
+      </Group>
+      <Group title="My list of episodes">
+        <form className="line" onSubmit={(e) => {
+          e.preventDefault();
+          const list = [...new Set(numbers.match(/\d+/g)?.map(Number).filter((n) => n > 0 && n < 100_000) ?? [])];
+          if (!list.length) return;
+          void run("list", () => call<{ added: number; unknown: number[] }>("POST", "/episodes/list", { numbers: list }), ({ added, unknown }) => `${added} on My list${unknown.length ? `. Not in the archive: ${unknown.slice(0, 5).join(", ")}` : ""}`).then((ok) => ok && setNumbers(""));
+        }}>
+          <input type="text" aria-label="Episode numbers" placeholder="Numbers: 550, 513, 355" value={numbers} onChange={(e) => setNumbers(e.target.value)} />
+          <button type="submit" className="act" disabled={busy !== null}>Add</button>
+        </form>
+      </Group>
+      <Group title="In and out">
+        <p>Your feeds as OPML, and everything you did as one file.</p>
+        <div className="buttons">
+          <File label="Bring in feeds" accept=".opml,.xml,text/xml" busy={busy === "opml"} take={(opml) => void run("opml", () => call<OpmlResponse>("POST", "/sources/opml", { opml }), (r) => `${r.added} added${r.already ? `, ${r.already} were here` : ""}${r.failed.length ? `, ${r.failed.length} not found` : ""}`)} />
+          <button type="button" className="act" onClick={() => void run("opml-out", () => call<string>("GET", "/sources/opml"), (text) => {
+            download("cascade-feeds.opml", text, "text/x-opml");
+            return null;
+          })}>Take out feeds</button>
+          <button type="button" className="act" onClick={() => void run("export", () => call<Export>("GET", "/export"), (all) => {
+            download(`cascade-${all.exported_at.slice(0, 10)}.json`, JSON.stringify(all), "application/json");
+            return null;
+          })}>Take out everything</button>
+          <File label="Bring it back" accept=".json,application/json" busy={busy === "import"} take={(text) => void run("import", async () => {
+            let all: unknown;
+            try {
+              all = JSON.parse(text);
+            } catch {
+              throw new Error("That is not a file from here.");
+            }
+            return call<{ items: number; listens: number; sources: number }>("POST", "/import", all);
+          }, (r) => `${r.items} stories, ${r.listens} episodes and ${r.sources} feeds brought back`)} />
+        </div>
+      </Group>
+      <Server run={run} busy={busy} />
+      <Devices run={run} />
+      <Tokens run={run} />
+      <Pin run={run} />
+      <Group title="This device">
+        <div className="buttons">
+          <Sure label="Sign out" sure="Sign out? What is kept here goes." act={() => void app.signOut()} />
+          <Sure label="Sign out everywhere" sure="Every device? Each asks for the PIN again." act={() => void run("everywhere", async () => {
+            await call("POST", "/auth/logout-everywhere");
+            app.stop();
+            app.store.close();
+            await forgetDevice();
+            location.assign("/signin");
+          })} />
+        </div>
+        <p className="about">Cascade Reader. Wikipedia texts are CC BY-SA 4.0, SCP texts CC BY-SA 3.0; each names its author. Episodes are for your own listening.</p>
+      </Group>
+    </>
+  );
+}
+
+function Server({ run, busy }: { run: Run; busy: string | null }) {
+  const { backend } = useApp();
+  const [held, setHeld] = useState<{ episodes: { number: number; bytes: number }[]; pictures_bytes: number; library_bytes: number } | null>(null);
+  const look = useCallback(() => void backend.call<NonNullable<typeof held>>("GET", "/storage").then(setHeld, () => {}), [backend]);
+  useEffect(look, [look]);
+  if (!held) return null;
+  const bytes = held.episodes.reduce((sum, e) => sum + e.bytes, 0);
+  return (
+    <Group title="On the server">
+      <p>{held.episodes.length} {held.episodes.length === 1 ? "episode" : "episodes"}, {megabytes(bytes)}. Pictures, {megabytes(held.pictures_bytes)}. The SCP library, {megabytes(held.library_bytes)}. An episode goes two weeks after it was fetched.</p>
+      {held.episodes.length > 0 && <div className="buttons"><button type="button" className="act" disabled={busy !== null} onClick={() => void run("storage", () => backend.call("DELETE", "/storage"), () => "Episodes cleared from the server").then(look)}>Clear its episodes</button></div>}
+    </Group>
+  );
+}
+
+function Devices({ run }: { run: Run }) {
+  const { backend } = useApp();
+  const [list, setList] = useState<Device[]>([]);
+  const look = useCallback(() => void backend.call<{ devices: Device[] }>("GET", "/devices").then((r) => setList(r.devices), () => {}), [backend]);
+  useEffect(look, [look]);
+  if (!list.length) return null;
+  return (
+    <Group title="Signed in">
+      <ul className="lines">
+        {list.map((d) => (
+          <li key={d.id}>
+            <span><strong>{d.name}</strong><small>{d.current ? "This one" : `Last here ${new Date(d.last_seen_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`}</small></span>
+            {!d.current && <Sure label="Sign out" sure="Sure?" act={() => void run("device", () => backend.call("DELETE", `/devices/${d.id}`)).then(look)} />}
+          </li>
+        ))}
+      </ul>
+    </Group>
+  );
+}
+
+function Tokens({ run }: { run: Run }) {
+  const { backend, say } = useApp();
+  const [list, setList] = useState<ApiToken[]>([]);
+  const [name, setName] = useState("");
+  const [made, setMade] = useState<string | null>(null);
+  const look = useCallback(() => void backend.call<{ tokens: ApiToken[] }>("GET", "/tokens").then((r) => setList(r.tokens), () => {}), [backend]);
+  useEffect(look, [look]);
+  void say;
+  return (
+    <Group title="API tokens">
+      <p>For Shortcuts, scripts and other clients. The API is described at <a href="/api/v1/openapi.json" target="_blank" rel="noreferrer">/api/v1/openapi.json</a>.</p>
+      <ul className="lines">
+        {list.map((t) => (
+          <li key={t.id}>
+            <span><strong>{t.name}</strong><small>Ends in {t.hint}{t.last_used_at ? `, used ${new Date(t.last_used_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ", not used yet"}</small></span>
+            <Sure label="Revoke" sure="Sure?" act={() => void run("token", () => backend.call("DELETE", `/tokens/${t.id}`)).then(look)} />
+          </li>
+        ))}
+      </ul>
+      {made && <p className="made" role="status">Copy it now. It is not shown again.<code>{made}</code></p>}
+      <form className="line" onSubmit={(e) => {
+        e.preventDefault();
+        if (!name.trim()) return;
+        void run("token", () => backend.call<{ token: string }>("POST", "/tokens", { name: name.trim() }), ({ token }) => {
+          setMade(token);
+          setName("");
+          look();
+          return null;
+        });
+      }}>
+        <input type="text" aria-label="Name of the token" placeholder="What it is for" value={name} onChange={(e) => setName(e.target.value)} />
+        <button type="submit" className="act">Make one</button>
+      </form>
+    </Group>
+  );
+}
+
+function Pin({ run }: { run: Run }) {
+  const { backend } = useApp();
+  const [step, setStep] = useState<"no" | "current" | "new" | "again">("no");
+  const [typed, setTyped] = useState({ current: "", pin: "" });
+  const [wrong, setWrong] = useState<string | null>(null);
+  if (step === "no") return <Group title="PIN"><div className="buttons"><button type="button" className="act" onClick={() => setStep("current")}>Change the PIN</button></div></Group>;
+  const says = { current: "Your PIN now", new: "The new one, 6 to 12 digits", again: "Once more" }[step];
+  return (
+    <Group title="PIN">
+      <PinPad key={step} label={says} trouble={wrong} done={async (value) => {
+        setWrong(null);
+        if (step === "current") {
+          setTyped({ current: value, pin: "" });
+          return setStep("new");
+        }
+        if (step === "new") {
+          setTyped((t) => ({ ...t, pin: value }));
+          return setStep("again");
+        }
+        if (value !== typed.pin) {
+          setWrong("Those two were not the same.");
+          return setStep("new");
+        }
+        await run("pin", () => backend.call("POST", "/auth/pin/change", { current: typed.current, pin: typed.pin, confirm: value }), () => "The PIN is changed. Other devices ask for it again.");
+        setStep("no");
+      }} />
+      <div className="buttons"><button type="button" className="act" onClick={() => setStep("no")}>Leave it as it is</button></div>
+    </Group>
+  );
+}

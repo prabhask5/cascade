@@ -1,0 +1,51 @@
+// The first time on a device: the boat goes down the cascade while the first copy is fetched,
+// one step of water for each step of the work.
+import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useView } from "@/lib/client/go";
+import { move } from "@/lib/motion";
+import { Boat, Water } from "./paper";
+
+const STEPS = ["Opening what is on this phone", "Fetching the new things", "Ready"] as const;
+const FALLS = [[420, "#B9C8F1", 390, 14], [534, "#8FA8E6", 195, 10], [648, "#5E79C4", 390, 7.5]] as const;
+
+export function FirstOpen() {
+  const first = useView((v) => v.first);
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (first === null) return;
+    if (first === 2) return setStep(2);
+    // The boat is never quite still: it stays a moment at the top before it goes down.
+    const id = setTimeout(() => setStep(first), 900);
+    return () => clearTimeout(id);
+  }, [first]);
+  const page = useRef<HTMLDivElement>(null);
+  const [gone, setGone] = useState(first === null);
+  useEffect(() => {
+    if (first !== null) return setGone(false);
+    const over = move(page.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: "linear", fill: "forwards" });
+    void over?.finished.then(() => setGone(true), () => {});
+    if (!over) setGone(true);
+  }, [first]);
+  if (gone && first === null) return null;
+  return <Cascade ref_={page} step={step} says={STEPS[step] as string} />;
+}
+
+export function Cascade({ step, says, ref_ }: { step: number; says: string; ref_?: React.RefObject<HTMLDivElement | null> }) {
+  return (
+    <div className="cascade" ref={ref_} style={{ "--step": step } as CSSProperties}>
+      <div className="cascade-sun" />
+      <Water period={390} amplitude={16} height={900} width={2000} fill="#D3C4EC" seconds={26} top={316} />
+      {FALLS.map(([top, fill, period, seconds], i) => (
+        <div key={top}>
+          {i === step && (
+            <div className="cascade-boat" key={step} data-step={i} style={{ top: top - 48 }}><Boat scale={1.25} /></div>
+          )}
+          <Water period={period} amplitude={14} height={900} width={2000} fill={fill} seconds={seconds} top={top} className="cut" />
+        </div>
+      ))}
+      <Water period={195} amplitude={12} height={900} width={2000} fill="#3D3A72" seconds={5} top={760} className="cut" />
+      <h1>Cascade</h1>
+      <p key={says} role="status">{says}</p>
+    </div>
+  );
+}

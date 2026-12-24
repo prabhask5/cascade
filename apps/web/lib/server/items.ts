@@ -150,7 +150,7 @@ export async function widths(): Promise<Widths> {
 
 /** Deals go one at a time, so that two devices opening at once do not choose the same hand. */
 let dealing: Promise<unknown> = Promise.resolve();
-export function deal(count: number, kind?: ItemKind): Promise<{ dealt: number; ready: number }> {
+export function deal(count: number, kind?: ItemKind, below = false): Promise<{ dealt: number; ready: number }> {
   const mine = dealing.then(async () => {
     const waiting = await ready();
     const pool = kind ? waiting.filter((r) => r.kind === kind || (kind === "tale" && r.kind === "group")) : waiting;
@@ -158,7 +158,7 @@ export function deal(count: number, kind?: ItemKind): Promise<{ dealt: number; r
     const how: Widths = kind ? { wiki: 1, scp: 1, tale: 1, feed: 1 } : await widths();
     const hand = dealHand(pool, count, how, Math.random);
     if (!hand.length) return { dealt: 0, ready: waiting.length };
-    const dealt = check(await adminClient().rpc("cr_deal", { owner: owner(), items: hand.map((h) => h.id) }), "deal") as number;
+    const dealt = check(await adminClient().rpc("cr_deal", { owner: owner(), items: hand.map((h) => h.id), below }), "deal") as number;
     return { dealt, ready: waiting.length - dealt };
   });
   dealing = mine.catch(() => {});
