@@ -242,7 +242,7 @@ test("signing out takes everything off the device", async ({ page }) => {
 test("a new device shows its cards before their texts have come, and a story waits for its own", async ({
   browser,
 }) => {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ serviceWorkers: "block" });
   const page = await context.newPage();
   let answer = false;
   await page.route(/\/api\/v1\/items\//, async (route) => {
