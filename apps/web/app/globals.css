@@ -2355,6 +2355,9 @@ main {
   padding-left: 2px;
   font-size: 16px;
 }
+.fields .hidden-letters {
+  -webkit-text-security: disc;
+}
 .fields small {
   font-size: 14px;
   line-height: 19px;
@@ -2572,19 +2575,24 @@ main {
   margin: 0 auto;
   position: relative;
 }
-.pin label {
+.pin:focus {
+  outline: none;
+}
+/* For a screen reader alone. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.pin-asks {
   display: grid;
   justify-items: center;
   font-weight: 600;
   font-size: 16px;
   text-align: center;
-}
-.pin input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-  pointer-events: none;
 }
 .dots {
   display: flex;

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { card, expect, holds, kick, setUp, signIn, site, tab, test } from "./support/app.ts";
+import { card, expect, holds, kick, PIN, setUp, signIn, site, tab, test } from "./support/app.ts";
 
 test.describe.configure({ mode: "serial" });
 test.beforeAll(async ({ request }) => {
@@ -188,6 +188,34 @@ test("an episode: downloaded, played, its place kept, heard", async ({ page, bro
   await page.reload();
   await expect(page.locator(".card").first()).toBeVisible();
   await expect(page.locator(".carry-card").filter({ hasText: "Three Miles" })).toBeVisible();
+});
+
+test("the PIN is changed from a keyboard, and a field keeps what is typed in it", async ({
+  page,
+}) => {
+  await page
+    .getByRole("button", { name: /^Sources/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Change the PIN" }).click();
+  const dots = page.locator(".dots [data-on]");
+  await expect(page.locator(".pin[data-ready]")).toBeVisible();
+  // A number typed in another field is not a PIN.
+  await page.getByLabel("Episode numbers").pressSequentially("550");
+  await expect(dots).toHaveCount(0);
+  await page.locator(".pin").focus();
+  for (const [asks, pin] of [
+    ["Your PIN now", PIN],
+    ["The new one", PIN],
+    ["Once more", PIN],
+  ] as const) {
+    await expect(page.locator(".pin-asks")).toContainText(asks);
+    await page.keyboard.type(pin);
+    await expect(dots).toHaveCount(pin.length);
+    await page.keyboard.press("Enter");
+  }
+  await expect(page.getByText("The PIN is changed.")).toBeVisible();
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
 });
 
 test("My list is taken as numbers, in their order", async ({ page }) => {

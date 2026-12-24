@@ -1,6 +1,6 @@
-// The PIN: large keys in reach of the thumb. A keyboard works too, and so does a password
-// manager, through the hidden field.
-import { useEffect, useRef, useState } from "react";
+// The PIN: large keys in reach of the thumb, and the keys of a keyboard. There is no field at all:
+// a browser would fill one with a password it knows, and offer to keep what is typed in it.
+import { useEffect, useId, useRef, useState } from "react";
 import { move } from "@/lib/motion";
 import { Icon } from "./paper";
 
@@ -33,11 +33,12 @@ export function PinPad({
       setPin("");
     }
   };
-  const put = (next: string) => {
+  const put = (change: (pin: string) => string) => {
     if (busy || sending.current) return;
-    const value = next.replace(/\D/g, "").slice(0, most);
-    setPin(value);
+    setPin((now) => change(now).replace(/\D/g, "").slice(0, most));
   };
+  const add = (digits: string) => put((now) => now + digits);
+  const takeBack = () => put((now) => now.slice(0, -1));
   useEffect(() => {
     if (trouble)
       move(
@@ -57,32 +58,57 @@ export function PinPad({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [full]);
   const [ready, setReady] = useState(false);
+  const keys = useRef({ add, takeBack, send: () => {} });
   useEffect(() => {
-    box.current?.querySelector("input")?.focus({ preventScroll: true });
+    keys.current = { add, takeBack, send: () => void send(pin) };
+  });
+  useEffect(() => {
+    // Wherever the focus is, unless it is in a field of its own.
+    const elsewhere = (e: Event) =>
+      e.defaultPrevented ||
+      (e.target instanceof Element &&
+        e.target.closest("input, textarea, select, [contenteditable]") !== null);
+    const key = (e: KeyboardEvent) => {
+      if (elsewhere(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (/^\d$/.test(e.key)) keys.current.add(e.key);
+      else if (e.key === "Backspace") keys.current.takeBack();
+      // On a button, Enter presses that button.
+      else if (e.key === "Enter" && !(e.target as Element).closest("button, a"))
+        keys.current.send();
+      else return;
+      e.preventDefault();
+    };
+    const paste = (e: ClipboardEvent) => {
+      if (!elsewhere(e)) keys.current.add(e.clipboardData?.getData("text") ?? "");
+    };
+    document.addEventListener("keydown", key);
+    document.addEventListener("paste", paste);
+    box.current?.focus({ preventScroll: true });
     setReady(true);
+    return () => {
+      document.removeEventListener("keydown", key);
+      document.removeEventListener("paste", paste);
+    };
   }, []);
+  const id = useId();
   return (
     <form
       className="pin"
       data-ready={ready || undefined}
       ref={box}
+      tabIndex={-1}
+      aria-labelledby={id}
       onSubmit={(e) => {
         e.preventDefault();
         void send(pin);
       }}
     >
-      <label>
-        <span>{label}</span>
-        <input
-          type="password"
-          inputMode="none"
-          autoComplete="off"
-          name="pin"
-          value={pin}
-          aria-invalid={trouble ? true : undefined}
-          onChange={(e) => put(e.target.value)}
-        />
-      </label>
+      <p className="pin-asks" id={id}>
+        {label}
+      </p>
+      <p className="unseen" role="status">
+        {pin && `${pin.length}${length ? ` of ${length}` : ""} digits`}
+      </p>
       <div className="dots" ref={dots} aria-hidden>
         {Array.from({ length: length ?? Math.max(6, pin.length) }, (_, i) => (
           <i key={i} data-on={i < pin.length || undefined} />
@@ -91,20 +117,17 @@ export function PinPad({
       <p className="pin-says" role="alert">
         {trouble ?? ""}
       </p>
-      <div className="keys">
+      {/* A pressed key does not take the focus, so that Enter on a keyboard still sends. */}
+      <div className="keys" onMouseDown={(e) => e.preventDefault()}>
         {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((n) => (
-          <button key={n} type="button" onClick={() => put(pin + n)}>
+          <button key={n} type="button" onClick={() => add(n)}>
             {n}
           </button>
         ))}
-        <button
-          type="button"
-          aria-label="Delete the last digit"
-          onClick={() => put(pin.slice(0, -1))}
-        >
+        <button type="button" aria-label="Delete the last digit" onClick={takeBack}>
           <Icon name="back" size={26} width={2} />
         </button>
-        <button type="button" onClick={() => put(`${pin}0`)}>
+        <button type="button" onClick={() => add("0")}>
           0
         </button>
         <button type="submit" aria-label="Go on" disabled={!enough || busy} data-go>
