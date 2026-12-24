@@ -71,7 +71,7 @@ Kinds: `open`, `place` (0 to 1), `later`, `keep`, `remove`, `done`, `undo` for s
 
 The server deletes its copy two weeks after it fetched it. Keep yours.
 
-Send a `listen` note about every ten seconds while playing, and when it stops.
+Send a `listen` note every five seconds while playing, and when it stops.
 
 ## 7. Hear of changes at once
 

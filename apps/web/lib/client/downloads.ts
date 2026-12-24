@@ -26,6 +26,7 @@ export interface Downloads {
 }
 
 const DAY = 864e5;
+const NOTHING_KEPT = "This browser keeps nothing here. Use Safari or Chrome, not a private window.";
 
 export class DownloadShelf {
   live = new Live<Downloads>({ known: false, all: new Map(), lasting: null });
@@ -101,6 +102,9 @@ export class DownloadShelf {
     else if (said.why === "full") {
       this.want(said.number, false);
       this.put(said.number, { step: "failed", message: "This device has no room for it." });
+    } else if (said.why === "closed") {
+      this.want(said.number, false);
+      this.put(said.number, { step: "failed", message: NOTHING_KEPT });
     } else if (said.why === "away") this.put(said.number, { step: "wanted", message: null });
   }
   private row = (k: Kept): Download => ({
@@ -125,7 +129,7 @@ export class DownloadShelf {
     if (!this.worker)
       return this.put(number, {
         step: "failed",
-        message: "This browser cannot keep episodes. Try Safari or Chrome.",
+        message: NOTHING_KEPT,
       });
     this.want(number, true);
     this.put(number, { step: "wanted", part: 0, message: null });

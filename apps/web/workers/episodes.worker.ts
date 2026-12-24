@@ -19,8 +19,11 @@ export type ToWorker =
 export type FromWorker =
   | { is: "list"; kept: Kept[] }
   | { is: "at"; kept: Kept }
-  /** `gone`: the server no longer has the file. `full`: no room. `away`: not reached. */
-  | { is: "stopped"; number: number; why: "asked" | "gone" | "full" | "away" };
+  /**
+   * `gone`: the server no longer has the file. `full`: no room. `away`: not reached. `closed`:
+   * this browser lets nothing be kept, as in a private window.
+   */
+  | { is: "stopped"; number: number; why: "asked" | "gone" | "full" | "away" | "closed" };
 
 interface About {
   size: number;
@@ -141,7 +144,10 @@ worker.onmessage = ({ data }: MessageEvent<ToWorker>) => {
     )
     .catch((error) => {
       console.warn("[episodes]", error);
-      if (data.do === "get") say({ is: "stopped", number: data.number, why: "away" });
+      // Another tab has the file open: it is tried again with the next one.
+      const busy = error instanceof DOMException && error.name === "NoModificationAllowedError";
+      if (data.do === "get")
+        say({ is: "stopped", number: data.number, why: busy ? "away" : "closed" });
       if (data.do === "list") say({ is: "list", kept: [] });
     });
 };

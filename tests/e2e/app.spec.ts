@@ -166,12 +166,15 @@ test("an episode: downloaded, played, its place kept, heard", async ({ page, bro
   await tab(page, "Listen");
   const row = page.locator(".episode").filter({ hasText: "Three Miles" });
   await row.getByRole("button", { name: "Download Three Miles" }).click();
+  // Playwright's WebKit is a private window: nothing can be kept in it, and it is told so.
+  if (browserName === "webkit") {
+    await expect(row).toContainText("keeps nothing here", { timeout: 45_000 });
+    return;
+  }
   await expect(row).toContainText(/on this phone/i, { timeout: 45_000 });
   await row.locator(".episode-open").click();
   const player = page.getByRole("dialog", { name: "Playing Three Miles" });
   await expect(player.locator(".acts button")).not.toHaveCount(0);
-  // Playwright's WebKit on Linux has no sound to play with.
-  test.skip(browserName === "webkit" && process.platform === "linux", "no media on this WebKit");
   await player.getByRole("button", { name: "Play", exact: true }).click();
   await expect(player.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
   await player.getByRole("button", { name: "Forward 30 seconds" }).click();
