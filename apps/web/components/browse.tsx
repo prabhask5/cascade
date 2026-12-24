@@ -110,17 +110,33 @@ export function Browse() {
   useEffect(() => {
     const el = end.current;
     if (!el || !cards.length) return;
+    const box = scroller.current;
+    let near = false;
+    let asked = 0;
+    // On a wide screen the end can be near from the start: it is asked for once somebody moves on.
+    const ask = () => {
+      if (!near || app.view.value.tab !== "browse") return;
+      if (filter === "scp") return more();
+      if (!box || box.scrollTop < Math.min(200, (box.scrollHeight - box.clientHeight) / 2)) return;
+      if (box.scrollTop <= 0 || !app.view.value.signal || app.view.value.dealing) return;
+      // When nothing came, the next movement of the finger is no reason to ask again.
+      if (Date.now() - asked < 20_000) return;
+      asked = Date.now();
+      void app.deal({ count: 12, below: true, quiet: true });
+    };
     const watch = new IntersectionObserver(
       ([entry]) => {
-        if (!entry?.isIntersecting || app.view.value.tab !== "browse") return;
-        if (filter === "scp") more();
-        else if (app.view.value.signal && scroller.current && scroller.current.scrollTop > 200)
-          void app.deal({ count: 12, below: true, quiet: true });
+        near = entry?.isIntersecting ?? false;
+        ask();
       },
-      { root: scroller.current, rootMargin: "600px" },
+      { root: box, rootMargin: "600px" },
     );
     watch.observe(el);
-    return () => watch.disconnect();
+    box?.addEventListener("scroll", ask, { passive: true });
+    return () => {
+      watch.disconnect();
+      box?.removeEventListener("scroll", ask);
+    };
   }, [app, cards.length, filter, more]);
 
   const pick = (id: Filter) => {
