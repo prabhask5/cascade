@@ -6,10 +6,13 @@ import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { SCREENS } from "./screens.mjs";
 
-/** A point is another one when a colour of it is this far off (of 255): less is the smoothing of letters. */
+/**
+ * A point is another one when it is this far off (of 255) in a colour, and so is every point
+ * beside it: a letter that begins half a point further is the same letter.
+ */
 const OFF = 32;
 /** The most that may differ, of all the points that are compared. */
-const MOST = 0.015;
+const MOST = 0.01;
 
 const PUBLIC = path.join(import.meta.dirname, "../../apps/web/public");
 const TYPES = { html: "text/html", css: "text/css", webp: "image/webp", woff2: "font/woff2" };
@@ -52,6 +55,20 @@ async function difference(
       };
       const [one, two] = [await pixels(a), await pixels(b)];
       if (one.width !== two.width || one.height !== two.height) return 1;
+      const near = (x: number, y: number) => {
+        const i = (y * one.width + x) * 4;
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const j = ((y + dy) * one.width + x + dx) * 4;
+            if (
+              [0, 1, 2].every(
+                (c) => Math.abs((one.data[i + c] ?? 0) - (two.data[j + c] ?? 0)) <= off,
+              )
+            )
+              return true;
+          }
+        return false;
+      };
       let differ = 0;
       let all = 0;
       for (let y = 0; y < one.height; y++)
@@ -63,11 +80,7 @@ async function difference(
           )
             continue;
           all++;
-          const i = (y * one.width + x) * 4;
-          if (
-            [0, 1, 2].some((c) => Math.abs((one.data[i + c] ?? 0) - (two.data[i + c] ?? 0)) > off)
-          )
-            differ++;
+          if (!near(x, y)) differ++;
         }
       return differ / all;
     },
