@@ -1,9 +1,11 @@
 // Small words and numbers both the server and the pages use.
 
 /** Reading time at 230 words a minute, never none. */
-export const minutesOf = (words: number): number => Math.max(1, Math.min(2000, Math.round(words / 230)));
+export const minutesOf = (words: number): number =>
+  Math.max(1, Math.min(2000, Math.round(words / 230)));
 
-export const squash = (text: string | null | undefined): string => (text ?? "").replace(/\s+/g, " ").trim();
+export const squash = (text: string | null | undefined): string =>
+  (text ?? "").replace(/\s+/g, " ").trim();
 
 /** Cut at a word, with an ellipsis. */
 export function clip(text: string | null | undefined, longest = 240): string {
@@ -16,7 +18,11 @@ export function clip(text: string | null | undefined, longest = 240): string {
 /** 23:10, or 1:02:05. */
 export function clock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
-  const [h, m, r] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), String(s % 60).padStart(2, "0")];
+  const [h, m, r] = [
+    Math.floor(s / 3600),
+    Math.floor((s % 3600) / 60),
+    String(s % 60).padStart(2, "0"),
+  ];
   return h ? `${h}:${String(m).padStart(2, "0")}:${r}` : `${m}:${r}`;
 }
 

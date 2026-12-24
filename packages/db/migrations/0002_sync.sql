@@ -192,14 +192,16 @@ $fn$;
 
 -- ── dealing (the server's) ─────────────────────────────────────────────────
 -- Puts items on the table in the order given: the first ends up on top.
-create or replace function public.cr_deal(owner uuid, items uuid[])
+create or replace function public.cr_deal(owner uuid, items uuid[], below boolean default false)
 returns int language plpgsql as $fn$
 declare
   base double precision;
   n int;
 begin
   perform pg_advisory_xact_lock(815260318);
-  select coalesce(max(dealt), 0) into base from public.cr_states where user_id = owner;
+  -- On top of what is there; or under it, for whoever has scrolled to the end.
+  select case when below then coalesce(min(dealt), 1) - cardinality(items) - 1 else coalesce(max(dealt), 0) end
+  into base from public.cr_states where user_id = owner;
   insert into public.cr_states (item_id, user_id, state, dealt)
   select i.id, owner, 'table', base + cardinality(items) - x.n + 1
   from unnest(items) with ordinality as x(id, n)
@@ -239,7 +241,7 @@ create or replace function public.cr_search(owner uuid, q text default null, of_
 returns jsonb language sql stable as $fn$
   select coalesce(jsonb_agg(to_jsonb(r)), '[]') from (
     select c.key, c.kind, c.list, c.title, c.author, c.class, c.url, c.words,
-           i.id as item_id, s.state, s.finished_at, s.at, i.minutes
+           i.id as item_id, s.state, s.finished_at, s.at, i.minutes, i.blurb
     from public.cr_catalogue c
     left join public.cr_items i on i.key = c.key and i.user_id = owner
     left join public.cr_states s on s.item_id = i.id
@@ -251,6 +253,23 @@ returns jsonb language sql stable as $fn$
     order by case when q is not null and q <> '' and lower(c.title) like lower(q) || '%' then 0 else 1 end, lower(c.title), c.key
     limit least(greatest(lim, 1), 200)
   ) r;
+$fn$;
+
+-- The tale after this one in its series, by when they were written; not one that is done with.
+create or replace function public.cr_next(owner uuid, of_key text)
+returns jsonb language sql stable as $fn$
+  select jsonb_build_object('series', c.list, 'next', (
+    select to_jsonb(r) from (
+      select n.key, n.kind, n.list, n.title, n.author, n.class, n.url, n.words,
+             i.id as item_id, s.state, s.finished_at, s.at, i.minutes, i.blurb
+      from public.cr_catalogue n
+      left join public.cr_items i on i.key = n.key and i.user_id = owner
+      left join public.cr_states s on s.item_id = i.id
+      where n.kind = 'tale' and n.list = c.list and n.key <> c.key and n.written_at > c.written_at
+        and coalesce(s.state, '') not in ('finished', 'removed')
+      order by n.written_at, n.key limit 1
+    ) r))
+  from public.cr_catalogue c where c.key = of_key;
 $fn$;
 
 create or replace function public.cr_catalogue_counts()
@@ -270,7 +289,7 @@ begin
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated, service_role', f);
   end loop;
-  foreach f in array array['cr_deal(uuid, uuid[])', 'cr_ready(uuid)', 'cr_pick(uuid, text, text, text, int)', 'cr_search(uuid, text, text, text, text, text, int)', 'cr_catalogue_counts()'] loop
+  foreach f in array array['cr_deal(uuid, uuid[], boolean)', 'cr_ready(uuid)', 'cr_pick(uuid, text, text, text, int)', 'cr_search(uuid, text, text, text, text, text, int)', 'cr_next(uuid, text)', 'cr_catalogue_counts()'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
     execute format('grant execute on function public.%s to service_role', f);
   end loop;

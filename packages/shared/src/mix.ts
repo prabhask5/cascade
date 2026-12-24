@@ -17,7 +17,11 @@ export interface Ready {
 }
 
 /** How many of each group a deal of `count` has: by the widths, of what is there. */
-export function shares(count: number, widths: Widths, there: Record<Group, number>): Record<Group, number> {
+export function shares(
+  count: number,
+  widths: Widths,
+  there: Record<Group, number>,
+): Record<Group, number> {
   const got: Record<Group, number> = { wiki: 0, scp: 0, tale: 0, feed: 0 };
   for (let left = count; left > 0; left--) {
     // Next is the one furthest behind its share.
@@ -62,14 +66,22 @@ export function arrange<T extends Ready>(hand: readonly T[], next: () => number)
     const pile = chosen[1];
     // After something long something short, if the pile has one among its first few.
     const long = (a?.minutes ?? 0) >= 10;
-    const i = Math.max(0, pile.slice(0, 4).findIndex((x) => (long ? x.minutes < 10 : x.minutes >= 6)));
+    const i = Math.max(
+      0,
+      pile.slice(0, 4).findIndex((x) => (long ? x.minutes < 10 : x.minutes >= 6)),
+    );
     out.push(...pile.splice(i, 1));
   }
   return out;
 }
 
 /** A deal: chosen by the widths from what is ready (in the order given), then arranged. */
-export function deal<T extends Ready>(ready: readonly T[], count: number, widths: Widths, next: () => number): T[] {
+export function deal<T extends Ready>(
+  ready: readonly T[],
+  count: number,
+  widths: Widths,
+  next: () => number,
+): T[] {
   const there: Record<Group, number> = { wiki: 0, scp: 0, tale: 0, feed: 0 };
   for (const item of ready) there[groupOf(item.kind)]++;
   const want = shares(count, widths, there);

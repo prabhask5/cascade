@@ -1,6 +1,6 @@
 # Security
 
-Cascade holds one person's private journal, so reports of anything that could expose or lose it are welcome.
+Cascade holds what one person reads and hears, and the keys to their Supabase, so reports of anything that could expose or lose either are welcome.
 
 ## Reporting a vulnerability
 

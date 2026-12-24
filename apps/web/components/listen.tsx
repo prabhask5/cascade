@@ -1,0 +1,447 @@
+// Listen: the whole archive of This American Life, as strips. A strip fills with water while
+// its episode comes, and with a shade as far as it is heard.
+import type { Episode, Listen as Heard } from "@cascade/shared/api";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import type { Download } from "@/lib/client/downloads";
+import { open, useApp, useStore } from "@/lib/client/go";
+import { useLive } from "@/lib/client/live";
+import { move, ms, EASE } from "@/lib/motion";
+import { Block } from "./browse";
+import { Boat, Chips, Edge, Icon, Pause, Play, Round } from "./paper";
+
+type Which = "mine" | "here" | "unheard" | "year";
+const ROW = 78;
+const YEAR_ROW = 52;
+const PAPER = ["apr", "rose", "lil"] as const;
+
+type Row =
+  | { key: string; y: number; episode: Episode; n: number }
+  | { key: string; y: number; year: string };
+
+export function Listen() {
+  const app = useApp();
+  const scroller = useRef<HTMLDivElement>(null);
+  const [which, setWhich] = useState<Which | null>(null);
+  const [q, setQ] = useState("");
+  const episodes = useStore((s) => s.episodes);
+  const listens = useStore((s) => s.listens);
+  const loaded = useStore((s) => s.loaded && (s.filled || s.episodes.size > 0));
+  const shelf = useLive(app.shelf.live, (d) => d.all);
+  const mine = useMemo(() => [...listens.values()].filter((l) => l.on_list).length, [listens]);
+  const here = useMemo(() => [...shelf.values()].filter((d) => d.step === "here").length, [shelf]);
+  const view: Which = which ?? (mine || !episodes.size ? "mine" : "unheard");
+
+  const rows = useMemo<Row[]>(() => {
+    const words = q.trim().toLowerCase();
+    let list = [...episodes.values()];
+    if (words) {
+      const number = /^\d+$/.test(words) ? Number(words) : null;
+      list = list
+        .filter((e) =>
+          number
+            ? String(e.number).startsWith(words)
+            : `${e.title} ${e.summary}`.toLowerCase().includes(words),
+        )
+        .sort(
+          (a, b) =>
+            Number(b.title.toLowerCase().includes(words)) -
+              Number(a.title.toLowerCase().includes(words)) || b.number - a.number,
+        );
+      if (number)
+        list.sort(
+          (a, b) =>
+            Number(b.number === number) - Number(a.number === number) || a.number - b.number,
+        );
+    } else if (view === "mine")
+      list = list
+        .filter((e) => listens.get(e.number)?.on_list)
+        .sort(
+          (a, b) =>
+            (listens.get(a.number)?.list_order ?? 1e9) -
+              (listens.get(b.number)?.list_order ?? 1e9) || a.number - b.number,
+        );
+    else if (view === "here")
+      list = list.filter((e) => shelf.has(e.number)).sort((a, b) => b.number - a.number);
+    else if (view === "unheard")
+      list = list.filter((e) => !listens.get(e.number)?.heard).sort((a, b) => b.number - a.number);
+    else list.sort((a, b) => (b.aired ?? "").localeCompare(a.aired ?? "") || b.number - a.number);
+    const out: Row[] = [];
+    let y = 0;
+    let year = "";
+    let n = 0;
+    for (const episode of list) {
+      const of = episode.aired?.slice(0, 4) ?? "No date";
+      if (view === "year" && !words && of !== year) {
+        out.push({ key: `y${of}`, y, year: (year = of) });
+        y += YEAR_ROW;
+      }
+      out.push({ key: String(episode.number), y, episode, n: n++ });
+      y += ROW;
+    }
+    return out;
+  }, [episodes, listens, shelf, view, q]);
+  const last = rows.at(-1);
+  const height = last ? last.y + ROW : 0;
+
+  const [span, setSpan] = useState<readonly [number, number]>([0, 1500]);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    let frame = 0;
+    const see = () => {
+      frame = 0;
+      const top = Math.floor((el.scrollTop - 800) / 400) * 400;
+      setSpan((was) => (was[0] === top ? was : [top, top + el.clientHeight + 2000]));
+    };
+    const moved = () => (frame ||= requestAnimationFrame(see));
+    see();
+    el.addEventListener("scroll", moved, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      el.removeEventListener("scroll", moved);
+    };
+  }, []);
+
+  // The first ones slide in from the side, one after another.
+  const list = useRef<HTMLUListElement>(null);
+  const shown = useRef("");
+  useEffect(() => {
+    const now = `${view}|${loaded}`;
+    if (!loaded || shown.current === now || app.view.value.tab !== "listen") return;
+    shown.current = now;
+    [...(list.current?.children ?? [])].slice(0, 10).forEach((row, i) =>
+      move(
+        row.firstElementChild,
+        [
+          { opacity: 0, transform: "translateX(-26px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: ms("deal"), delay: i * 40 },
+      ),
+    );
+  });
+
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (loaded) return setLate(false);
+    const id = setTimeout(() => setLate(true), 120);
+    return () => clearTimeout(id);
+  }, [loaded]);
+
+  return (
+    <div className="page listen" ref={scroller}>
+      <div className="listen-art">
+        <img className="art" src="/board/b-tal.webp" alt="" />
+      </div>
+      <h1 className="listen-name">This American Life</h1>
+      <div className="listen-sheet">
+        <Edge seed={5} parts={2} fill="var(--ground)" />
+        <div>
+          <label className="field">
+            <Icon name="search" size={20} />
+            <input
+              type="search"
+              aria-label="Find an episode"
+              placeholder="Number, title or topic"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              enterKeyHint="search"
+              autoComplete="off"
+            />
+          </label>
+          <div className="stick low">
+            <Chips<Which>
+              label="Which episodes"
+              items={[
+                ["mine", `My list ${mine}`],
+                ["here", `On this phone ${here}`],
+                ["unheard", "Not heard"],
+                ["year", "By year"],
+              ]}
+              on={view}
+              pick={(id) => {
+                setWhich(id);
+                setQ("");
+                if (scroller.current && scroller.current.scrollTop > 128)
+                  scroller.current.scrollTo({ top: 128 });
+              }}
+            />
+          </div>
+          {late ? (
+            <ul className="strips" aria-hidden>
+              {(
+                [
+                  ["peri", 52],
+                  ["but", 38],
+                  ["pis", 78],
+                  ["aqua", 48],
+                  ["rose", 80],
+                  ["lil", 24],
+                  ["apr", 68],
+                ] as const
+              ).map(([colour, w], i) => (
+                <li key={colour} style={{ transform: `translateY(${i * ROW}px)` }}>
+                  <div
+                    className="strip-bone"
+                    style={
+                      {
+                        background: `color-mix(in srgb, var(--${colour}) 60%, var(--sheet))`,
+                        animationDelay: `${i * 0.07}s`,
+                        "--bone": `color-mix(in srgb, var(--${colour}) 60%, var(--ink) 14%)`,
+                      } as React.CSSProperties
+                    }
+                  >
+                    <i />
+                    <b style={{ width: `${w}%` }} />
+                    <s />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul className="strips" ref={list} style={{ height }}>
+              {rows.map(
+                (row) =>
+                  row.y + ROW > span[0] &&
+                  row.y < span[1] && (
+                    <li key={row.key} style={{ transform: `translateY(${row.y}px)` }}>
+                      {"year" in row ? (
+                        <h2 className="year">{row.year}</h2>
+                      ) : (
+                        <Strip
+                          n={row.n}
+                          episode={row.episode}
+                          listen={listens.get(row.episode.number)}
+                          download={shelf.get(row.episode.number)}
+                        />
+                      )}
+                    </li>
+                  ),
+              )}
+            </ul>
+          )}
+          {loaded && !rows.length && (
+            <None
+              which={view}
+              q={q}
+              archive={episodes.size > 0}
+              show={() => setWhich(view === "unheard" ? "year" : "unheard")}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function None({
+  which,
+  q,
+  archive,
+  show,
+}: {
+  which: Which;
+  q: string;
+  archive: boolean;
+  show: () => void;
+}) {
+  if (q) return <p className="hint">Nothing in the archive is called that, or is about it.</p>;
+  if (!archive)
+    return (
+      <Block
+        colour="but"
+        title="The archive is on its way"
+        text="The list of every episode is being fetched. It takes a few minutes, the first time only."
+      >
+        <Boat scale={1.1} style={{ position: "absolute", left: "60%", top: 18 }} />
+      </Block>
+    );
+  return (
+    <Block
+      colour="but"
+      title={which === "here" ? "Nothing is on this phone" : "Your list is empty"}
+      text={
+        which === "here"
+          ? "Download an episode, and it plays with no signal."
+          : "Hold any episode to put it here."
+      }
+      act="See every episode"
+      onAct={show}
+    >
+      <Boat scale={1.1} style={{ position: "absolute", left: "60%", top: 18 }} />
+    </Block>
+  );
+}
+
+const minutesLeft = (e: Episode, l: Heard): number =>
+  Math.max(1, Math.round(((l.duration ?? (e.minutes ?? 60) * 60) - l.second) / 60));
+
+const Strip = memo(function Strip({
+  n,
+  episode,
+  listen,
+  download,
+}: {
+  n: number;
+  episode: Episode;
+  listen: Heard | undefined;
+  download: Download | undefined;
+}) {
+  const app = useApp();
+  const { number, title, minutes } = episode;
+  const playing = useLive(app.player.live, (p) => p.playing && p.episode?.number === number);
+  const step = download?.step;
+  const heard = listen?.heard ?? false;
+  const begun = !heard && (listen?.second ?? 0) > 20;
+  const coming = step === "wanted" || step === "server" || step === "coming";
+  const colour = coming
+    ? "aqua"
+    : heard
+      ? "pis"
+      : begun
+        ? "but"
+        : step === "here"
+          ? "peri"
+          : (PAPER[n % 3] as string);
+  const part = heard
+    ? 1
+    : begun && listen
+      ? listen.second / (listen.duration ?? (minutes ?? 60) * 60)
+      : 0;
+  const says =
+    step === "failed"
+      ? (download?.message ?? "It could not be fetched")
+      : step === "wanted"
+        ? "Waiting for signal"
+        : step === "server"
+          ? "The server is getting it"
+          : step === "coming"
+            ? `Downloading, ${Math.round((download?.part ?? 0) * 100)}%`
+            : heard
+              ? "Heard"
+              : begun && listen
+                ? `${minutesLeft(episode, listen)} min left${step === "here" ? "" : ", not on this phone"}`
+                : step === "here"
+                  ? `${minutes ? `${minutes} min, on` : "On"} this phone`
+                  : "Not on this phone";
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const spent = useRef(false);
+  const menu = () => {
+    spent.current = true;
+    app.view.set({ menu: { episode: number } });
+  };
+  const box = useRef<HTMLDivElement>(null);
+  // It has all come: the strip gives a small jump.
+  const was = useRef(step);
+  useEffect(() => {
+    if (was.current && was.current !== "here" && step === "here")
+      move(
+        box.current,
+        [{ transform: "none" }, { transform: "scale(1.03)" }, { transform: "none" }],
+        { duration: 480, easing: EASE.out, calm: [{}, {}] },
+      );
+    was.current = step;
+  }, [step]);
+  return (
+    <div
+      ref={box}
+      className="episode"
+      data-coming={coming || undefined}
+      style={{ "--colour": `var(--${colour})` } as React.CSSProperties}
+      onPointerDown={() => {
+        spent.current = false;
+        timer.current = setTimeout(menu, 420);
+      }}
+      onPointerUp={() => clearTimeout(timer.current)}
+      onPointerCancel={() => clearTimeout(timer.current)}
+      onPointerLeave={() => clearTimeout(timer.current)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        if (!spent.current) menu();
+      }}
+    >
+      {part > 0 && <span className="heard" style={{ transform: `scaleX(${part})` }} />}
+      {coming && (
+        <span
+          className="tide"
+          style={{
+            transform: `translateX(${((step === "coming" ? (download?.part ?? 0) : 0) * 100 - 100).toFixed(2)}%)`,
+          }}
+        >
+          <svg viewBox="0 0 430 92" preserveAspectRatio="xMaxYMid slice" aria-hidden>
+            <path
+              d="M-60 0 H392 C404 14 384 26 396 42 C408 58 398 68 420 74 C430 78 428 86 430 92 H-60Z"
+              fill="var(--colour)"
+            />
+          </svg>
+          <Boat scale={0.72} />
+        </span>
+      )}
+      <button
+        type="button"
+        className="episode-open"
+        onClick={() => {
+          if (spent.current) return;
+          void app.listenTo(number, false);
+          open(app, "player");
+        }}
+      >
+        <span className="number">{number}</span>
+        <span className="episode-text">
+          <strong>{title}</strong>
+          <small>{says}</small>
+        </span>
+      </button>
+      <span className="episode-act">
+        {heard ? (
+          <span className="tick">
+            <Icon name="check" size={22} width={2.4} />
+          </span>
+        ) : step === "here" ? (
+          <Round
+            label={`${playing ? "Pause" : "Play"} ${title}`}
+            size={48}
+            className="pop"
+            onClick={() => (playing ? app.player.pause() : void app.listenTo(number))}
+          >
+            {playing ? <Pause size={22} /> : <Play size={22} />}
+          </Round>
+        ) : coming ? (
+          <Ring
+            part={step === "coming" ? (download?.part ?? 0) : 0}
+            stop={() => app.view.set({ menu: { episode: number } })}
+          />
+        ) : (
+          <Round
+            label={`Download ${title}`}
+            bg="var(--sheet)"
+            onClick={() => app.shelf.get(number)}
+          >
+            <Icon name="dl" />
+          </Round>
+        )}
+      </span>
+    </div>
+  );
+});
+
+const Ring = ({ part, stop }: { part: number; stop: () => void }) => (
+  <Round label={`${Math.round(part * 100)} percent. Stop?`} size={48} onClick={stop}>
+    <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden>
+      <circle cx="24" cy="24" r="17" stroke="var(--ink)" strokeOpacity=".16" strokeWidth="5" />
+      <circle
+        className="ring"
+        cx="24"
+        cy="24"
+        r="17"
+        stroke="var(--ink)"
+        strokeWidth="5"
+        strokeLinecap="round"
+        pathLength="100"
+        strokeDasharray="100"
+        strokeDashoffset={100 - Math.max(1, part * 100)}
+        transform="rotate(-90 24 24)"
+      />
+    </svg>
+  </Round>
+);

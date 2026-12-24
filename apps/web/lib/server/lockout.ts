@@ -26,7 +26,7 @@ export function lockDurationMs(failures: number): number {
 }
 
 /** A quiet day wipes the slate: old mistakes must not keep the next one at an hour's lock. */
-export const DECAY_MS = 24 * 3_600_000;
+const DECAY_MS = 24 * 3_600_000;
 
 export function nextOnFailure(state: LockoutState, now: number): LockoutState {
   const stale = state.lastFailureAt > 0 && now - state.lastFailureAt > DECAY_MS;

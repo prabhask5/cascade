@@ -21,6 +21,5 @@ export function random(seed: number): () => number {
 
 /** Numbers spread like a bell round 0, from numbers spread evenly. */
 export function normal(next: () => number): () => number {
-  return () =>
-    Math.sqrt(-2 * Math.log(Math.max(next(), 1e-9))) * Math.cos(2 * Math.PI * next());
+  return () => Math.sqrt(-2 * Math.log(Math.max(next(), 1e-9))) * Math.cos(2 * Math.PI * next());
 }

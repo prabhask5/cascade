@@ -1,0 +1,78 @@
+# Building a client
+
+Everything the web app does goes through `/api/v1`, and nothing is kept back for it. The full description, with every field, is at `/api/v1/openapi.json` on your own server (OpenAPI 3.1; feed it to a generator). This page is the order of things.
+
+Errors are always `{ "error": { "code", "message", "retry_after_seconds"? } }`. The message can be shown to a person as it is.
+
+## 1. Find the server
+
+`GET /instance` needs no sign-in. It says whether the server is set up, how many digits the PIN has, and the limits: notes in one request, rows in one pull, bytes in one piece of audio.
+
+## 2. Sign in
+
+```http
+POST /api/v1/auth/pin
+{ "pin": "123456", "device": { "name": "Ada's iPhone", "kind": "client" } }
+```
+
+A `client` is answered with `access_token`, `expires_at` (epoch seconds) and `refresh_token`. Send `Authorization: Bearer <access_token>` from then on. Before it expires, `POST /auth/refresh` gives new ones; a refresh token works once, so save the new one before anything else. After wrong PINs the server answers `423` with `retry_after_seconds`.
+
+A script can use a token from **Sources → API tokens** the same way. It does not expire, and can be taken back.
+
+## 3. Pull
+
+```http
+GET /api/v1/sync?after=0&limit=500
+```
+
+Every row carries a number that only grows. Keep the `seq` of each answer and ask from there next time; go on while `more` is true. Tables that did not change are absent. Rows replace the ones you have with the same id. Nothing is ever deleted from the feed: a story that is finished or removed says so in `state`.
+
+| `state`    | Where it is shown    |
+| ---------- | -------------------- |
+| `table`    | Browse               |
+| `open`     | Browse, and Carry on |
+| `later`    | Saved                |
+| `finished` | Finished, and search |
+| `removed`  | Only search          |
+
+`dealt` is the order in Browse, highest first. `kept` marks a story that stays in Saved even when finished.
+
+Texts are fetched apart: `POST /items/bodies` with up to 60 ids. Ask one at a time at `/items/{id}` for those in `missing`; the server may have to fetch them from the source. The HTML is clean, with a small set of tags, and pictures as `/api/v1/pictures/{hash}`. The cut-paper art of a card is at `/art/{art}/card.webp` and `/art/{art}/wide.webp`.
+
+## 4. Send what was done
+
+Whatever happens on the device is written down there first and sent when there is a connection:
+
+```http
+POST /api/v1/notes
+{ "notes": [
+  { "id": "<uuid>", "at": "2026-01-02T08:30:00.000Z", "kind": "done", "item": "<item id>" },
+  { "id": "<uuid>", "at": "2026-01-02T08:31:10.000Z", "kind": "listen", "number": 361, "second": 1220.5 }
+] }
+```
+
+- `id` is made by the device. Send the same note as often as you like: it is applied once, and answered `replayed` after that.
+- `at` is when it happened, not when it is sent. Between two devices the later one wins, whatever order they arrive in; a finished story is not opened again by an older note.
+- Up to 100 in a request, in order. `refused` means it will never be accepted: drop it.
+
+Kinds: `open`, `place` (0 to 1), `later`, `keep`, `remove`, `done`, `undo` for stories; `listen`, `heard`, `list` for episodes; `settings`.
+
+`packages/local/src/rules.ts` holds the same rules for a device, so that the screen can change before the server has answered. A test runs both over the same random notes and compares them.
+
+## 5. Ask for more
+
+`POST /table/deal` with `count`, and `kind` for only one kind, puts more in Browse: on top, or under what is there with `"below": true`. They arrive with the next pull. A tale's next part is at `/items/{id}/next`.
+
+## 6. Episodes
+
+1. `GET /episodes?year=2009`, or `?q=`, or `?list=mine`; `GET /episodes/{number}` for its acts.
+2. `POST /episodes/{number}/fetch` has the server get the audio. `GET` the same address says how far it is: `have` of `size` bytes.
+3. When it is `ready`, `GET /episodes/{number}/audio` with a `Range`. An answer holds 4 MB at most, so ask piece by piece; a download that was cut off goes on from its last byte.
+
+The server deletes its copy two weeks after it fetched it. Keep yours.
+
+Send a `listen` note every five seconds while playing, and when it stops.
+
+## 7. Hear of changes at once
+
+Optional. Join the channel `realtime:cascade` at the `supabase_url` of the session with its `anon_key`, and listen for changes of `cr_states`, `cr_listens`, `cr_sources` and `cr_settings`. Take each as a hint to pull; the rows themselves come from `/sync`. Pull every few minutes too.

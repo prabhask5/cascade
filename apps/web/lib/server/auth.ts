@@ -43,7 +43,7 @@ function lockedError(ms: number): ApiError {
   return new ApiError("locked", `Too many attempts. Try again in ${wait}.`, seconds);
 }
 
-/** Checks of the pin go one at a time: this process is the only one (spec 02). */
+/** Checks of the pin go one at a time: this process is the only one. */
 let pinQueue: Promise<void> = Promise.resolve();
 
 /** How many times a minute one address may try the pin, on top of the lockout that counts every address together. */
@@ -83,7 +83,7 @@ async function checkPin(
   if (outcome.kind === "failed") {
     await logEvent("pin_failure", req, deviceKind);
     if (outcome.ms > 0) throw lockedError(outcome.ms);
-    throw new ApiError("unauthorized", "That pin didn't work. Try again.");
+    throw new ApiError("unauthorized", "That PIN didn’t work. Try again.");
   }
   return config;
 }
@@ -115,7 +115,7 @@ export interface Held {
   sessionId: string | null;
 }
 
-const SESSION_EXPIRED = "Your session has ended. Enter your pin again.";
+const SESSION_EXPIRED = "Your session has ended. Enter your PIN again.";
 /** A token with less than this left is replaced. */
 const FRESH_FOR_S = 300;
 const COOKIE_MAX_AGE_S = 60 * 60 * 24 * 400;
@@ -171,7 +171,7 @@ async function refresh(config: ReadyConfig, refreshToken: string): Promise<Held>
   return run;
 }
 
-/** A new session for a client that keeps its own tokens (spec 22). The refresh token it sent is spent. */
+/** A new session for a client that keeps its own tokens. The refresh token it sent is spent. */
 export async function refreshFor(refreshToken: string): Promise<Held> {
   const config = requireConfig();
   const { data, error } = await statelessClient(config).auth.refreshSession({
@@ -185,7 +185,7 @@ export async function refreshFor(refreshToken: string): Promise<Held> {
   return toHeld(data.session);
 }
 
-/** Ends the session a bearer token is of, and takes its device off the list (spec 22). */
+/** Ends the session a bearer token is of, and takes its device off the list. */
 export async function signOutBearer(req: NextRequest, caller: Caller): Promise<void> {
   const config = requireConfig();
   const admin = adminClient(config);
@@ -202,7 +202,7 @@ export async function signOutBearer(req: NextRequest, caller: Caller): Promise<v
 export async function browserSession(req: NextRequest): Promise<Held> {
   const config = requireConfig();
   const cookie = req.cookies.get(AUTH_COOKIE)?.value;
-  if (!cookie) throw new ApiError("unauthorized", "Enter your pin to continue.");
+  if (!cookie) throw new ApiError("unauthorized", "Enter your PIN to continue.");
   const now = held.get(cookie);
   return fresh(now) ? now : refresh(config, cookie);
 }
@@ -399,7 +399,6 @@ export async function revokeDevice(req: NextRequest, deviceId: string): Promise<
     .from("cr_devices")
     .update({ revoked_at: new Date().toISOString(), auth_session_id: null })
     .eq("id", deviceId);
-  await admin.from("cr_push_subscriptions").delete().eq("device_id", deviceId);
   await logEvent("device_revoked", req);
   return true;
 }
@@ -556,6 +555,15 @@ export async function authenticate(req: NextRequest): Promise<Caller> {
     sessionId: typeof claims.session_id === "string" ? claims.session_id : null,
     via: "session",
   };
+}
+
+/** Whoever asks for a file an element of the page loads (a picture, audio): its cookie is enough. */
+export async function authenticateFile(req: NextRequest): Promise<void> {
+  if (req.headers.has("authorization")) {
+    await authenticate(req);
+    return;
+  }
+  await browserSession(req);
 }
 
 /** Setup's routes are open until setup is finished; after that they are the owner's. */

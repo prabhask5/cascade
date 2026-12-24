@@ -1,0 +1,49 @@
+# Running Cascade
+
+One container, one volume, your Supabase. Everything below applies to any way of running containers.
+
+## What it needs
+
+- **A Supabase** the container can reach: its address, the anon key and the service role key. Cascade makes one user in it and its own tables, all named `cr_…`, and touches nothing else.
+- **A way to make its tables.** Give it a Postgres connection string in setup, or leave that empty: it then tries your Supabase's own pg-meta, and if that is closed it shows the SQL to paste in the SQL editor.
+- **HTTPS.** Without it a browser refuses to keep the app and its episodes on the device.
+- **A volume at `/data`.** A gigabyte or two is plenty; fetched episodes are let go after devices have taken them.
+
+The container listens on port 3000 and says how it is at `/api/v1/health`.
+
+## Behind a reverse proxy
+
+Pass the usual `X-Forwarded-Proto` and `X-Forwarded-Host`. Episodes are large, so the proxy must stream answers and allow range requests (almost all do by default). If its own sign-in page stands in front, let these through without it, or the installed app cannot start with no signal: `/sw.js`, `/manifest.webmanifest`, `/icons/*`.
+
+Your phone also talks to Supabase itself, to hear of changes at once. If it cannot reach that address, Cascade still syncs, only a little later.
+
+## Updating
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+Tables are updated when the container starts, if you gave it a way in. If you did not, the app shows the SQL.
+
+## Backing up
+
+- `config.json` and `secret` in `/data`: your keys, encrypted, and what opens them. The rest of `/data` can be fetched again.
+- Your Supabase's database, as you already do.
+- **Sources → In and out** gives one file with everything you have read, kept and heard, which can be imported into another Cascade.
+
+## A forgotten PIN
+
+Set `RESET_PIN=true`, restart, open the app and choose another. Then take the variable away and restart. Nothing you have read is touched.
+
+## Taking it away
+
+Stop the container and delete its volume. In Supabase's SQL editor:
+
+```sql
+do $$ declare t record; begin
+  for t in select tablename from pg_tables where schemaname = 'public' and tablename like 'cr\_%' loop
+    execute format('drop table public.%I cascade', t.tablename);
+  end loop;
+end $$;
+```

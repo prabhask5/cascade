@@ -1,0 +1,62 @@
+# How Cascade works
+
+One rule decides most of the rest: **the screen never waits for the network.** What you see comes from the device, what you do is written down on the device, and the server hears of it when it can.
+
+```
+ iPhone, laptop                      your server                       the world
+┌──────────────────────┐   notes   ┌───────────────────────┐        ┌──────────────┐
+│ screens              │ ────────▶ │ /api/v1               │ ─────▶ │ feeds        │
+│   ▲ read             │           │   rules in Postgres   │        │ Wikipedia    │
+│ store (IndexedDB)    │ ◀──────── │ library, jobs, art    │        │ scp-data     │
+│ episodes (OPFS)      │   sync    │ /data                 │        │ the show     │
+└──────────────────────┘           └──────────┬────────────┘        └──────────────┘
+         ▲        hints (Realtime)            │
+         └──────────────────────────  your Supabase
+```
+
+## The parts
+
+|                          |                                                                                     |
+| ------------------------ | ----------------------------------------------------------------------------------- |
+| `apps/web/app/api/v1`    | The routes. Thin: they check the request and call `lib/server`.                     |
+| `apps/web/lib/server`    | Setup, PIN, sources, the library, episodes, pictures, the clock of jobs.            |
+| `apps/web/lib/client`    | The app's controller, downloads, the player, history, movements.                    |
+| `apps/web/components`    | The screens.                                                                        |
+| `apps/web/sw`, `workers` | The service worker, and the worker that saves episodes.                             |
+| `packages/shared`        | The API's shapes and list of routes (OpenAPI is made from it), and the mix.         |
+| `packages/db`            | The migrations. Every rule about what a note does is here, in SQL.                  |
+| `packages/local`         | The device's store and sync, with no React and no DOM: a client can be built on it. |
+| `packages/paper`         | The cut paper: waves, rivers, the art of every card, made from its name.            |
+| `packages/ui-tokens`     | Colours, letters and movements, as JSON, CSS and TypeScript.                        |
+
+## Browse never repeats
+
+A story is in one state: `table`, `open`, `later`, `finished` or `removed`. The server keeps a reserve of stories it has already fetched and cleaned, and `cr_deal` moves some to the table by the widths of the four kinds. An entry that has ever had an item is never picked again. Nothing leaves the table by itself.
+
+## Sync
+
+Every synced row takes its `seq` from one sequence on each write. Writers take a lock until they commit, so a row can never appear with a number lower than one already given out; a device pulls "everything after my last number" and misses nothing.
+
+What the owner does becomes a **note**: an id, a time, a kind. The device applies it to its own copy at once and keeps it in an outbox. The server applies each id once, and the time in it settles what two devices did apart. The device keeps the server's last word and its own notes separately, so a pull never undoes, even for a moment, something it has not sent yet.
+
+The rules exist twice, in SQL (`cr_apply_note`) and in TypeScript (`rules.ts`). `tests/db/rules.test.ts` runs both over the same random notes and compares every row.
+
+## No signal
+
+- **The app** is kept by the service worker: its page, scripts, fonts and icons. It never answers for the API and never touches audio.
+- **Stories** are in IndexedDB: rows, texts and notes. Pictures and art are in a cache of their own.
+- **Episodes** are written in 1 MB pieces to the origin private file system by a worker, then joined, and played from an address in memory. That is what lets iOS play them from the lock screen with no connection. A download that is cut off goes on where it stopped.
+
+## The server at work
+
+One clock (`jobs.ts`) checks feeds every twenty minutes, keeps the reserve full every hour, and tidies once a day: fetched episodes go after two weeks, and the texts of finished stories a day after they are finished. SCP pages come from scp-data, not from the wiki's own site. Everything fetched passes `net.ts`, which refuses addresses inside your network, follows few redirects, and has limits of size and time; every text passes `clean.ts`, which keeps a short list of tags.
+
+## Getting in
+
+There is one owner and one PIN of 6 to 12 digits, hashed with argon2id, with waits that grow after wrong ones. Behind it is one Supabase user whose password only the server knows. A browser's session is in an HttpOnly cookie, and the page holds an access token in memory; a client is given both tokens. Row level security is on for every table, and the API acts as the owner, not as the service role, wherever it can. Keys are in `/data/config.json`, encrypted with AES-GCM.
+
+## Paper and movement
+
+Every picture is made here from the name of the thing it belongs to: the same name gives the same cut, on any machine. While scrolling, only position, scale and opacity move, and Browse draws only the cards near the screen. Springs are `linear()` curves worked out ahead of time. With Reduce Motion, movements become fades.
+
+The limits are in `budgets.json` and tests hold them: the first scripts, the time from a tap to readable text, and frames while scrolling.

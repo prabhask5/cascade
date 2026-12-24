@@ -27,7 +27,7 @@ export interface StoredConfig {
   updatedAt: string;
 }
 
-export type SetupStage = "connect" | "database" | "pin" | "complete";
+type SetupStage = "connect" | "database" | "pin" | "complete";
 
 /** Config with environment overrides applied. */
 export interface EffectiveConfig extends StoredConfig {
@@ -45,7 +45,7 @@ export interface EffectiveConfig extends StoredConfig {
 
 const FILE = "config.json";
 
-export function emptyConfig(): StoredConfig {
+function emptyConfig(): StoredConfig {
   const now = new Date().toISOString();
   return {
     version: 1,
@@ -106,7 +106,7 @@ function env(name: string): string | null {
   return v ? v : null;
 }
 
-export function stageOf(
+function stageOf(
   c: Pick<
     StoredConfig,
     | "supabaseUrl"
@@ -193,7 +193,7 @@ export function applyPinReset(): boolean {
  * to write it; left as typed it made `new URL()` throw in every request that looked at it.
  * A missing scheme becomes https, and a value that still is not a URL is ignored.
  */
-export function normalizePublicUrl(raw: string | undefined | null): string | null {
+function normalizePublicUrl(raw: string | undefined | null): string | null {
   const value = raw?.trim().replace(/\/+$/, "");
   if (!value) return null;
   const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `https://${value}`;

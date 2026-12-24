@@ -1,5 +1,5 @@
-// Bundles sw/sw.ts into public/sw.js and writes in what it keeps: the shell of every page,
-// every file of the build, the fonts, the page's paper, and (for later) the rest of the art.
+// Bundles sw/sw.ts into public/sw.js and writes in what it keeps: the shell of the app, every
+// file of the build, the fonts, the worker and the icons.
 // Runs after `next build`.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { relative, resolve } from "node:path";
@@ -20,15 +20,13 @@ const shells = files(".next/server/app", /\.html$/)
   .filter((path) => !path.split("/").some((part) => part.startsWith("_")))
   .map((path) => (path === "/index" ? "/" : path))
   // Setting up and signing in are done with the server, and are not kept for when it is away.
-  .filter((path) => path !== "/setup" && path !== "/signin");
+  .filter((path) => path !== "/setup" && path !== "/signin" && path !== "/demo");
 
 const statics = files(".next/static", /\.(js|css)$/).map(
   (file) => `/_next/static/${relative(resolve(web, ".next/static"), file)}`,
 );
 const inPublic = (dir, test) =>
   files(`public/${dir}`, test).map((file) => `/${relative(resolve(web, "public"), file)}`);
-const page = /\/(watercolour-day|black-night)@/;
-const art = inPublic("art", /\.webp$/);
 
 await build({
   entryPoints: [resolve(web, "sw/sw.ts")],
@@ -43,15 +41,12 @@ await build({
     __SHELLS__: JSON.stringify(shells),
     __FILES__: JSON.stringify([
       ...statics,
-      ...inPublic("fonts", /\.woff2$/),
+      ...inPublic("fonts", /\.woff2$/).filter((file) => !file.includes("inter")),
       ...inPublic("workers", /\.js$/),
-      "/manifest.webmanifest",
       ...inPublic("icons", /\.png$/),
-      ...art.filter((file) => page.test(file)),
+      "/board/b-tal.webp",
+      "/manifest.webmanifest",
     ]),
-    __LATER__: JSON.stringify(art.filter((file) => !page.test(file))),
   },
 });
-console.info(
-  `[sw] ${shells.length} shells, ${statics.length} build files, ${art.length} pieces of art`,
-);
+console.info(`[sw] ${shells.length} shells, ${statics.length} build files`);

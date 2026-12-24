@@ -1,0 +1,51 @@
+# What standards (github.com/prabhask5/standards) cannot see for itself. The unit tests, format,
+# lint, types, unused code and the image are found.
+version = 2
+
+[build.app]
+script = "pnpm build"
+files = ["apps/web/.next/standalone"]
+
+# What is generated is what its source makes.
+[generated]
+run = ["pnpm docs:config", "pnpm tokens", "pnpm db:bundle"]
+
+[suite.db]
+script = "test:db"
+services = "dev/supabase/docker-compose.yml"
+
+[suite.bundle-size]
+run = "pnpm budgets"
+needs = "build:app"
+
+# Every spec in every project of tests/playwright.config.ts, against a pretend internet.
+[suite.e2e]
+script = "test:e2e"
+needs = "build:app"
+services = "dev/supabase/docker-compose.yml"
+
+# Every screen beside the board it was drawn on (tests/visual/board).
+[suite.board]
+script = "test:visual"
+needs = "build:app"
+
+# Frames and times say little on a machine that changes from run to run: on main and at night.
+[suite.perf]
+script = "test:perf"
+needs = "build:app"
+nightly = true
+
+# Whether the real sites still look as Cascade knows them.
+[suite.live]
+script = "test:live"
+nightly = "only"
+
+[[hygiene.forbid]]
+match = '(/Users/|/home/)[A-Za-z0-9._-]+'
+unless = '/home/node\b'
+why = "a path of the machine it was written on"
+
+[[hygiene.forbid]]
+match = 'console\.(log|debug|trace)\('
+why = "debug output"
+in = ["*.ts", "*.tsx", "*.mjs"]
