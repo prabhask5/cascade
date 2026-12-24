@@ -57,9 +57,12 @@ export function parseFeed(source: string, address: string): { title: string; sit
   };
   const posts = list(channel.item ?? channel.entry ?? rdf?.item).flatMap((raw): Post[] => {
     const e = raw as Node;
+    const link = linkOf(e);
+    // One with no address of its own cannot be opened, or told from another.
+    if (!link) return [];
     let url: string;
     try {
-      url = story(new URL(linkOf(e), address).href);
+      url = story(new URL(link, address).href);
     } catch {
       return [];
     }

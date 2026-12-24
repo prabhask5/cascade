@@ -1,0 +1,29 @@
+# Runs Cascade Reader on http://localhost:3000.
+# No environment variables are required: open the app and follow the setup wizard.
+services:
+  cascade:
+    build:
+      context: .
+    image: cascade:latest
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      # Encrypted configuration, pictures, the SCP library and fetched episodes. Back this up:
+      # config.json and secret are the part that cannot be fetched again.
+      - cascade-data:/data
+    # Optional overrides; see .env.example. Values set here win over the wizard's.
+    environment:
+      APP_SECRET: ${APP_SECRET:-}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      DATABASE_URL: ${DATABASE_URL:-}
+      RESET_PIN: ${RESET_PIN:-}
+      CASCADE_DATA_DIR: ${CASCADE_DATA_DIR:-}
+      CASCADE_CONTACT: ${CASCADE_CONTACT:-}
+      CASCADE_ALLOW_PRIVATE: ${CASCADE_ALLOW_PRIVATE:-}
+
+volumes:
+  cascade-data:

@@ -1,20 +1,29 @@
 "use client";
 // The app on the screen: three tabs that stay as they were left, and layers over them.
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { App, type Tab } from "@/lib/client/app";
 import { AppContext, close, followHistory, open, useApp, useStore, useView } from "@/lib/client/go";
 import { useLive } from "@/lib/client/live";
+import { fetchEffects } from "@/lib/client/effects-later";
 import { EASE, move } from "@/lib/motion";
 import { Block, Browse } from "./browse";
-import { FirstOpen } from "./first";
-import { Listen, Mini } from "./listen";
-import { Menu, SignalStrip, Toast } from "./overlays";
+import { Mini } from "./mini";
 import { Boat, Edge, Icon, type IconName } from "./paper";
-import { DeskPlayer, PlayerSheet } from "./player";
-import { Reader } from "./reader";
-import { Saved } from "./saved";
-import { Search } from "./search";
-import { Sources } from "./sources";
+
+// What lies over the tabs is fetched just after the first paint: by the time a card is touched
+// it is here, and the first paint did not wait for it.
+const PARTS = [() => import("./reader"), () => import("./player"), () => import("./saved"), () => import("./search"), () => import("./sources"), () => import("./listen"), () => import("./menu"), () => import("./overlays")] as const;
+const Reader = lazy(() => PARTS[0]().then((m) => ({ default: m.Reader })));
+const PlayerSheet = lazy(() => PARTS[1]().then((m) => ({ default: m.PlayerSheet })));
+const DeskPlayer = lazy(() => PARTS[1]().then((m) => ({ default: m.DeskPlayer })));
+const Saved = lazy(() => PARTS[2]().then((m) => ({ default: m.Saved })));
+const Listen = lazy(() => PARTS[5]().then((m) => ({ default: m.Listen })));
+const Menu = lazy(() => PARTS[6]().then((m) => ({ default: m.Menu })));
+const Toast = lazy(() => PARTS[7]().then((m) => ({ default: m.Toast })));
+const SignalStrip = lazy(() => PARTS[7]().then((m) => ({ default: m.SignalStrip })));
+const FirstOpen = lazy(() => import("./first").then((m) => ({ default: m.FirstOpen })));
+const Search = lazy(() => PARTS[3]().then((m) => ({ default: m.Search })));
+const Sources = lazy(() => PARTS[4]().then((m) => ({ default: m.Sources })));
 
 const TABS: readonly [Tab, IconName, string][] = [["browse", "cards", "Browse"], ["listen", "ear", "Listen"], ["saved", "save", "Saved"]];
 
@@ -23,6 +32,8 @@ export function Shell({ make }: { make?: () => App }) {
   useEffect(() => {
     const stop = followHistory(app);
     void app.start();
+    for (const part of PARTS) void part().catch(() => {});
+    void fetchEffects().catch(() => {});
     // For the tests and for whoever looks for trouble: what the page works with.
     (window as { cascade?: App }).cascade = app;
     return () => {
@@ -44,6 +55,11 @@ function Screen() {
   const signal = useView((v) => v.signal);
   const signedOut = useView((v) => v.signedOut);
   const held = useView((v) => v.menu !== null);
+  const [first, setFirst] = useState(false);
+  const opening = useView((v) => v.first !== null);
+  useEffect(() => {
+    if (opening) setFirst(true);
+  }, [opening]);
   const demo = app.backend.demo;
   const playing = useLive(app.player.live, (p) => p.episode !== null);
   const top = layers.at(-1);
@@ -65,23 +81,23 @@ function Screen() {
           {TABS.map(([id]) => made.includes(id) || id === tab ? <TabPage key={id} id={id} on={id === tab} /> : null)}
         </main>
         {/* These two leave the bar in sight; the reader and the player lie over everything. */}
-        {layers.includes("search") && <Search />}
-        {layers.includes("sources") && <Sources />}
+        <Suspense>{layers.includes("search") && <Search />}</Suspense>
+        <Suspense>{layers.includes("sources") && <Sources />}</Suspense>
         <Bar />
       </div>
       <div className="scrim" aria-hidden />
       {layers.includes("reader") && <Layer on={top === "reader"}><Reader /></Layer>}
       {layers.includes("player") && <Layer on={top === "player"}><PlayerSheet /></Layer>}
-      <div className="desk-strip"><DeskPlayer openPlayer={() => open(app, "player")} /></div>
-      <div className="lower"><SignalStrip /><Toast /></div>
-      <Menu />
+      <div className="desk-strip"><Suspense><DeskPlayer openPlayer={() => open(app, "player")} /></Suspense></div>
+      <div className="lower"><Suspense><SignalStrip /><Toast /></Suspense></div>
+      <Suspense>{held && <Menu />}</Suspense>
       <div id="above" aria-hidden />
-      <FirstOpen />
+      {first && <Suspense><FirstOpen /></Suspense>}
       {signedOut && !demo && <SignedOut />}
     </div>
   );
 }
-const Layer = ({ on, children }: { on: boolean; children: React.ReactNode }) => <div className="layer" inert={!on}>{children}</div>;
+const Layer = ({ on, children }: { on: boolean; children: React.ReactNode }) => <div className="layer" inert={!on}><Suspense>{children}</Suspense></div>;
 
 function TabPage({ id, on }: { id: Tab; on: boolean }) {
   const box = useRef<HTMLDivElement>(null);
@@ -92,7 +108,7 @@ function TabPage({ id, on }: { id: Tab; on: boolean }) {
   }, [on]);
   return (
     <div className="tab" data-on={on || undefined} inert={!on} ref={box}>
-      {id === "browse" ? <><NoSources /><Browse /></> : id === "listen" ? <Listen /> : <Saved />}
+      {id === "browse" ? <><NoSources /><Browse /></> : id === "listen" ? <Suspense><Listen /></Suspense> : <Suspense><Saved /></Suspense>}
     </div>
   );
 }

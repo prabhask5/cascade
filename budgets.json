@@ -1,0 +1,18 @@
+{
+  "bundle": {
+    "initialJsKb": 160,
+    "demoJsKb": 170,
+    "criticalCssAndFontsKb": 165
+  },
+  "timing": {
+    "openOfflineMs": 600,
+    "tapToReadableMs": 460
+  },
+  "frames": {
+    "scrollP95Ms": 8.3,
+    "longTaskMs": 50
+  },
+  "layout": {
+    "cls": 0
+  }
+}

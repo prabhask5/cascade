@@ -1,7 +1,7 @@
 // One card: open it, finish it, push it off the table, or hold it for the menu.
 import type { CatalogueEntry, Item } from "@cascade/shared/api";
 import { memo, useRef } from "react";
-import { foldAway, flyOff, slideBack, slip, unfold } from "@/lib/client/effects";
+import { effects } from "@/lib/client/effects-later";
 import { artUrl } from "@/lib/client/art";
 import { useApp } from "@/lib/client/go";
 import { artHeight, COLOUR, cut } from "@/lib/client/masonry";
@@ -15,7 +15,7 @@ const SLACK = 9;
 const FAR = 0.35;
 const FAST = 0.55;
 
-export const cardOf = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-item="${CSS.escape(id)}"]`);
+export const cardOf = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(`.tab[data-on] [data-item="${CSS.escape(id)}"]`);
 /** After the page has drawn what was just changed. */
 export const soon = (act: () => void): void => void requestAnimationFrame(() => requestAnimationFrame(act));
 
@@ -23,8 +23,8 @@ export const soon = (act: () => void): void => void requestAnimationFrame(() => 
 export function useFinish(): (id: string) => void {
   const app = useApp();
   return (id) => {
-    void foldAway(cardOf(id));
-    app.done(id, () => soon(() => void unfold(cardOf(id))));
+    void effects()?.foldAway(cardOf(id));
+    app.done(id, () => soon(() => void effects()?.unfold(cardOf(id))));
   };
 }
 
@@ -50,8 +50,8 @@ function useGestures(id: string, minutes: string) {
     delete el.dataset.pushed;
     if (gone) {
       const direction = dx > 0 ? 1 : -1;
-      void flyOff(el, direction, dx);
-      app.remove(id, () => soon(() => slideBack(cardOf(id), direction)));
+      void effects()?.flyOff(el, direction, dx);
+      app.remove(id, () => soon(() => effects()?.slideBack(cardOf(id), direction)));
     } else move(el, [{ transform: `translateX(${dx}px) rotate(${dx / 14}deg)` }, { transform: "none" }], { duration: ms("remove"), easing: EASE.lively, calm: [{}, {}] });
   };
 
@@ -85,9 +85,11 @@ function useGestures(id: string, minutes: string) {
           clearTimeout(h.timer);
           el.setPointerCapture(e.pointerId);
           el.dataset.pushed = "";
-          h.under = slip();
-          if (dx < 0) h.under.dataset.left = "";
-          el.before(h.under);
+          h.under = effects()?.slip() ?? null;
+          if (h.under) {
+            if (dx < 0) h.under.dataset.left = "";
+            el.before(h.under);
+          }
         }
         h.last.push([e.clientX, e.timeStamp]);
         while (h.last.length > 1 && e.timeStamp - (h.last[0]?.[1] ?? 0) > 90) h.last.shift();
@@ -131,8 +133,8 @@ export const Card = memo(function Card({ item, width, done = true }: { item: Ite
         </span>
       </button>
       <button type="button" className="card-x" aria-label={`Remove ${item.title}`} title="Remove" onClick={() => {
-        void flyOff(cardOf(item.id), 1);
-        app.remove(item.id, () => soon(() => slideBack(cardOf(item.id), 1)));
+        void effects()?.flyOff(cardOf(item.id), 1);
+        app.remove(item.id, () => soon(() => effects()?.slideBack(cardOf(item.id), 1)));
       }}>
         <span><Icon name="x" size={16} width={2.4} /></span>
       </button>

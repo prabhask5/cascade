@@ -4,7 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "packageManager": "pnpm@12.30.1",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "turbo run dev --filter=@cascade/web",
     "build": "turbo run build",
@@ -17,12 +19,14 @@
     "test:db": "vitest run --config tests/vitest.config.ts --project db",
     "test:live": "vitest run --config tests/vitest.config.ts --project live",
     "test:e2e": "playwright test --config tests/playwright.config.ts",
-    "test:visual": "playwright test --config tests/visual.config.ts",
-    "test:perf": "playwright test --config tests/perf.config.ts",
+    "test:visual": "playwright test --config tests/layers.config.ts --project board-phone --project board-desk",
+    "test:perf": "playwright test --config tests/layers.config.ts --project perf",
     "tokens": "pnpm --filter @cascade/ui-tokens generate",
     "db:bundle": "pnpm --filter @cascade/db bundle",
     "stack:up": "docker compose -f dev/supabase/docker-compose.yml up -d --wait",
-    "stack:down": "docker compose -f dev/supabase/docker-compose.yml down -v"
+    "stack:down": "docker compose -f dev/supabase/docker-compose.yml down -v",
+    "docs:config": "node scripts/generate-configuration-doc.ts",
+    "budgets": "node scripts/check-budgets.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

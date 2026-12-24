@@ -35,6 +35,8 @@ export class DownloadShelf {
   private polls = new Map<number, ReturnType<typeof setTimeout>>();
   private call: <T>(method: Method, path: string, body?: unknown) => Promise<T>;
   private online: () => boolean;
+  /** One has come whole: the server has read its page for it, and knows its parts now. */
+  onHere: () => void = () => {};
 
   constructor(call: DownloadShelf["call"], online: () => boolean) {
     this.call = call;
@@ -77,7 +79,10 @@ export class DownloadShelf {
     }
     if (said.is === "at") {
       if (!this.wants.has(said.kept.number)) return;
-      if (said.kept.done) this.want(said.kept.number, false);
+      if (said.kept.done) {
+        this.want(said.kept.number, false);
+        this.onHere();
+      }
       this.put(said.kept.number, this.row(said.kept));
       return;
     }

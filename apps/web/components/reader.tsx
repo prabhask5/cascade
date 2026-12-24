@@ -6,7 +6,7 @@ import { artUrl } from "@/lib/client/art";
 import { close, onLeave, useApp, useStore, useView } from "@/lib/client/go";
 import { COLOUR, cut } from "@/lib/client/masonry";
 import { EASE, move, ms, over, still } from "@/lib/motion";
-import { foldAway, unfold } from "@/lib/client/effects";
+import { effects } from "@/lib/client/effects-later";
 import { cardOf, soon } from "./card";
 import { Edge, Icon, MiniRiver, Round, Water } from "./paper";
 import { openEntry, takeOrigin } from "./reader-open";
@@ -203,8 +203,8 @@ export function Reader() {
     const now = item.id;
     close();
     await new Promise((resolve) => setTimeout(resolve, still() ? 200 : ms("open") + 40));
-    void foldAway(cardOf(now));
-    app.done(now, () => soon(() => void unfold(cardOf(now))));
+    void effects()?.foldAway(cardOf(now));
+    app.done(now, () => soon(() => void effects()?.unfold(cardOf(now))));
   };
 
   return (

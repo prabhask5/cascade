@@ -110,8 +110,3 @@ export const slip = (): HTMLDivElement => {
   el.className = "slip";
   return el;
 };
-
-/** Dealt onto the table: a small overshoot, each after the one before. */
-export function dealt(card: HTMLElement | null, order: number): void {
-  move(card, [{ opacity: 0, transform: `translateY(46px) rotate(${order % 2 ? -3 : 3}deg) scale(0.96)` }, { opacity: 1, offset: 0.25 }, { opacity: 1, transform: "none" }], { duration: ms("deal"), delay: Math.min(order, 14) * 40 });
-}

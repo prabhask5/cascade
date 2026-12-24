@@ -1,0 +1,87 @@
+// A server that is as new, or set up; and a browser that is signed in to it.
+import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import path from "node:path";
+import { type APIRequestContext, expect, type Page, test as base } from "@playwright/test";
+import pg from "pg";
+
+const root = path.resolve(import.meta.dirname, "../../..");
+export const DATA = path.join(root, "tests/.tmp/data");
+export const PIN = "246810";
+const env = Object.fromEntries(
+  readFileSync(path.join(root, "dev/supabase/dev.env"), "utf8")
+    .split("\n")
+    .filter((l) => /^\w+=/.test(l))
+    .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]),
+);
+const at = (name: string, otherwise: string) => process.env[name] ?? env[name] ?? otherwise;
+export const SUPABASE = { url: at("SUPABASE_URL", ""), anon: at("SUPABASE_ANON_KEY", ""), service: at("SUPABASE_SERVICE_ROLE_KEY", ""), database: at("DATABASE_URL", "") };
+const INTERNET = `http://127.0.0.1:${process.env.INTERNET_PORT ?? 3190}`;
+
+/** Takes a pretend site down, and up again. */
+export const site = (host: string, up: boolean) => fetch(`${INTERNET}/control/${up ? "up" : "down"}?host=${host}`);
+
+/** As new: no configuration, no owner, nothing in the tables. */
+export async function asNew(): Promise<void> {
+  mkdirSync(DATA, { recursive: true });
+  for (const name of readdirSync(DATA)) if (name !== "scp" && name !== "art") rmSync(path.join(DATA, name), { recursive: true, force: true });
+  const db = new pg.Client({ connectionString: SUPABASE.database });
+  await db.connect();
+  try {
+    await db.query("delete from auth.users");
+    if ((await db.query("select to_regclass('public.cr_catalogue') as t")).rows[0].t) await db.query("truncate public.cr_catalogue");
+  } finally {
+    await db.end();
+  }
+}
+
+/** Sets the server up by its API, with everything switched on, and waits until there is something to deal. */
+export async function setUp(request: APIRequestContext, feeds: string[] = ["https://slow.example"]): Promise<void> {
+  await asNew();
+  const post = async (url: string, data: unknown, token?: string) => {
+    const answer = await request.post(`/api/v1${url}`, { data, ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}) });
+    expect(answer.ok(), `${url}: ${await answer.text()}`).toBe(true);
+    return answer.json();
+  };
+  await post("/setup/connect", { supabase_url: SUPABASE.url, anon_key: SUPABASE.anon, service_role_key: SUPABASE.service });
+  await post("/setup/migrate", {});
+  await post("/setup/pin", { pin: PIN, confirm: PIN });
+  const { access_token } = await post("/auth/pin", { pin: PIN, device: { name: "Setup", kind: "client" } });
+  await post("/setup/sources", { wiki: true, scp: true, tale: true, episodes: true, feeds }, access_token);
+  await expect
+    .poll(async () => (await (await request.get("/api/v1/setup/library", { headers: { Authorization: `Bearer ${access_token}` } })).json()) as { done: boolean; ready: number }, { timeout: 90_000 })
+    .toMatchObject({ done: true });
+}
+
+export async function signIn(page: Page): Promise<void> {
+  await page.goto("/signin");
+  await expect(page.locator(".pin .dots i")).toHaveCount(PIN.length);
+  for (const digit of PIN) await page.locator(".keys").getByRole("button", { name: digit, exact: true }).click();
+  await page.waitForURL("/");
+  await expect(page.locator(".card").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".cascade")).toHaveCount(0);
+}
+
+/** What the app holds on this device. */
+export const holds = (page: Page) =>
+  page.evaluate(() => {
+    const { items, texts, waiting, listens, settings, episodes } = (window as unknown as { cascade: { store: { snapshot: import("@cascade/local").Snapshot } } }).cascade.store.snapshot;
+    return { table: [...items.values()].filter((i) => i.state === "table").map((i) => i.title), items: [...items.values()].map(({ id, title, state, place, kept }) => ({ id, title, state, place, kept })), texts: texts.size, waiting, listens: [...listens.values()], settings, episodes: episodes.size };
+  });
+export const kick = (page: Page) => page.evaluate(() => (window as unknown as { cascade: { sync: { kick: () => Promise<boolean> } } }).cascade.sync.kick());
+
+export const tab = (page: Page, name: "Browse" | "Listen" | "Saved") => page.locator(".bar button, .side button").filter({ hasText: name, visible: true }).first().click();
+export const card = (page: Page, title: string) => page.locator(".tab[data-on] .card").filter({ has: page.locator(".card-title", { hasText: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) }) });
+
+/** Errors that a page says out loud fail the test it was in. */
+export const test = base.extend<{ quiet: void }>({
+  quiet: [
+    async ({ page }, use) => {
+      const said: string[] = [];
+      page.on("pageerror", (error) => said.push(error.message));
+      await use();
+      expect(said, "the page threw").toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+export { expect };

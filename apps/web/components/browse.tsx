@@ -44,7 +44,8 @@ export function Browse() {
   const loaded = useStore((s) => s.loaded);
   const filled = useStore((s) => s.filled);
   const counts = useCounts();
-  const table = useMemo(() => onTable(items, filter, part, cls), [items, filter, part, cls]);
+  const top = useTop(scroller, items);
+  const table = useMemo(() => onTable(items, filter, part, cls).filter((i) => i.dealt <= top), [items, filter, part, cls, top]);
   const library = useLibrary(filter === "scp" ? part : null, cls);
   const cards = useMemo<Laid[]>(() => {
     const laid: Laid[] = table.map((item) => ({ key: item.id, item }));
@@ -128,6 +129,32 @@ export function Browse() {
       </div>
     </div>
   );
+}
+
+/**
+ * New things land on top, and never under the thumb of whoever has scrolled down: until they
+ * come back up, only what was there is shown. The highest place on the table that is.
+ */
+function useTop(scroller: React.RefObject<HTMLElement | null>, items: ReadonlyMap<string, Item>): number {
+  const [top, setTop] = useState(Infinity);
+  const now = useRef(items);
+  useEffect(() => {
+    now.current = items;
+  });
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    let down = false;
+    const moved = () => {
+      const is = el.scrollTop > (down ? 40 : 240);
+      if (is === down) return;
+      down = is;
+      setTop(is ? Math.max(0, ...[...now.current.values()].filter((i) => i.state === "table").map((i) => i.dealt)) : Infinity);
+    };
+    el.addEventListener("scroll", moved, { passive: true });
+    return () => el.removeEventListener("scroll", moved);
+  }, [scroller]);
+  return top;
 }
 
 function Nothing({ signal, filter }: { signal: boolean; filter: Filter }) {

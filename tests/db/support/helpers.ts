@@ -89,23 +89,10 @@ export async function asUser<R>(
   }
 }
 
-/** A thought's columns for an insert, with what a test does not care about filled in. */
-function thought(over: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    id: randomUUID(),
-    body: "A thought.",
-    written_at: "2026-05-03T14:50:00Z",
-    tz: "Asia/Tokyo",
-    ...over,
-  };
-}
-
-export async function insertThought(q: Q, over: Record<string, unknown> = {}): Promise<string> {
-  const row = thought(over);
-  const columns = Object.keys(row);
-  await q(
-    `insert into public.cr_thoughts (${columns.join(", ")}) values (${columns.map((_, i) => `$${i + 1}`).join(", ")})`,
-    Object.values(row),
-  );
-  return row.id as string;
+/** An item, ready to be dealt. */
+export async function insertItem(q: Q, user: string, over: Record<string, unknown> = {}): Promise<string> {
+  const row = { user_id: user, key: `test:${randomUUID()}`, kind: "wiki", title: "Blood Falls", label: "Wikipedia", url: "https://example.com/", art: "wiki/abc", minutes: 6, ...over };
+  const names = Object.keys(row);
+  const [made] = await q<{ id: string }>(`insert into public.cr_items (${names.join(", ")}) values (${names.map((_, i) => `$${i + 1}`).join(", ")}) returning id`, Object.values(row));
+  return made?.id as string;
 }

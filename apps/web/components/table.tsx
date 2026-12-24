@@ -1,9 +1,9 @@
 // The table: cards laid out in columns, each at a place of its own. When one leaves, the
 // others move to where they go. Only the cards near the window are in the page.
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { dealt } from "@/lib/client/effects";
 import { useView } from "@/lib/client/go";
 import { gridFor, type Laid, lay, remeasure } from "@/lib/client/masonry";
+import { move, ms } from "@/lib/motion";
 import { Card, PlainCard } from "./card";
 import { Bones } from "./paper";
 
@@ -146,3 +146,8 @@ export function Table({ cards, scroller, done = true, dealing = false, bones = 0
 }
 /** The blank sheets: colour, height of the picture, height of the whole. */
 const SHAPES = [["peri", 118, 270], ["rose", 84, 236], ["lil", 150, 262], ["peri", 96, 267], ["pis", 88, 222], ["peri", 132, 284]] as const;
+
+/** Dealt onto the table: a small overshoot, each after the one before. */
+function dealt(card: HTMLElement | null, order: number): void {
+  move(card, [{ opacity: 0, transform: `translateY(46px) rotate(${order % 2 ? -3 : 3}deg) scale(0.96)` }, { opacity: 1, offset: 0.25 }, { opacity: 1, transform: "none" }], { duration: ms("deal"), delay: Math.min(order, 14) * 40 });
+}

@@ -1,5 +1,5 @@
 // The paper kit as parts of a page: icons, buttons, cut edges, water, the boat and the river.
-import { along, LARGE, parts as cutParts, point, type River, sheetPath, small, stretch, water } from "@cascade/paper";
+import { point, type River, sheetPath, small, stretch, water } from "@cascade/paper";
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
 import { memo } from "react";
 
@@ -13,7 +13,6 @@ const ICONS = {
   ear: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><path d="M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z"/>',
   dl: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
   moon: '<path d="M19 14.5A8 8 0 0 1 9.5 5a8 8 0 1 0 9.5 9.5z"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
   wifi: '<path d="M4 9.5a12 12 0 0 1 16 0M7 13a7.5 7.5 0 0 1 10 0"/><circle cx="12" cy="17" r="1"/>',
@@ -41,14 +40,6 @@ export const Pause = ({ size = 24 }: { size?: number }) => (
     <rect x="13.8" y="4.5" width="4.2" height="15" rx="1.6" />
   </svg>
 );
-export const Skip = ({ seconds, forward }: { seconds: number; forward?: boolean }) => (
-  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d={forward ? "M12 5a8 8 0 1 0 7.4 5" : "M12 5a8 8 0 1 1-7.4 5"} />
-    <path d={forward ? "M12 2l3.4 3L12 8" : "M12 2L8.6 5 12 8"} />
-    <text x="12" y="15.8" textAnchor="middle" fontSize="7.4" fontWeight="700" fill="currentColor" stroke="none">{seconds}</text>
-  </svg>
-);
-
 interface RoundProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;
   size?: number;
@@ -123,43 +114,6 @@ export const MiniRiver = memo(function MiniRiver({ width = 150, height = 26, don
     </svg>
   );
 });
-export const ACT_COLOURS = ["rose", "but", "aqua", "lil", "peri", "apr", "pis"] as const;
-
-/** The large river of the player: each part in its own colour, and the line of what was heard. */
-export function LargeRiver({ width = LARGE.width, height = LARGE.height, lengths, second, duration, onSeek, label }: {
-  width?: number; height?: number; lengths: readonly number[]; second: number; duration: number; onSeek: (part: number, last: boolean) => void; label: string;
-}) {
-  const r: River = { ...LARGE, width, height };
-  const t = duration ? Math.max(0.012, Math.min(0.988, second / duration)) : 0.012;
-  const [x, y] = point(r, t);
-  const at = (event: React.PointerEvent<SVGSVGElement>) => along(r, ((event.clientX - event.currentTarget.getBoundingClientRect().left) / event.currentTarget.getBoundingClientRect().width) * width);
-  return (
-    <svg
-      className="river" viewBox={`0 0 ${width} ${height}`} width={width} height={height} fill="none" strokeLinejoin="round" strokeLinecap="round"
-      role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={Math.round(duration)} aria-valuenow={Math.round(second)} aria-valuetext={said(second, duration)}
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        onSeek(at(e), false);
-      }}
-      onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && onSeek(at(e), false)}
-      onPointerUp={(e) => onSeek(at(e), true)}
-      onKeyDown={(e) => {
-        const step = { ArrowLeft: -15, ArrowRight: 30, ArrowDown: -15, ArrowUp: 30, PageDown: -300, PageUp: 300 }[e.key];
-        if (!step || !duration) return;
-        e.preventDefault();
-        onSeek(Math.max(0, Math.min(1, (second + step) / duration)), true);
-      }}
-    >
-      {cutParts(lengths.length ? lengths : [1]).map(([from, to], i) => (
-        <path key={i} d={stretch(r, from, to, 0, 60)} stroke={`var(--${lengths.length ? ACT_COLOURS[i % ACT_COLOURS.length] : "but"})`} strokeWidth="20" />
-      ))}
-      <path d={stretch(r, 0.012, t, 0, 90)} stroke="var(--ink)" strokeWidth="5" />
-      <circle cx={x} cy={y} r="12" fill="var(--ink)" />
-      <circle cx={x} cy={y} r="4.5" fill="var(--ground)" />
-    </svg>
-  );
-}
-const said = (second: number, duration: number) => `${Math.floor(second / 60)} minutes of ${Math.round(duration / 60)}`;
 
 /** Three layers of water in a source's colour: where a picture will be. */
 export const Bones = memo(function Bones({ colour, height, width = 173, delay = 0 }: { colour: string; height: number; width?: number; delay?: number }) {

@@ -144,6 +144,23 @@ export interface Picture {
 
 /** The cut paper of one thing: `kind` chooses the colours, `name` everything else. */
 export function cutPaper(kind: ArtKind, name: string, width: number, height: number): Picture {
+  const work = sheets(kind, name, width, height);
+  for (;;) {
+    const { done, value } = work.next();
+    if (done) return value;
+  }
+}
+/** The same, with room between two sheets for whatever else the process has to do. */
+export async function cutPaperGently(kind: ArtKind, name: string, width: number, height: number): Promise<Picture> {
+  const work = sheets(kind, name, width, height);
+  for (;;) {
+    const { done, value } = work.next();
+    if (done) return value;
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+function* sheets(kind: ArtKind, name: string, width: number, height: number): Generator<undefined, Picture> {
   const next = random(hash(`${kind}/${name}`));
   const family = PALETTES[kind];
   const palette = (family[Math.floor(next() * family.length)] as readonly string[]).map(rgb);
@@ -205,6 +222,7 @@ export function cutPaper(kind: ArtKind, name: string, width: number, height: num
           out[o] = (out[o] as number) * shade * (1 - m) + ((colour[c] as number) + lit) * m;
         }
       }
+    yield;
   }
 
   // The grain of the paper.

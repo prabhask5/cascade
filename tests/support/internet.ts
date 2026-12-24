@@ -66,7 +66,7 @@ export const AUDIO = (() => {
   for (let i = 44; i < b.length; i++) b[i] = 128 + Math.round(12 * Math.sin((i / rate) * 2 * Math.PI * 110));
   return b;
 })();
-let audio = AUDIO;
+let audio: Buffer = AUDIO;
 /** Real sound, for tests that play it. */
 export const setAudio = (bytes: Buffer) => (audio = bytes);
 
@@ -139,6 +139,8 @@ export async function startInternet(port = 0): Promise<Internet> {
       }
       if (path.startsWith("/posts/")) return send("text/html", `<html><head><title>Slow post</title></head><body><nav>Menu</nav><article><h1>Slow post</h1>${para("The slow post", 14)}</article></body></html>`);
     }
+    // Its page does not name its feed: that is found where websites usually have it.
+    if (host === "notes.example" && path === "/") return send("text/html", "<html><body>Field Notes</body></html>");
     if (host === "notes.example" && path === "/rss") return send("application/xml", rss("notes", "Field Notes", 8));
     res.writeHead(404);
     res.end("nothing here");

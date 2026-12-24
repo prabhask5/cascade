@@ -34,8 +34,12 @@ export function open(app: App, layer: Layer): void {
   app.view.set({ layers: next });
   history.pushState({ ...history.state, crLayers: next }, "");
 }
+/** One step back at a time: a second touch while a layer is leaving must not leave the app. */
+let leavingNow = false;
 /** Takes the top layer away, as Back does. */
 export function close(): void {
+  if (leavingNow) return;
+  leavingNow = true;
   history.back();
 }
 
@@ -43,6 +47,7 @@ export function close(): void {
 export function followHistory(app: App): () => void {
   history.replaceState({ ...history.state, crLayers: [] }, "");
   app.view.set({ layers: [] });
+  leavingNow = false;
   const moved = async (event: PopStateEvent) => {
     const next = ((event.state as { crLayers?: Layer[] } | null)?.crLayers ?? []) as Layer[];
     const now = app.view.value.layers;
@@ -51,6 +56,7 @@ export function followHistory(app: App): () => void {
     if (!(event as { hasUAVisualTransition?: boolean }).hasUAVisualTransition) for (const layer of [...gone].reverse()) await leaving.get(layer)?.();
     // A layer opened forward again has lost what it showed: it stays closed.
     app.view.set({ layers: app.view.value.layers.filter((l) => next.includes(l)) });
+    leavingNow = false;
   };
   const listener = (event: PopStateEvent) => void moved(event);
   addEventListener("popstate", listener);

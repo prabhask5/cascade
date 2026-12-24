@@ -6,8 +6,9 @@ import { close, onLeave, useApp, useStore, useView } from "@/lib/client/go";
 import { useLive } from "@/lib/client/live";
 import { partsOf } from "@/lib/client/player";
 import { EASE, ease, move, ms, over } from "@/lib/motion";
-import { Choices, Sheet } from "./overlays";
-import { ACT_COLOURS, Edge, Icon, LargeRiver, Pause, Play, Round, Skip, Water } from "./paper";
+import { Choices, Sheet } from "./menu";
+import { Edge, Icon, Pause, Play, Round, Water } from "./paper";
+import { ACT_COLOURS, LargeRiver, Skip } from "./river";
 import { isWide } from "./table";
 
 const SPEEDS = [1, 1.2, 1.5, 1.7, 2, 0.8];

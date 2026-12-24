@@ -1,0 +1,177 @@
+import { card, expect, holds, kick, setUp, signIn, site, tab, test } from "./support/app.ts";
+
+test.describe.configure({ mode: "serial" });
+test.beforeAll(async ({ request }) => {
+  test.setTimeout(150_000);
+  await setUp(request);
+});
+test.beforeEach(async ({ page }) => signIn(page));
+const first = async (page: import("@playwright/test").Page) => (await page.locator(".tab[data-on] .cell .card-title").first().innerText()).trim();
+
+test("done is gone, undo brings it back, and it stays gone after opening the app again", async ({ page }) => {
+  const title = await first(page);
+  await card(page, title).getByRole("button", { name: `Done with ${title}` }).click();
+  await expect(card(page, title)).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(card(page, title)).toBeVisible();
+  await card(page, title).getByRole("button", { name: `Done with ${title}` }).click();
+  await expect.poll(async () => (await holds(page)).waiting).toBe(0);
+  await page.reload();
+  await expect(page.locator(".card").first()).toBeVisible();
+  await expect(card(page, title)).toHaveCount(0);
+  await tab(page, "Saved");
+  await page.getByRole("button", { name: /^Finished/ }).click();
+  await expect(card(page, title)).toBeVisible();
+});
+
+test("reading: it opens with its text, keeps the place, and moves to Carry on", async ({ page }) => {
+  const title = await first(page);
+  await card(page, title).locator(".card-open").click();
+  const reader = page.getByRole("dialog", { name: title });
+  await expect(reader.locator(".prose p").first()).toBeVisible();
+  await reader.locator(".reader-scroll").evaluate((el) => el.scrollTo(0, (el.scrollHeight - el.clientHeight) / 2));
+  await expect.poll(async () => (await holds(page)).items.find((i) => i.title === title)?.place ?? 0).toBeGreaterThan(0.4);
+  await page.goBack();
+  await expect(reader).toHaveCount(0);
+  const carry = page.locator(".carry-card").filter({ hasText: title });
+  await expect(carry).toBeVisible();
+  await carry.getByRole("button").first().click();
+  await expect.poll(() => reader.locator(".reader-scroll").evaluate((el) => el.scrollTop / (el.scrollHeight - el.clientHeight))).toBeGreaterThan(0.3);
+  await reader.getByRole("button", { name: "Done with it" }).click();
+  await expect(carry).toHaveCount(0);
+});
+
+test("a card is removed by pushing it, or from its menu, and only search finds it", async ({ page }) => {
+  const title = await first(page);
+  const box = (await card(page, title).boundingBox())!;
+  await page.mouse.move(box.x + 60, box.y + box.height - 30);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 100, box.y + box.height - 29, { steps: 5 });
+  await page.mouse.move(box.x + 180, box.y + box.height - 28, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByText("Removed. Search still finds it.")).toBeVisible();
+  await expect(card(page, title)).toHaveCount(0);
+  // The push was not a click as well.
+  await expect(page.locator(".reader")).toHaveCount(0);
+
+  const second = await first(page);
+  await card(page, second).locator(".card-open").click({ button: "right" });
+  await page.getByRole("dialog", { name: second }).getByRole("button", { name: /Keep for later/ }).click();
+  await expect(card(page, second)).toHaveCount(0);
+  await tab(page, "Saved");
+  await expect(card(page, second)).toBeVisible();
+
+  await tab(page, "Browse");
+  await page.keyboard.press("/");
+  await page.getByRole("searchbox", { name: "Search everything" }).fill(title);
+  const row = page.locator(".rows li").filter({ hasText: title }).filter({ hasText: "removed" }).first();
+  await row.getByRole("button", { name: "Put back" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(card(page, title)).toBeVisible();
+});
+
+test("more is dealt under the table when it is asked for, and nothing moves away", async ({ page }) => {
+  const before = (await holds(page)).table;
+  await page.locator(".tab[data-on] .page").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await expect.poll(async () => (await holds(page)).table.length, { timeout: 30_000 }).toBeGreaterThan(before.length);
+  const after = (await holds(page)).table;
+  for (const title of before) expect(after).toContain(title);
+});
+
+test("the SCP library is there by kind and class, and opens what was never fetched", async ({ page }) => {
+  await page.getByRole("button", { name: "SCP", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Pages/ })).toContainText(/\d/);
+  const plain = page.locator(".card.plain").first();
+  // Under what is on the table: only what is near the window is in the page.
+  await expect(async () => {
+    await page.locator(".tab[data-on] .page").evaluate((el) => el.scrollBy(0, 500));
+    await expect(plain).toBeVisible({ timeout: 200 });
+  }).toPass();
+  await plain.scrollIntoViewIfNeeded();
+  const title = (await plain.locator(".card-title").innerText()).trim();
+  await plain.locator(".card-open").click();
+  await expect(page.getByRole("dialog", { name: title }).locator(".prose p").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".tags")).toContainText("SCP page");
+});
+
+test("sources: widths, switches, a new feed, and one that does not answer", async ({ page }) => {
+  await page.getByRole("button", { name: /^Sources/ }).first().click();
+  const edge = page.getByRole("slider", { name: "Between Wikipedia and SCP" });
+  await edge.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => (await holds(page)).settings.widths.wiki).toBe(36);
+  await page.getByRole("button", { name: "Add a feed or a website" }).click();
+  await page.getByLabel("Address of a feed or a website").fill("notes.example");
+  await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  await expect(page.locator(".rows li").filter({ hasText: "Field Notes" })).toBeVisible({ timeout: 20_000 });
+  const off = page.getByRole("switch", { name: "Unusual Wikipedia" });
+  await off.click();
+  await expect(off).toHaveAttribute("aria-checked", "false");
+
+  await site("slow.example", false);
+  try {
+    const row = page.locator(".rows li").filter({ hasText: "Slow Signals" });
+    await row.locator(".row-open").click();
+    await row.getByRole("button", { name: "Check now" }).click();
+    await expect(row).toContainText("Not answering", { timeout: 20_000 });
+  } finally {
+    await site("slow.example", true);
+  }
+});
+
+test("an episode: downloaded, played, its place kept, heard", async ({ page, browserName }) => {
+  test.setTimeout(90_000);
+  await tab(page, "Listen");
+  const row = page.locator(".episode").filter({ hasText: "Three Miles" });
+  await row.getByRole("button", { name: "Download Three Miles" }).click();
+  await expect(row).toContainText(/on this phone/i, { timeout: 45_000 });
+  await row.locator(".episode-open").click();
+  const player = page.getByRole("dialog", { name: "Playing Three Miles" });
+  await expect(player.locator(".acts button")).not.toHaveCount(0);
+  // Playwright's WebKit on Linux has no sound to play with.
+  test.skip(browserName === "webkit" && process.platform === "linux", "no media on this WebKit");
+  await player.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(player.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await player.getByRole("button", { name: "Forward 30 seconds" }).click();
+  await expect.poll(async () => (await holds(page)).listens.find((l) => l.number === 550)?.second ?? 0, { timeout: 15_000 }).toBeGreaterThan(29);
+  await player.getByRole("button", { name: "Pause", exact: true }).click();
+  await kick(page);
+  await page.reload();
+  await expect(page.locator(".card").first()).toBeVisible();
+  await expect(page.locator(".carry-card").filter({ hasText: "Three Miles" })).toBeVisible();
+});
+
+test("My list is taken as numbers, in their order", async ({ page }) => {
+  await page.getByRole("button", { name: /^Sources/ }).first().click();
+  await page.getByLabel("Episode numbers").fill("513, 550 and 99999");
+  await page.locator("form").filter({ has: page.getByLabel("Episode numbers") }).getByRole("button", { name: "Add" }).click();
+  await expect(page.getByText("2 on My list. Not in the archive: 99999")).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await tab(page, "Listen");
+  await page.getByRole("button", { name: /^My list/ }).click();
+  await expect(page.locator(".episode .number").first()).toHaveText("513");
+});
+
+test("two devices agree", async ({ page, browser }) => {
+  const there = await (await browser.newContext()).newPage();
+  await signIn(there);
+  const title = await first(page);
+  await expect(card(there, title)).toHaveCount(1);
+  await card(page, title).getByRole("button", { name: `Done with ${title}` }).click();
+  await expect.poll(async () => (await holds(page)).waiting).toBe(0);
+  await expect
+    .poll(async () => {
+      await kick(there);
+      return card(there, title).count();
+    })
+    .toBe(0);
+  await there.context().close();
+});
+
+test("signing out takes everything off the device", async ({ page }) => {
+  await page.getByRole("button", { name: /^Sources/ }).first().click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).last().click();
+  await page.getByRole("button", { name: /Sign out\? What is kept here goes/ }).click();
+  await expect(page).toHaveURL("/signin");
+  expect(await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name))).not.toContain("cascade");
+});

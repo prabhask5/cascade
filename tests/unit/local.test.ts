@@ -1,0 +1,168 @@
+// The device's half: what the owner does is on the device at once and is never lost, whatever
+// the network does in the middle of it.
+import { IDBFactory } from "fake-indexeddb";
+import { backoff, type NewNote, Store, Sync, type Transport, TransportError } from "@cascade/local";
+import type { Changes, Item, Note, NoteResult } from "@cascade/shared/api";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { item } from "../support/items.ts";
+
+/** A server in memory, applying notes by id once, as Postgres does. */
+class Server {
+  seq = 1;
+  items = new Map<string, Item & { seq: number }>();
+  got: Note[] = [];
+  applied = new Set<string>();
+  down = false;
+  /** The answer is lost after the work was done. */
+  loseAnswer = false;
+  put(...items: Item[]) {
+    for (const i of items) this.items.set(i.id, { ...i, seq: ++this.seq });
+  }
+  transport: Transport = {
+    notes: async (notes) => {
+      if (this.down) throw new TransportError("network", "down");
+      const results: NoteResult[] = notes.map((n) => {
+        if (this.applied.has(n.id)) return { id: n.id, status: "replayed" };
+        if ("item" in n && !this.items.has(n.item)) return { id: n.id, status: "refused", message: "There is no such item" };
+        this.applied.add(n.id);
+        this.got.push(n);
+        if ("item" in n && n.kind === "done") this.put({ ...(this.items.get(n.item) as Item), state: "finished", at: n.at, finished_at: n.at });
+        return { id: n.id, status: "applied" };
+      });
+      if (this.loseAnswer) {
+        this.loseAnswer = false;
+        throw new TransportError("network", "lost");
+      }
+      return results;
+    },
+    changes: async (after): Promise<Changes> => {
+      if (this.down) throw new TransportError("network", "down");
+      return { seq: this.seq, more: false, items: [...this.items.values()].filter((i) => i.seq > after).map(({ seq: _, ...i }) => i) };
+    },
+    bodies: async (ids) => ({ bodies: ids.map((id) => ({ id, html: `<p>${id}</p>`, words: 1 })), missing: [] }),
+    body: async (id) => ({ id, html: "", words: 0 }),
+    titles: async () => ({ version: "1", titles: [["scp:scp-055", "SCP-055", "qntm", "Keter"]] }),
+  };
+}
+
+let factory: IDBFactory;
+let server: Server;
+const opened = async () => {
+  const store = new Store({ factory });
+  await store.open();
+  return store;
+};
+const sync = (store: Store) => new Sync(store, server.transport, { later: () => {} });
+beforeEach(() => {
+  factory = new IDBFactory();
+  server = new Server();
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+describe("on the device", () => {
+  it("everything on the table is here for the next time, with its text", async () => {
+    const [a, b] = [item(), item({ state: "finished" })];
+    server.put(a, b);
+    const store = await opened();
+    expect(store.snapshot).toMatchObject({ loaded: true, filled: false });
+    expect(await sync(store).kick()).toBe(true);
+    await store.settled();
+    store.close();
+
+    server.down = true;
+    const again = await opened();
+    expect(again.snapshot.filled).toBe(true);
+    expect(again.snapshot.items.get(a.id)?.title).toBe("Blood Falls");
+    expect([...again.snapshot.texts]).toEqual([a.id]);
+    expect((await again.text(a.id))?.html).toContain(a.id);
+    expect((await again.titles())?.titles).toHaveLength(1);
+  });
+
+  it("what is done with no signal shows at once, survives a restart, and is sent once", async () => {
+    const a = item();
+    server.put(a);
+    const store = await opened();
+    await sync(store).kick();
+    server.down = true;
+    void store.act({ kind: "done", item: a.id });
+    expect(store.snapshot.items.get(a.id)?.state).toBe("finished");
+    expect(await sync(store).kick()).toBe(false);
+    await store.settled();
+    store.close();
+
+    const again = await opened();
+    expect(again.snapshot.items.get(a.id)?.state).toBe("finished");
+    expect(again.snapshot.waiting).toBe(1);
+    server.down = false;
+    // The answer to the first try is lost on the way back.
+    server.loseAnswer = true;
+    expect(await sync(again).kick()).toBe(false);
+    expect(await sync(again).kick()).toBe(true);
+    expect(again.snapshot.waiting).toBe(0);
+    expect(server.got.map((n) => n.kind)).toEqual(["done"]);
+  });
+
+  it("a pull never undoes what the server has not heard of yet", async () => {
+    const a = item();
+    server.put(a);
+    const store = await opened();
+    await sync(store).kick();
+    void store.act({ kind: "remove", item: a.id });
+    await store.ingest({ seq: 99, more: false, items: [{ ...a, title: "Renamed" }] });
+    expect(store.snapshot.items.get(a.id)).toMatchObject({ state: "removed", title: "Renamed" });
+  });
+
+  it("where one is in an episode is kept once, however often it is said", async () => {
+    const store = await opened();
+    for (let s = 5; s <= 500; s += 5) void store.act({ kind: "listen", number: 904, second: s });
+    void store.act({ kind: "heard", number: 904, heard: true });
+    expect(store.snapshot.waiting).toBe(2);
+    expect(store.snapshot.listens.get(904)).toMatchObject({ second: 500, furthest: 500, heard: true });
+    await sync(store).kick();
+    expect(server.got).toHaveLength(2);
+  });
+
+  it("one note that is refused does not hold up the others", async () => {
+    const a = item();
+    server.put(a);
+    const store = await opened();
+    await sync(store).kick();
+    void store.act({ kind: "later", item: crypto.randomUUID() } satisfies NewNote);
+    void store.act({ kind: "done", item: a.id });
+    await sync(store).kick();
+    expect(store.snapshot.waiting).toBe(0);
+    expect(server.items.get(a.id)?.state).toBe("finished");
+  });
+
+  it("another database behind the same address is taken afresh, after what is waiting was sent", async () => {
+    const [a, b] = [item(), item({ title: "New one" })];
+    server.put(a);
+    const store = await opened();
+    await sync(store).kick();
+    server.seq = 0;
+    server.items.clear();
+    server.put(b);
+    await sync(store).kick();
+    expect([...store.snapshot.items.values()].map((i) => i.title)).toEqual(["New one"]);
+  });
+
+  it("texts of what is finished go after a day, and not before", async () => {
+    const old = item({ state: "finished", at: "2026-12-01T00:00:00Z" });
+    const store = await opened();
+    await store.ingest({ seq: 5, more: false, items: [old, item({ id: crypto.randomUUID(), state: "finished", at: new Date().toISOString() })] });
+    await store.keepTexts([...store.snapshot.items.keys()].map((id) => ({ id, html: "x", words: 1 })));
+    expect(store.unneeded()).toEqual([old.id]);
+  });
+});
+
+it("tries again later, and later still", () => expect([1, 2, 3, 30].map(backoff)).toEqual([1000, 2000, 4000, 300_000]));
+
+it("a session that is over is said, not tried again for ever", async () => {
+  const store = await opened();
+  const onAuth = vi.fn();
+  const later = vi.fn();
+  const engine = new Sync(store, { ...server.transport, changes: () => Promise.reject(new TransportError("auth", "over")) }, { onAuth, later });
+  expect(await engine.kick()).toBe(false);
+  expect(onAuth).toHaveBeenCalledOnce();
+  expect(later).not.toHaveBeenCalled();
+});

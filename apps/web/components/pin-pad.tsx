@@ -25,11 +25,20 @@ export function PinPad({ label, length, trouble, busy, done }: { label: string; 
     if (busy || sending.current) return;
     const value = next.replace(/\D/g, "").slice(0, most);
     setPin(value);
-    if (length && value.length === length) void send(value);
   };
   useEffect(() => {
     if (trouble) move(dots.current, [0, -10, 9, -6, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 380, easing: "linear", calm: [{}, {}] });
   }, [trouble]);
+  // Typed before it was known how many digits there are: the last one sends it all the same.
+  const full = length ? pin.length === length : false;
+  const send_ = useRef(send);
+  useEffect(() => {
+    send_.current = send;
+  });
+  useEffect(() => {
+    if (full) void send_.current(pin);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [full]);
   useEffect(() => box.current?.querySelector("input")?.focus({ preventScroll: true }), []);
   return (
     <form className="pin" ref={box} onSubmit={(e) => {

@@ -1,8 +1,8 @@
 // The app, apart from how it looks: what is on the device, what is on the screen, and
 // everything that can be done. The screens call this and draw what it says.
 import type { Body, CatalogueEntry, Changes, DealResponse, Episode, Item, ItemKind, Settings } from "@cascade/shared/api";
-import { keeps, listen, type NewNote, Store, Sync, type Transport } from "@cascade/local";
-import { call, currentSession, forgetSession, type Method, Refused } from "./api";
+import { keeps, type NewNote, Store, Sync, type Transport } from "@cascade/local";
+import { ask, call, currentSession, forgetSession, type Method, Refused } from "./api";
 import { artUrl, episodeArt } from "./art";
 import { deviceName, note, recall } from "./device";
 import { DownloadShelf, fileAddress } from "./downloads";
@@ -119,6 +119,10 @@ export class App {
     this.applySettings(this.store.snapshot.settings, true);
     this.stops.push(this.store.subscribe(() => this.applySettings(this.store.snapshot.settings)));
     if (!this.store.snapshot.filled) this.view.set({ first: this.online() ? 1 : 0 });
+    this.shelf.onHere = () => {
+      void this.sync.kick();
+      void this.keepArt();
+    };
     this.shelf.start();
     if (!this.online()) this.lost();
 
@@ -131,7 +135,14 @@ export class App {
     on(document, "visibilitychange", () => {
       if (document.visibilityState === "visible") void this.arrive();
     });
-    this.stops.push(listen(async () => (this.online() ? currentSession().then((s) => ({ url: s.supabase_url, anonKey: s.anon_key, token: s.access_token, expiresAt: s.expires_at })) : null), () => document.visibilityState === "visible" && void this.sync.kick()));
+    void import("@cascade/local/realtime").then(({ listen }) => {
+      const access = async () => {
+        if (!this.online()) return null;
+        const s = await currentSession();
+        return { url: s.supabase_url, anonKey: s.anon_key, token: s.access_token, expiresAt: s.expires_at };
+      };
+      this.stops.push(listen(access, () => document.visibilityState === "visible" && void this.sync.kick()));
+    });
     await this.arrive();
   }
   stop(): void {
@@ -151,7 +162,10 @@ export class App {
     this.shelf.carryOn();
     void this.keepArt();
     const table = [...this.store.snapshot.items.values()].filter((i) => i.state === "table").length;
-    if (Date.now() - recall("dealt", 0) > DEAL_AFTER || table < 6) await this.deal({ count: table < 6 ? 20 : 8, quiet: true });
+    // A device that has just joined shows what is there: it is no reason to deal more.
+    const last = recall<number | null>("dealt", null);
+    if (last === null) note("dealt", Date.now());
+    if (Date.now() - (last ?? Date.now()) > DEAL_AFTER || table < 6) await this.deal({ count: table < 6 ? 20 : 8, quiet: true });
   }
 
   private heardFrom(ok: boolean, sent: number, fresh: number): void {
@@ -363,7 +377,8 @@ export class App {
   }
 
   async signOut(): Promise<void> {
-    await call("POST", "/auth/logout").catch(() => {});
+    // By its cookie, which goes with it: a token would only end the session.
+    await ask("POST", "/auth/logout").catch(() => {});
     forgetSession();
     this.stop();
     this.store.close();
