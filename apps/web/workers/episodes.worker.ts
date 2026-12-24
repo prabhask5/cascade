@@ -11,7 +11,11 @@ export interface Kept {
   type: string;
   done: boolean;
 }
-export type ToWorker = { do: "list" } | { do: "get"; number: number } | { do: "stop"; number: number } | { do: "drop"; number: number };
+export type ToWorker =
+  | { do: "list" }
+  | { do: "get"; number: number }
+  | { do: "stop"; number: number }
+  | { do: "drop"; number: number };
 export type FromWorker =
   | { is: "list"; kept: Kept[] }
   | { is: "at"; kept: Kept }
@@ -27,17 +31,25 @@ const say = (message: FromWorker) => worker.postMessage(message);
 const PIECE = 1024 * 1024;
 const TRIES = 4;
 
-const folder = async () => (await navigator.storage.getDirectory()).getDirectoryHandle("episodes", { create: true });
+const folder = async () =>
+  (await navigator.storage.getDirectory()).getDirectoryHandle("episodes", { create: true });
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function about(dir: FileSystemDirectoryHandle, number: number): Promise<About | null> {
   try {
-    return JSON.parse(await (await (await dir.getFileHandle(`${number}.json`)).getFile()).text()) as About;
+    return JSON.parse(
+      await (await (await dir.getFileHandle(`${number}.json`)).getFile()).text(),
+    ) as About;
   } catch {
     return null;
   }
 }
-async function write(file: FileSystemFileHandle, bytes: Uint8Array<ArrayBuffer>, at: number, cut = false): Promise<void> {
+async function write(
+  file: FileSystemFileHandle,
+  bytes: Uint8Array<ArrayBuffer>,
+  at: number,
+  cut = false,
+): Promise<void> {
   const access = await file.createSyncAccessHandle();
   try {
     if (cut) access.truncate(at);
@@ -69,12 +81,17 @@ async function get(number: number): Promise<void> {
   let known = await about(dir, number);
   let have = known ? (await file.getFile()).size : 0;
   if (!known) await write(file, new Uint8Array(0), 0, true);
-  for (let failures = 0; !known || have < known.size; ) {
+  for (let failures = 0; !known || have < known.size;) {
     if (stopping.delete(number)) return say({ is: "stopped", number, why: "asked" });
     let bytes: Uint8Array<ArrayBuffer>;
     try {
-      const answer = await fetch(`/api/v1/episodes/${number}/audio`, { headers: { Range: `bytes=${have}-${have + PIECE - 1}` }, cache: "no-store", signal: AbortSignal.timeout(60_000) });
-      if (answer.status === 404 || answer.status === 409) return say({ is: "stopped", number, why: "gone" });
+      const answer = await fetch(`/api/v1/episodes/${number}/audio`, {
+        headers: { Range: `bytes=${have}-${have + PIECE - 1}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (answer.status === 404 || answer.status === 409)
+        return say({ is: "stopped", number, why: "gone" });
       const size = Number(/\/(\d+)$/.exec(answer.headers.get("content-range") ?? "")?.[1]);
       if (answer.status !== 206 || !size) throw new Error(String(answer.status));
       bytes = new Uint8Array(await answer.arrayBuffer());
@@ -109,7 +126,8 @@ async function get(number: number): Promise<void> {
 async function drop(number: number): Promise<void> {
   stopping.add(number);
   const dir = await folder();
-  for (const name of [`${number}.json`, `${number}.audio`]) await dir.removeEntry(name).catch(() => {});
+  for (const name of [`${number}.json`, `${number}.audio`])
+    await dir.removeEntry(name).catch(() => {});
 }
 
 /** One at a time, in the order asked for. */
@@ -117,9 +135,13 @@ let line: Promise<unknown> = Promise.resolve();
 worker.onmessage = ({ data }: MessageEvent<ToWorker>) => {
   if (data.do === "stop") return void stopping.add(data.number);
   if (data.do === "drop") stopping.add(data.number);
-  line = line.then(() => (data.do === "list" ? list() : data.do === "get" ? get(data.number) : drop(data.number))).catch((error) => {
-    console.warn("[episodes]", error);
-    if (data.do === "get") say({ is: "stopped", number: data.number, why: "away" });
-    if (data.do === "list") say({ is: "list", kept: [] });
-  });
+  line = line
+    .then(() =>
+      data.do === "list" ? list() : data.do === "get" ? get(data.number) : drop(data.number),
+    )
+    .catch((error) => {
+      console.warn("[episodes]", error);
+      if (data.do === "get") say({ is: "stopped", number: data.number, why: "away" });
+      if (data.do === "list") say({ is: "list", kept: [] });
+    });
 };

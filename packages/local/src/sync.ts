@@ -22,7 +22,8 @@ export interface Transport {
 }
 
 /** A second, doubling to five minutes. */
-export const backoff = (failures: number): number => Math.min(1000 * 2 ** Math.max(0, failures - 1), 300_000);
+export const backoff = (failures: number): number =>
+  Math.min(1000 * 2 ** Math.max(0, failures - 1), 300_000);
 
 export interface SyncOptions {
   online?: () => boolean;
@@ -92,7 +93,10 @@ export class Sync {
       }
       this.failures++;
       this.options.onRun?.({ ok: false, sent, fresh: 0 });
-      (this.options.later ?? ((run, ms) => setTimeout(run, ms)))(() => void this.kick(), backoff(this.failures));
+      (this.options.later ?? ((run, ms) => setTimeout(run, ms)))(
+        () => void this.kick(),
+        backoff(this.failures),
+      );
       return false;
     }
   }
@@ -119,12 +123,15 @@ export class Sync {
         for (const one of batch) await this.sendBatch([one]);
         return;
       }
-      await this.store.settle(batch, batch.map((b) => ({ id: b.note.id, status: "refused", message: error.message })));
+      await this.store.settle(
+        batch,
+        batch.map((b) => ({ id: b.note.id, status: "refused", message: error.message })),
+      );
     }
   }
 
   private async pull(): Promise<void> {
-    for (let more = true; more && !this.stopped; ) {
+    for (let more = true; more && !this.stopped;) {
       const after = this.store.after();
       const page = await this.transport.changes(after);
       // The server's numbers never go down. If they have, it is another database: take a fresh

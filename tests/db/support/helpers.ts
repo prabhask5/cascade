@@ -90,9 +90,26 @@ export async function asUser<R>(
 }
 
 /** An item, ready to be dealt. */
-export async function insertItem(q: Q, user: string, over: Record<string, unknown> = {}): Promise<string> {
-  const row = { user_id: user, key: `test:${randomUUID()}`, kind: "wiki", title: "Blood Falls", label: "Wikipedia", url: "https://example.com/", art: "wiki/abc", minutes: 6, ...over };
+export async function insertItem(
+  q: Q,
+  user: string,
+  over: Record<string, unknown> = {},
+): Promise<string> {
+  const row = {
+    user_id: user,
+    key: `test:${randomUUID()}`,
+    kind: "wiki",
+    title: "Blood Falls",
+    label: "Wikipedia",
+    url: "https://example.com/",
+    art: "wiki/abc",
+    minutes: 6,
+    ...over,
+  };
   const names = Object.keys(row);
-  const [made] = await q<{ id: string }>(`insert into public.cr_items (${names.join(", ")}) values (${names.map((_, i) => `$${i + 1}`).join(", ")}) returning id`, Object.values(row));
+  const [made] = await q<{ id: string }>(
+    `insert into public.cr_items (${names.join(", ")}) values (${names.map((_, i) => `$${i + 1}`).join(", ")}) returning id`,
+    Object.values(row),
+  );
   return made?.id as string;
 }

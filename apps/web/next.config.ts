@@ -4,7 +4,13 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
-  transpilePackages: ["@cascade/shared", "@cascade/paper", "@cascade/db", "@cascade/local", "@cascade/ui-tokens"],
+  transpilePackages: [
+    "@cascade/shared",
+    "@cascade/paper",
+    "@cascade/db",
+    "@cascade/local",
+    "@cascade/ui-tokens",
+  ],
   poweredByHeader: false,
   reactStrictMode: true,
   devIndicators: false,

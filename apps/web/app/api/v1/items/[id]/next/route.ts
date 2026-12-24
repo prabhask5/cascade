@@ -11,7 +11,10 @@ export const GET = api<{ id: string }>(async (req, { id }) => {
   const caller = await authenticate(req);
   const found = await itemById(z.uuid().parse(id));
   if (!found) throw new ApiError("not_found", "There is no such item.");
-  const { data, error } = await adminClient().rpc("cr_next", { owner: caller.userId, of_key: found.key });
+  const { data, error } = await adminClient().rpc("cr_next", {
+    owner: caller.userId,
+    of_key: found.key,
+  });
   if (error) throw new ApiError("upstream_error", error.message);
   return json<Series>((data as Series | null) ?? { series: null, next: null });
 });

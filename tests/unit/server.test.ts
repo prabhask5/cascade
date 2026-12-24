@@ -2,7 +2,16 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { decryptJson, DecryptError, encryptJson } from "@web/lib/server/crypto";
-import { BASE_LOCK_MS, clearLockout, lockDurationMs, MAX_LOCK_MS, nextOnFailure, readLockout, recordFailure } from "@web/lib/server/lockout";
+import {
+  BASE_LOCK_MS,
+  clearLockout,
+  lockDurationMs,
+  MAX_LOCK_MS,
+  nextOnFailure,
+  readLockout,
+  recordFailure,
+} from "@web/lib/server/lockout";
+import { resetDataDirCache } from "@web/lib/server/paths";
 import { hashPin, isValidPin, safeEqual, verifyPin } from "@web/lib/server/pin";
 import { rateLimit, resetRateLimits } from "@web/lib/server/rate-limit";
 import { normalizeSupabaseUrl } from "@web/lib/server/url";
@@ -12,6 +21,7 @@ let dir: string;
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), "cascade-"));
   process.env.CASCADE_DATA_DIR = dir;
+  resetDataDirCache();
 });
 
 describe("the saved configuration", () => {
@@ -26,7 +36,8 @@ describe("the saved configuration", () => {
 describe("the PIN", () => {
   it("is 6 to 12 digits", () => {
     for (const good of ["246810", "123456789012"]) expect(isValidPin(good)).toBe(true);
-    for (const bad of ["12345", "1234567890123", "12345a", "", "１２３４５６"]) expect(isValidPin(bad)).toBe(false);
+    for (const bad of ["12345", "1234567890123", "12345a", "", "１２３４５６"])
+      expect(isValidPin(bad)).toBe(false);
   });
   it("is kept only as a hash", async () => {
     const hash = await hashPin("246810");
@@ -37,7 +48,14 @@ describe("the PIN", () => {
     expect(safeEqual("abc", "abd")).toBe(false);
   });
   it("locks for longer each time it is wrong, and remembers through a restart", () => {
-    expect([1, 4, 5, 6, 7, 40].map(lockDurationMs)).toEqual([0, 0, BASE_LOCK_MS, BASE_LOCK_MS * 2, BASE_LOCK_MS * 4, MAX_LOCK_MS]);
+    expect([1, 4, 5, 6, 7, 40].map(lockDurationMs)).toEqual([
+      0,
+      0,
+      BASE_LOCK_MS,
+      BASE_LOCK_MS * 2,
+      BASE_LOCK_MS * 4,
+      MAX_LOCK_MS,
+    ]);
     for (let i = 0; i < 5; i++) recordFailure(1_000_000);
     expect(readLockout()).toMatchObject({ failures: 5, lockedUntil: 1_000_000 + BASE_LOCK_MS });
     clearLockout();
@@ -46,7 +64,9 @@ describe("the PIN", () => {
     writeFileSync(path.join(dir, "lockout.json"), "{");
     expect(readLockout().lockedUntil).toBeGreaterThan(Date.now());
     // A quiet day wipes the slate.
-    expect(nextOnFailure({ failures: 12, lockedUntil: 0, lastFailureAt: 1 }, 1 + 25 * 36e5).failures).toBe(1);
+    expect(
+      nextOnFailure({ failures: 12, lockedUntil: 0, lastFailureAt: 1 }, 1 + 25 * 36e5).failures,
+    ).toBe(1);
   });
 });
 
@@ -58,6 +78,13 @@ it("nobody may ask more often than the limit", () => {
 });
 
 it("a Supabase address is taken however it was pasted", () => {
-  for (const said of ["https://db.example.com", "https://db.example.com/", " https://db.example.com/rest/v1/ ", "https://db.example.com/auth/v1"]) expect(normalizeSupabaseUrl(said)).toBe("https://db.example.com");
-  for (const bad of ["", "not an address", "ftp://db.example.com"]) expect(normalizeSupabaseUrl(bad)).toBeNull();
+  for (const said of [
+    "https://db.example.com",
+    "https://db.example.com/",
+    " https://db.example.com/rest/v1/ ",
+    "https://db.example.com/auth/v1",
+  ])
+    expect(normalizeSupabaseUrl(said)).toBe("https://db.example.com");
+  for (const bad of ["", "not an address", "ftp://db.example.com"])
+    expect(normalizeSupabaseUrl(bad)).toBeNull();
 });

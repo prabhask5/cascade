@@ -32,7 +32,8 @@ worker.addEventListener("install", (event) => {
 worker.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      for (const name of await caches.keys()) if (name.startsWith("cascade-") && name !== CACHE) await caches.delete(name);
+      for (const name of await caches.keys())
+        if (name.startsWith("cascade-") && name !== CACHE) await caches.delete(name);
       // Safe to take the pages open now: a new edition waits until no page of the last is left.
       await worker.clients.claim();
     })(),
@@ -54,11 +55,14 @@ worker.addEventListener("fetch", (event) => {
       }
       const cache = await caches.open(CACHE);
       const navigating = request.mode === "navigate";
-      const kept = await cache.match(navigating ? url.pathname : request, { ignoreSearch: navigating });
+      const kept = await cache.match(navigating ? url.pathname : request, {
+        ignoreSearch: navigating,
+      });
       if (kept) return kept;
       const response = await answer(request);
       // The first time, before anyone had signed in, the app's page could not be kept yet.
-      if (navigating && response.ok && !response.redirected && __SHELLS__.includes(url.pathname)) event.waitUntil(cache.put(url.pathname, response.clone()));
+      if (navigating && response.ok && !response.redirected && __SHELLS__.includes(url.pathname))
+        event.waitUntil(cache.put(url.pathname, response.clone()));
       return response;
     })(),
   );

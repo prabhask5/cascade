@@ -53,7 +53,8 @@ export function followHistory(app: App): () => void {
     const now = app.view.value.layers;
     const gone = now.filter((l) => !next.includes(l));
     // A browser that slides the page away itself has shown the movement already.
-    if (!(event as { hasUAVisualTransition?: boolean }).hasUAVisualTransition) for (const layer of [...gone].reverse()) await leaving.get(layer)?.();
+    if (!(event as { hasUAVisualTransition?: boolean }).hasUAVisualTransition)
+      for (const layer of [...gone].reverse()) await leaving.get(layer)?.();
     // A layer opened forward again has lost what it showed: it stays closed.
     app.view.set({ layers: app.view.value.layers.filter((l) => next.includes(l)) });
     leavingNow = false;

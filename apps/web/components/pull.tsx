@@ -8,9 +8,16 @@ const ENOUGH = 78;
 const MOST = 150;
 /** Pulling gets heavier the further it goes. */
 const eased = (d: number) => MOST * (1 - Math.exp(-d / 170));
-const LAYERS = [["var(--lil)", 150], ["var(--peri)", 118], ["#8FA8E6", 84]] as const;
+const LAYERS = [
+  ["var(--lil)", 150],
+  ["var(--peri)", 118],
+  ["#8FA8E6", 84],
+] as const;
 
-export function usePull(scroller: RefObject<HTMLElement | null>, act: () => Promise<void>): { water: ReactNode; moved: RefObject<HTMLDivElement | null>; active: boolean } {
+export function usePull(
+  scroller: RefObject<HTMLElement | null>,
+  act: () => Promise<void>,
+): { water: ReactNode; moved: RefObject<HTMLDivElement | null>; active: boolean } {
   const moved = useRef<HTMLDivElement>(null);
   const water = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(false);
@@ -35,7 +42,10 @@ export function usePull(scroller: RefObject<HTMLElement | null>, act: () => Prom
     };
     const start = (e: TouchEvent) => {
       const touch = e.touches[0];
-      from = touch && e.touches.length === 1 && el.scrollTop <= 0 ? { x: touch.clientX, y: touch.clientY } : null;
+      from =
+        touch && e.touches.length === 1 && el.scrollTop <= 0
+          ? { x: touch.clientX, y: touch.clientY }
+          : null;
     };
     const drag = (e: TouchEvent) => {
       const touch = e.touches[0];
@@ -58,8 +68,16 @@ export function usePull(scroller: RefObject<HTMLElement | null>, act: () => Prom
       const layers = [...(water.current?.children ?? [])] as HTMLElement[];
       const before = layers.map((l) => l.style.transform);
       put(0);
-      move(moved.current, [{ transform: `translateY(${d}px)` }, { transform: "none" }], { ...options, delay: go ? 120 : 0 });
-      layers.forEach((layer, i) => move(layer, [{ transform: before[i] as string }, { transform: "translateY(-190px)" }], { ...options, delay: go ? 120 + i * 30 : 0 }));
+      move(moved.current, [{ transform: `translateY(${d}px)` }, { transform: "none" }], {
+        ...options,
+        delay: go ? 120 : 0,
+      });
+      layers.forEach((layer, i) =>
+        move(layer, [{ transform: before[i] as string }, { transform: "translateY(-190px)" }], {
+          ...options,
+          delay: go ? 120 + i * 30 : 0,
+        }),
+      );
       setTimeout(() => setActive(false), ms("settle") + 200);
       if (go) void run.current();
     };
@@ -82,7 +100,12 @@ export function usePull(scroller: RefObject<HTMLElement | null>, act: () => Prom
       <div className="pull" ref={water} aria-hidden>
         {LAYERS.map(([fill], i) => (
           <div key={fill}>
-            <svg viewBox="0 0 390 190" height="190" preserveAspectRatio="none"><path d={`M0 0 H390 V${160 + i * 3} C340 ${188 - i * 6} 290 ${150 + i * 8} 240 168 S140 ${190 - i * 8} 90 164 S20 150 0 172Z`} fill={fill} /></svg>
+            <svg viewBox="0 0 390 190" height="190" preserveAspectRatio="none">
+              <path
+                d={`M0 0 H390 V${160 + i * 3} C340 ${188 - i * 6} 290 ${150 + i * 8} 240 168 S140 ${190 - i * 8} 90 164 S20 150 0 172Z`}
+                fill={fill}
+              />
+            </svg>
             {i === 2 && <Boat />}
           </div>
         ))}

@@ -15,9 +15,11 @@ const SLACK = 9;
 const FAR = 0.35;
 const FAST = 0.55;
 
-export const cardOf = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(`.tab[data-on] [data-item="${CSS.escape(id)}"]`);
+export const cardOf = (id: string): HTMLElement | null =>
+  document.querySelector<HTMLElement>(`.tab[data-on] [data-item="${CSS.escape(id)}"]`);
 /** After the page has drawn what was just changed. */
-export const soon = (act: () => void): void => void requestAnimationFrame(() => requestAnimationFrame(act));
+export const soon = (act: () => void): void =>
+  void requestAnimationFrame(() => requestAnimationFrame(act));
 
 /** Finishes an item from wherever its card is, with the fold and the boat; undo brings both back. */
 export function useFinish(): (id: string) => void {
@@ -31,7 +33,15 @@ export function useFinish(): (id: string) => void {
 function useGestures(id: string, minutes: string) {
   const app = useApp();
   void minutes;
-  const hand = useRef<{ x: number; y: number; id: number; on: boolean; timer: ReturnType<typeof setTimeout>; last: [number, number][]; under: HTMLDivElement | null } | null>(null);
+  const hand = useRef<{
+    x: number;
+    y: number;
+    id: number;
+    on: boolean;
+    timer: ReturnType<typeof setTimeout>;
+    last: [number, number][];
+    under: HTMLDivElement | null;
+  } | null>(null);
   /** A press that became a push or a hold is not a click as well. */
   const spent = useRef(false);
 
@@ -43,8 +53,12 @@ function useGestures(id: string, minutes: string) {
     if (!h.on) return;
     const dx = event ? event.clientX - h.x : 0;
     const [first] = h.last;
-    const speed = event && first ? (event.clientX - first[0]) / Math.max(1, event.timeStamp - first[1]) : 0;
-    const gone = event && (Math.abs(dx) > el.offsetWidth * FAR || (Math.abs(speed) > FAST && Math.sign(speed) === Math.sign(dx) && Math.abs(dx) > 24));
+    const speed =
+      event && first ? (event.clientX - first[0]) / Math.max(1, event.timeStamp - first[1]) : 0;
+    const gone =
+      event &&
+      (Math.abs(dx) > el.offsetWidth * FAR ||
+        (Math.abs(speed) > FAST && Math.sign(speed) === Math.sign(dx) && Math.abs(dx) > 24));
     h.under?.remove();
     el.style.translate = el.style.rotate = "";
     delete el.dataset.pushed;
@@ -52,7 +66,12 @@ function useGestures(id: string, minutes: string) {
       const direction = dx > 0 ? 1 : -1;
       void effects()?.flyOff(el, direction, dx);
       app.remove(id, () => soon(() => effects()?.slideBack(cardOf(id), direction)));
-    } else move(el, [{ transform: `translateX(${dx}px) rotate(${dx / 14}deg)` }, { transform: "none" }], { duration: ms("remove"), easing: EASE.lively, calm: [{}, {}] });
+    } else
+      move(
+        el,
+        [{ transform: `translateX(${dx}px) rotate(${dx / 14}deg)` }, { transform: "none" }],
+        { duration: ms("remove"), easing: EASE.lively, calm: [{}, {}] },
+      );
   };
 
   return {
@@ -61,12 +80,30 @@ function useGestures(id: string, minutes: string) {
       onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
         spent.current = false;
         if (e.button || !e.isPrimary) return;
-        const h = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, last: [] as [number, number][], under: null, timer: setTimeout(() => {
+        const began = performance.now();
+        let late = false;
+        const held = () => {
           if (hand.current !== h || h.on) return;
+          // The clock itself was held up, and so was word of the finger: that comes first.
+          if (!late && performance.now() - began > HOLD + 50) {
+            late = true;
+            h.timer = setTimeout(held, 60);
+            return;
+          }
           hand.current = null;
           spent.current = true;
           app.view.set({ menu: { item: id } });
-        }, HOLD) };
+        };
+        // Once more round: a finger that moved while the page was busy has not held still.
+        const h = {
+          x: e.clientX,
+          y: e.clientY,
+          id: e.pointerId,
+          on: false,
+          last: [] as [number, number][],
+          under: null,
+          timer: setTimeout(() => (h.timer = setTimeout(held, 40)), HOLD - 40),
+        };
         hand.current = h;
       },
       onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
@@ -110,21 +147,44 @@ function useGestures(id: string, minutes: string) {
   };
 }
 
-export const Card = memo(function Card({ item, width, done = true }: { item: Item; width: number; done?: boolean }) {
+export const Card = memo(function Card({
+  item,
+  width,
+  done = true,
+}: {
+  item: Item;
+  width: number;
+  done?: boolean;
+}) {
   const app = useApp();
   const finish = useFinish();
   const minutes = `${item.minutes} min`;
   const { spent, handlers } = useGestures(item.id, minutes);
   return (
-    <article className="card" data-item={item.id} data-colour={COLOUR[item.kind]} style={{ "--colour": `var(--${COLOUR[item.kind]})` } as React.CSSProperties} {...handlers}>
+    <article
+      className="card"
+      data-item={item.id}
+      data-colour={COLOUR[item.kind]}
+      style={{ "--colour": `var(--${COLOUR[item.kind]})` } as React.CSSProperties}
+      {...handlers}
+    >
       <button
-        type="button" className="card-open" aria-haspopup="dialog"
+        type="button"
+        className="card-open"
+        aria-haspopup="dialog"
         onClick={(e) => {
           if (spent.current) return void (spent.current = false);
           openItem(app, item.id, e.currentTarget.parentElement);
         }}
       >
-        <img className="art" src={artUrl(item.art, "card")} alt="" draggable={false} decoding="async" style={{ height: artHeight(item, width), objectPosition: cut(item).position }} />
+        <img
+          className="art"
+          src={artUrl(item.art, "card")}
+          alt=""
+          draggable={false}
+          decoding="async"
+          style={{ height: artHeight(item, width), objectPosition: cut(item).position }}
+        />
         <span className="card-text">
           <span className="card-label">{item.label}</span>
           <span className="card-title">{item.title}</span>
@@ -132,15 +192,31 @@ export const Card = memo(function Card({ item, width, done = true }: { item: Ite
           <span className="card-minutes">{minutes}</span>
         </span>
       </button>
-      <button type="button" className="card-x" aria-label={`Remove ${item.title}`} title="Remove" onClick={() => {
-        void effects()?.flyOff(cardOf(item.id), 1);
-        app.remove(item.id, () => soon(() => effects()?.slideBack(cardOf(item.id), 1)));
-      }}>
-        <span><Icon name="x" size={16} width={2.4} /></span>
+      <button
+        type="button"
+        className="card-x"
+        aria-label={`Remove ${item.title}`}
+        title="Remove"
+        onClick={() => {
+          void effects()?.flyOff(cardOf(item.id), 1);
+          app.remove(item.id, () => soon(() => effects()?.slideBack(cardOf(item.id), 1)));
+        }}
+      >
+        <span>
+          <Icon name="x" size={16} width={2.4} />
+        </span>
       </button>
       {done && (
-        <button type="button" className="card-done" aria-label={`Done with ${item.title}`} title="Done with it" onClick={() => finish(item.id)}>
-          <span><Icon name="check" size={16} width={2.4} /></span>
+        <button
+          type="button"
+          className="card-done"
+          aria-label={`Done with ${item.title}`}
+          title="Done with it"
+          onClick={() => finish(item.id)}
+        >
+          <span>
+            <Icon name="check" size={16} width={2.4} />
+          </span>
         </button>
       )}
     </article>
@@ -150,14 +226,34 @@ export const Card = memo(function Card({ item, width, done = true }: { item: Ite
 /** Something of the library that is not here yet: only its name, on plain paper. */
 export const PlainCard = memo(function PlainCard({ entry }: { entry: CatalogueEntry }) {
   const app = useApp();
-  const what = { scp: "SCP page", tale: "SCP tale", group: "SCP group piece", wiki: "Wikipedia" }[entry.kind];
+  const what = { scp: "SCP page", tale: "SCP tale", group: "SCP group piece", wiki: "Wikipedia" }[
+    entry.kind
+  ];
   return (
-    <article className="card plain" data-key={entry.key} style={{ background: `var(--${entry.class === "Pending" ? "lil" : COLOUR[entry.kind]})` }}>
-      <button type="button" className="card-open" aria-haspopup="dialog" onClick={(e) => openEntry(app, entry, e.currentTarget.parentElement)}>
-        <span className="card-label">{what}{entry.class ? `, ${entry.class}` : entry.author ? ` by ${entry.author}` : ""}</span>
+    <article
+      className="card plain"
+      data-key={entry.key}
+      style={{ background: `var(--${entry.class === "Pending" ? "lil" : COLOUR[entry.kind]})` }}
+    >
+      <button
+        type="button"
+        className="card-open"
+        aria-haspopup="dialog"
+        onClick={(e) => openEntry(app, entry, e.currentTarget.parentElement)}
+      >
+        <span className="card-label">
+          {what}
+          {entry.class ? `, ${entry.class}` : entry.author ? ` by ${entry.author}` : ""}
+        </span>
         <span className="card-title">{entry.title}</span>
         {entry.blurb && <span className="card-blurb">{entry.blurb}</span>}
-        <span className="card-minutes">{entry.minutes ? `${entry.minutes} min` : entry.words ? `${Math.max(1, Math.round(entry.words / 230))} min` : "Fetched when you open it"}</span>
+        <span className="card-minutes">
+          {entry.minutes
+            ? `${entry.minutes} min`
+            : entry.words
+              ? `${Math.max(1, Math.round(entry.words / 230))} min`
+              : "Fetched when you open it"}
+        </span>
       </button>
     </article>
   );

@@ -7,6 +7,9 @@ export async function GET(_: Request, context: { params: Promise<{ name: string[
   const under = art(kind, name, file.replace(/\.webp$/, ""));
   if (!under) return new NextResponse(null, { status: 404 });
   return new NextResponse(new Uint8Array(await under), {
-    headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=31536000, immutable" },
+    headers: {
+      "Content-Type": "image/webp",
+      "Cache-Control": "public, max-age=31536000, immutable",
+    },
   });
 }

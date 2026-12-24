@@ -13,7 +13,8 @@ export class Live<T extends object> {
     return () => this.listeners.delete(listener);
   };
   set(change: Partial<T>): void {
-    if (Object.keys(change).every((k) => Object.is(this.value[k as keyof T], change[k as keyof T]))) return;
+    if (Object.keys(change).every((k) => Object.is(this.value[k as keyof T], change[k as keyof T])))
+      return;
     this.value = { ...this.value, ...change };
     for (const listener of this.listeners) listener();
   }

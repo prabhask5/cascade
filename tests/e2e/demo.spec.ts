@@ -20,7 +20,12 @@ const SCREENS: Record<string, (p: Page) => Promise<unknown>> = {
     await p.keyboard.press("/");
     await p.getByRole("searchbox", { name: "Search everything" }).fill("antimem");
   },
-  Sources: (p) => p.getByRole("button", { name: /^Sources/ }).filter({ visible: true }).first().click(),
+  Sources: (p) =>
+    p
+      .getByRole("button", { name: /^Sources/ })
+      .filter({ visible: true })
+      .first()
+      .click(),
   "the player": async (p) => {
     await tab(p, "Listen");
     await p.locator(".episode-open").first().click();
@@ -30,13 +35,26 @@ for (const theme of ["day", "night"] as const)
   test(`anyone can use every screen, by ${theme}`, async ({ page }) => {
     test.setTimeout(150_000);
     for (const [name, go] of Object.entries(SCREENS)) {
-      await page.emulateMedia({ colorScheme: theme === "day" ? "light" : "dark", reducedMotion: "reduce" });
+      await page.emulateMedia({
+        colorScheme: theme === "day" ? "light" : "dark",
+        reducedMotion: "reduce",
+      });
       await page.goto("/demo");
       await expect(page.locator(".card").first()).toBeVisible();
       await go(page);
       await page.waitForTimeout(700);
-      const { violations } = await new AxeBuilder({ page }).disableRules(["region", "landmark-one-main", "page-has-heading-one"]).analyze();
-      expect(violations.map((v) => `${name}: ${v.id}: ${v.nodes.slice(0, 3).map((n) => `${n.target.join(" ")} ${n.any[0]?.message ?? ""}`).join(" | ")}`)).toEqual([]);
+      const { violations } = await new AxeBuilder({ page })
+        .disableRules(["region", "landmark-one-main", "page-has-heading-one"])
+        .analyze();
+      expect(
+        violations.map(
+          (v) =>
+            `${name}: ${v.id}: ${v.nodes
+              .slice(0, 3)
+              .map((n) => `${n.target.join(" ")} ${n.any[0]?.message ?? ""}`)
+              .join(" | ")}`,
+        ),
+      ).toEqual([]);
     }
   });
 
@@ -72,7 +90,9 @@ test("changing one's mind halfway turns the movement round", async ({ page }) =>
   });
   await expect(page.locator(".reader")).toHaveCount(0);
   await expect(page.locator(".stage")).not.toHaveAttribute("inert");
-  expect(await page.locator(".stage").evaluate((el) => getComputedStyle(el).transform)).toMatch(/none|matrix\(1, 0, 0, 1, 0, 0\)/);
+  expect(await page.locator(".stage").evaluate((el) => getComputedStyle(el).transform)).toMatch(
+    /none|matrix\(1, 0, 0, 1, 0, 0\)/,
+  );
 });
 
 test("text size, speed and night are changed and shown at once", async ({ page }) => {
@@ -81,7 +101,11 @@ test("text size, speed and night are changed and shown at once", async ({ page }
   await page.getByRole("button", { name: "Larger" }).click();
   await expect(page.locator(".prose")).toHaveCSS("font-size", /2[12]px/);
   await page.goBack();
-  await page.getByRole("button", { name: /^Sources/ }).filter({ visible: true }).first().click();
+  await page
+    .getByRole("button", { name: /^Sources/ })
+    .filter({ visible: true })
+    .first()
+    .click();
   await page.getByRole("button", { name: "Night" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
 });

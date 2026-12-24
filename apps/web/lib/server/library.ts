@@ -30,19 +30,27 @@ export function marks(): Marks {
     return {};
   }
 }
-const mark = (name: string) => writeFileSync(marksFile(), JSON.stringify({ ...marks(), [name]: Date.now() }));
+const mark = (name: string) =>
+  writeFileSync(marksFile(), JSON.stringify({ ...marks(), [name]: Date.now() }));
 const due = (name: string, every: number) => Date.now() - (marks()[name] ?? 0) > every;
 
 // ── how far it is, for setup's page ────────────────────────────────────────
 const steps = new Map<StepId, Step>();
 const say = (id: StepId, change: Partial<Step>) =>
-  steps.set(id, { ...(steps.get(id) ?? { id, state: "waiting", count: 0, message: null }), ...change });
+  steps.set(id, {
+    ...(steps.get(id) ?? { id, state: "waiting", count: 0, message: null }),
+    ...change,
+  });
 let filling: Promise<void> | null = null;
 
 export async function libraryState(): Promise<LibraryState> {
   const waiting = await ready();
   const list = [...steps.values()];
-  return { steps: list, ready: waiting.length, done: !filling && list.every((s) => s.state === "done" || s.state === "failed") };
+  return {
+    steps: list,
+    ready: waiting.length,
+    done: !filling && list.every((s) => s.state === "done" || s.state === "failed"),
+  };
 }
 
 // ── the catalogue ──────────────────────────────────────────────────────────
@@ -51,13 +59,20 @@ async function store(rows: CatalogueRow[]): Promise<void> {
   for (let i = 0; i < rows.length; i += 1000) {
     const { error } = await adminClient()
       .from("cr_catalogue")
-      .upsert(rows.slice(i, i + 1000).map((r) => ({ ...r, updated_at: at })), { onConflict: "key" });
+      .upsert(
+        rows.slice(i, i + 1000).map((r) => ({ ...r, updated_at: at })),
+        { onConflict: "key" },
+      );
     if (error) throw new Error(error.message);
   }
 }
 /** Takes out what its source no longer lists. */
 async function sweep(kinds: string[], lists: string[] | null, before: string): Promise<void> {
-  let query = adminClient().from("cr_catalogue").delete().in("kind", kinds).lt("updated_at", before);
+  let query = adminClient()
+    .from("cr_catalogue")
+    .delete()
+    .in("kind", kinds)
+    .lt("updated_at", before);
   if (lists) query = query.in("list", lists);
   await query;
 }
@@ -72,12 +87,13 @@ async function rebuild(name: string, work: () => Promise<number>): Promise<numbe
   return n;
 }
 
-export const parts = {
+const parts = {
   unusual: () =>
     rebuild("unusual", async () => {
       const began = new Date().toISOString();
       const rows = await unusual();
-      if (rows.length < 100) throw new Error("Wikipedia’s list of unusual articles came back nearly empty.");
+      if (rows.length < 100)
+        throw new Error("Wikipedia’s list of unusual articles came back nearly empty.");
       await store(rows);
       await sweep(["wiki"], ["unusual"], began);
       return rows.length;
@@ -88,7 +104,11 @@ export const parts = {
       let sofar = 0;
       const n = await best(async (rows) => {
         // An unusual article that is also a good one stays an unusual one.
-        const { data } = await adminClient().from("cr_catalogue").select("key").eq("list", "unusual").in("key", rows.map((r) => r.key).slice(0, 100));
+        const { data } = await adminClient()
+          .from("cr_catalogue")
+          .select("key")
+          .eq("list", "unusual")
+          .in("key", rows.map((r) => r.key).slice(0, 100));
         const taken = new Set((data ?? []).map((d) => d.key as string));
         await store(rows.filter((r) => !taken.has(r.key)));
         say("wiki", { count: (sofar += rows.length) });
@@ -110,14 +130,23 @@ export const parts = {
     const user_id = requireConfig().ownerUserId;
     const now = new Date();
     const whole = marks()["archive"] === undefined;
-    const from = whole ? FIRST_YEAR : now.getUTCMonth() < 1 ? now.getUTCFullYear() - 1 : now.getUTCFullYear();
+    const from = whole
+      ? FIRST_YEAR
+      : now.getUTCMonth() < 1
+        ? now.getUTCFullYear() - 1
+        : now.getUTCFullYear();
     let count = 0;
     let missed = 0;
     for (let year = now.getUTCFullYear(); year >= from; year--) {
       try {
         const rows = await fetchArchive(year);
         if (rows.length) {
-          const { error } = await adminClient().from("cr_episodes").upsert(rows.map((r) => ({ ...r, user_id })), { onConflict: "user_id,number" });
+          const { error } = await adminClient()
+            .from("cr_episodes")
+            .upsert(
+              rows.map((r) => ({ ...r, user_id })),
+              { onConflict: "user_id,number" },
+            );
           if (error) throw new Error(error.message);
         }
         count += rows.length;
@@ -137,34 +166,58 @@ export const parts = {
 
 // ── the reserve ────────────────────────────────────────────────────────────
 async function sources(): Promise<Source[]> {
-  return check(await adminClient().from("cr_sources").select("*").eq("user_id", requireConfig().ownerUserId), "read the sources") as Source[];
+  return check(
+    await adminClient().from("cr_sources").select("*").eq("user_id", requireConfig().ownerUserId),
+    "read the sources",
+  ) as Source[];
 }
 
 const pick = async (kind: Refilled, list: string | null, file: string | null, lim: number) =>
   check(
-    await adminClient().rpc("cr_pick", { owner: requireConfig().ownerUserId, of_kind: kind, of_list: list, of_file: file, lim }),
+    await adminClient().rpc("cr_pick", {
+      owner: requireConfig().ownerUserId,
+      of_kind: kind,
+      of_list: list,
+      of_file: file,
+      lim,
+    }),
     "choose from the catalogue",
   ) as CatalogueRow[];
 
-const shuffled = <T>(list: T[]): T[] => list.map((x) => [Math.random(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
+const shuffled = <T>(list: T[]): T[] =>
+  list
+    .map((x) => [Math.random(), x] as const)
+    .sort((a, b) => a[0] - b[0])
+    .map(([, x]) => x);
 
-async function choose(kind: Refilled, want: number, from: Source[]): Promise<{ entry: CatalogueRow; source_id: string | null }[]> {
+async function choose(
+  kind: Refilled,
+  want: number,
+  from: Source[],
+): Promise<{ entry: CatalogueRow; source_id: string | null }[]> {
   const source = (k: Source["kind"]) => from.find((s) => s.kind === k && s.enabled && !s.removed);
   if (kind === "wiki") {
     const [odd, fine] = [source("wiki-unusual"), source("wiki-best")];
     const half = odd && fine ? Math.ceil(want / 2) : want;
     const chosen: { entry: CatalogueRow; source_id: string | null }[] = [];
-    if (odd) for (const entry of await pick("wiki", "unusual", null, half)) chosen.push({ entry, source_id: odd.id });
+    if (odd)
+      for (const entry of await pick("wiki", "unusual", null, half))
+        chosen.push({ entry, source_id: odd.id });
     if (fine)
       for (const list of ["featured", "good"])
-        for (const entry of await pick("wiki", list, null, Math.ceil(half / 2))) chosen.push({ entry, source_id: fine.id });
+        for (const entry of await pick("wiki", list, null, Math.ceil(half / 2)))
+          chosen.push({ entry, source_id: fine.id });
     return shuffled(chosen);
   }
   const of = source(kind === "scp" ? "scp-page" : kind === "tale" ? "scp-tale" : "scp-group");
   if (!of) return [];
   // The texts come in files of 30 MB. A few that are here already are used, and one new one a
   // day, so that what is dealt comes from the whole library without fetching all of it at once.
-  const seen = [...new Set((await pick(kind, null, null, 200)).map((e) => e.file).filter((f): f is string => !!f))];
+  const seen = [
+    ...new Set(
+      (await pick(kind, null, null, 200)).map((e) => e.file).filter((f): f is string => !!f),
+    ),
+  ];
   const here = shuffled(seen.filter(hasFile)).slice(0, 4);
   const away = seen.filter((f) => !hasFile(f));
   const fetchOne = away.length > 0 && (here.length < 2 || due(`file-${kind}`, 864e5));
@@ -173,7 +226,8 @@ async function choose(kind: Refilled, want: number, from: Source[]): Promise<{ e
   for (const file of files) {
     await ensureFile(file);
     if (fetchOne && file === files[0]) mark(`file-${kind}`);
-    for (const entry of await pick(kind, null, file, Math.ceil(want / files.length))) chosen.push({ entry, source_id: of.id });
+    for (const entry of await pick(kind, null, file, Math.ceil(want / files.length)))
+      chosen.push({ entry, source_id: of.id });
   }
   return shuffled(chosen);
 }
@@ -210,9 +264,16 @@ async function refill(onEach?: () => void): Promise<number> {
 
 /** Writes on a built-in source's row when it was last asked, and what went wrong. */
 async function note(kind: Refilled, from: Source[], last_error: string | null): Promise<void> {
-  const kinds = kind === "wiki" ? ["wiki-unusual", "wiki-best"] : [kind === "scp" ? "scp-page" : kind === "tale" ? "scp-tale" : "scp-group"];
+  const kinds =
+    kind === "wiki"
+      ? ["wiki-unusual", "wiki-best"]
+      : [kind === "scp" ? "scp-page" : kind === "tale" ? "scp-tale" : "scp-group"];
   const ids = from.filter((s) => kinds.includes(s.kind) && s.enabled).map((s) => s.id);
-  if (ids.length) await adminClient().from("cr_sources").update({ last_checked_at: new Date().toISOString(), last_error }).in("id", ids);
+  if (ids.length)
+    await adminClient()
+      .from("cr_sources")
+      .update({ last_checked_at: new Date().toISOString(), last_error })
+      .in("id", ids);
 }
 
 let refilling: Promise<number> | null = null;
@@ -246,7 +307,8 @@ export function fill(): Promise<void> {
     };
     // The quick things first, so that there is something to read within a minute; the long
     // lists (45,000 good articles, thirty years of episodes) after it.
-    if (on("wiki-unusual")) await step("wiki", async () => ((await parts.unusual()) ?? 0) + 0 || null);
+    if (on("wiki-unusual"))
+      await step("wiki", async () => ((await parts.unusual()) ?? 0) + 0 || null);
     if (on("wiki-unusual")) await refillSoon();
     await Promise.all([
       (async () => {

@@ -9,9 +9,15 @@ export const dynamic = "force-dynamic";
 
 export const GET = api(async (req) => {
   await authenticate(req);
-  const feeds = (await listSources()).flatMap((s) => (s.address ? [{ title: s.title, address: s.address }] : []));
+  const feeds = (await listSources()).flatMap((s) =>
+    s.address ? [{ title: s.title, address: s.address }] : [],
+  );
   return new NextResponse(renderOpml(feeds), {
-    headers: { "Content-Type": "text/x-opml; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="cascade-feeds.opml"' },
+    headers: {
+      "Content-Type": "text/x-opml; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Content-Disposition": 'attachment; filename="cascade-feeds.opml"',
+    },
   });
 });
 

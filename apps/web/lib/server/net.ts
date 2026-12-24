@@ -13,12 +13,26 @@ import { VERSION } from "./version";
 
 const blocked = new net.BlockList();
 for (const [address, bits] of [
-  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16],
-  ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15],
-  ["224.0.0.0", 4], ["240.0.0.0", 4],
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["224.0.0.0", 4],
+  ["240.0.0.0", 4],
 ] as const)
   blocked.addSubnet(address, bits, "ipv4");
-for (const [address, bits] of [["::", 127], ["64:ff9b::", 96], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]] as const)
+for (const [address, bits] of [
+  ["::", 127],
+  ["64:ff9b::", 96],
+  ["fc00::", 7],
+  ["fe80::", 10],
+  ["ff00::", 8],
+] as const)
   blocked.addSubnet(address, bits, "ipv6");
 
 const allowPrivate = () => /^(1|true|yes)$/i.test(process.env.CASCADE_ALLOW_PRIVATE ?? "");
@@ -35,7 +49,8 @@ const lookup: net.LookupFunction = (host, options, done) => {
     const usable = allowPrivate() ? list : list.filter((a) => !isPrivate(a.address));
     const [first] = usable;
     if (!first) return done(new Error(`${host} is an address inside a private network.`), "", 0);
-    if ((options as dns.LookupAllOptions).all) (done as unknown as (e: null, l: dns.LookupAddress[]) => void)(null, usable);
+    if ((options as dns.LookupAllOptions).all)
+      (done as unknown as (e: null, l: dns.LookupAddress[]) => void)(null, usable);
     else done(null, first.address, first.family);
   });
 };
@@ -49,7 +64,7 @@ export class RemoteError extends Error {
   }
 }
 
-export const userAgent = () =>
+const userAgent = () =>
   `CascadeReader/${VERSION} (personal reader; ${process.env.CASCADE_CONTACT?.trim() || "https://github.com/prabhask5/cascade"})`;
 
 export interface Options {
@@ -94,7 +109,11 @@ function inLine<T>(host: string, pause: number, work: () => Promise<T>): Promise
 const pretend = () => process.env.CASCADE_TEST_INTERNET ?? "";
 const through = (url: URL): URL => new URL(`${pretend()}/${url.host}${url.pathname}${url.search}`);
 
-function open(url: string, options: Options, redirects = 5): Promise<{ response: http.IncomingMessage; url: string }> {
+function open(
+  url: string,
+  options: Options,
+  redirects = 5,
+): Promise<{ response: http.IncomingMessage; url: string }> {
   return new Promise((resolve, reject) => {
     let target: URL;
     try {
@@ -102,7 +121,8 @@ function open(url: string, options: Options, redirects = 5): Promise<{ response:
     } catch {
       return reject(new RemoteError(`${url} is not an address.`));
     }
-    if (!/^https?:$/.test(target.protocol)) return reject(new RemoteError(`${url} is not a web address.`));
+    if (!/^https?:$/.test(target.protocol))
+      return reject(new RemoteError(`${url} is not a web address.`));
     const literal = target.hostname.replace(/^\[|\]$/g, "");
     if (net.isIP(literal) && isPrivate(literal) && !allowPrivate())
       return reject(new RemoteError(`${literal} is an address inside a private network.`));
@@ -118,7 +138,8 @@ function open(url: string, options: Options, redirects = 5): Promise<{ response:
         const { statusCode = 0, headers } = response;
         if (statusCode >= 300 && statusCode < 400 && statusCode !== 304 && headers.location) {
           response.resume();
-          if (!redirects) return reject(new RemoteError(`${target.hostname} redirects too many times.`));
+          if (!redirects)
+            return reject(new RemoteError(`${target.hostname} redirects too many times.`));
           return resolve(open(new URL(headers.location, target).href, options, redirects - 1));
         }
         resolve({ response, url: target.href });
@@ -131,7 +152,11 @@ function open(url: string, options: Options, redirects = 5): Promise<{ response:
           ? new RemoteError(`${target.hostname} took too long to answer.`)
           : code === "ENOTFOUND"
             ? new RemoteError(`There is no site at ${target.hostname}.`)
-            : new RemoteError(/private network/.test(error.message) ? error.message : `${target.hostname} could not be reached.`),
+            : new RemoteError(
+                /private network/.test(error.message)
+                  ? error.message
+                  : `${target.hostname} could not be reached.`,
+              ),
       );
     });
     request.end();
@@ -155,7 +180,11 @@ export function get(url: string, options: Options = {}): Promise<Answer> {
     }
     const encoding = response.headers["content-encoding"];
     const stream =
-      encoding === "gzip" ? response.pipe(zlib.createGunzip()) : encoding === "br" ? response.pipe(zlib.createBrotliDecompress()) : response;
+      encoding === "gzip"
+        ? response.pipe(zlib.createGunzip())
+        : encoding === "br"
+          ? response.pipe(zlib.createBrotliDecompress())
+          : response;
     response.on("error", (error) => stream.destroy(error));
     const most = options.most ?? 15_000_000;
     const chunks: Buffer[] = [];
@@ -164,20 +193,30 @@ export function get(url: string, options: Options = {}): Promise<Answer> {
       size += chunk.length;
       if (size > most) {
         response.destroy();
-        throw new RemoteError(`${new URL(from).hostname} sent more than ${Math.round(most / 1e6)} MB.`);
+        throw new RemoteError(
+          `${new URL(from).hostname} sent more than ${Math.round(most / 1e6)} MB.`,
+        );
       }
       chunks.push(chunk);
     }
     const body = Buffer.concat(chunks);
-    return { status, headers: response.headers, url: from, body, text: () => decode(body, response.headers["content-type"]) };
+    return {
+      status,
+      headers: response.headers,
+      url: from,
+      body,
+      text: () => decode(body, response.headers["content-type"]),
+    };
   });
 }
 
 /** Text in whatever alphabet the page says it is in. */
-export function decode(body: Buffer, type = ""): string {
+function decode(body: Buffer, type = ""): string {
   const said =
     /charset=["']?([\w-]+)/i.exec(type)?.[1] ??
-    /<(?:meta[^>]+charset|\?xml[^>]+encoding)=["']?([\w-]+)/i.exec(body.subarray(0, 2048).toString("latin1"))?.[1];
+    /<(?:meta[^>]+charset|\?xml[^>]+encoding)=["']?([\w-]+)/i.exec(
+      body.subarray(0, 2048).toString("latin1"),
+    )?.[1];
   try {
     return new TextDecoder(said ?? "utf-8").decode(body);
   } catch {
@@ -195,10 +234,17 @@ export function download(
   options: Options & { onProgress?: (have: number, size: number | null) => void } = {},
 ): Promise<{ size: number; type: string }> {
   return inLine(new URL(url).host, pretend() ? 0 : (options.pause ?? 1000), async () => {
-    const { response, url: from } = await open(url, { timeout: 1_200_000, ...options, headers: { "accept-encoding": "identity", ...options.headers } });
+    const { response, url: from } = await open(url, {
+      timeout: 1_200_000,
+      ...options,
+      headers: { "accept-encoding": "identity", ...options.headers },
+    });
     if (response.statusCode !== 200) {
       response.resume();
-      throw new RemoteError(`${new URL(from).hostname} answered ${response.statusCode}.`, response.statusCode);
+      throw new RemoteError(
+        `${new URL(from).hostname} answered ${response.statusCode}.`,
+        response.statusCode,
+      );
     }
     const size = Number(response.headers["content-length"]) || null;
     const most = options.most ?? 400_000_000;
@@ -215,7 +261,11 @@ export function download(
 }
 
 /** Runs `work` over a list, a few at a time. */
-export async function pool<T>(list: readonly T[], size: number, work: (item: T) => Promise<void>): Promise<void> {
+export async function pool<T>(
+  list: readonly T[],
+  size: number,
+  work: (item: T) => Promise<void>,
+): Promise<void> {
   const queue = [...list];
   await Promise.all(
     Array.from({ length: Math.min(size, queue.length) }, async () => {

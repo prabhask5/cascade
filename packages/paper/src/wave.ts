@@ -21,7 +21,10 @@ export function wave(seed: number, height = 44, width = 390, parts = 3): string 
   const next = random(seed * 7919 + 13);
   const points = Array.from({ length: parts + 1 }, (_, i) => {
     const side = (i + seed) % 2 ? 1 : -1;
-    return [(width * i) / parts, height * (0.5 + 0.42 * side * (drawn?.[i] ?? 0.45 + 0.55 * next()))] as const;
+    return [
+      (width * i) / parts,
+      height * (0.5 + 0.42 * side * (drawn?.[i] ?? 0.45 + 0.55 * next())),
+    ] as const;
   });
   const [first] = points as [readonly [number, number]];
   let d = `M0 ${f(first[1])}`;

@@ -25,7 +25,8 @@ const shells = files(".next/server/app", /\.html$/)
 const statics = files(".next/static", /\.(js|css)$/).map(
   (file) => `/_next/static/${relative(resolve(web, ".next/static"), file)}`,
 );
-const inPublic = (dir, test) => files(`public/${dir}`, test).map((file) => `/${relative(resolve(web, "public"), file)}`);
+const inPublic = (dir, test) =>
+  files(`public/${dir}`, test).map((file) => `/${relative(resolve(web, "public"), file)}`);
 
 await build({
   entryPoints: [resolve(web, "sw/sw.ts")],

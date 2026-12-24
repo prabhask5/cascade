@@ -6,14 +6,22 @@ import { hash } from "@cascade/paper";
 import { CUTS } from "./demo-cuts";
 
 /** A card on a table: an item, or something of the library that has not been fetched. */
-export type Laid = { key: string; item: Item; entry?: undefined } | { key: string; entry: CatalogueEntry; item?: undefined };
+export type Laid =
+  | { key: string; item: Item; entry?: undefined }
+  | { key: string; entry: CatalogueEntry; item?: undefined };
 export interface Place {
   x: number;
   y: number;
   height: number;
 }
 
-export const COLOUR: Record<ItemKind, "peri" | "rose" | "lil" | "pis"> = { wiki: "peri", scp: "rose", tale: "lil", group: "lil", feed: "pis" };
+export const COLOUR: Record<ItemKind, "peri" | "rose" | "lil" | "pis"> = {
+  wiki: "peri",
+  scp: "rose",
+  tale: "lil",
+  group: "lil",
+  feed: "pis",
+};
 
 /** How a card's picture is cut: some tall, some low, always the same for the same one. */
 export function cut(item: Pick<Item, "art" | "blurb">): { height: number; position: string } {
@@ -31,7 +39,8 @@ function linesOf(text: string, font: string, width: number, size: number): numbe
   const key = `${font}|${width}|${text}`;
   const known = lines.get(key);
   if (known) return known;
-  pen ??= typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+  pen ??=
+    typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
   let n = 1;
   if (pen) {
     pen.font = font;
@@ -59,17 +68,33 @@ export const remeasure = (): void => lines.clear();
 
 const NAME = "400 19px Caprasimo, Georgia, serif";
 const READ = "400 15px Newsreader, Georgia, serif";
-export function heightOf(laid: Laid, width: number): number {
+function heightOf(laid: Laid, width: number): number {
   const inner = width - 26;
   if (laid.entry) {
     const { title, blurb } = laid.entry;
-    return 28 + 18 + linesOf(title, NAME.replace("19px", "24px"), width - 28, 24) * 28 + (blurb ? 12 + linesOf(blurb, READ.replace("15px", "16px"), width - 28, 16) * 20 : 6) + 18;
+    return (
+      28 +
+      18 +
+      linesOf(title, NAME.replace("19px", "24px"), width - 28, 24) * 28 +
+      (blurb ? 12 + linesOf(blurb, READ.replace("15px", "16px"), width - 28, 16) * 20 : 6) +
+      18
+    );
   }
   const { item } = laid;
   const blurb = linesOf(item.blurb, READ, inner, 15);
-  return artHeight(item, width) + 10 + 18 + linesOf(item.title, NAME, inner, 19) * 22 + (blurb ? 5 + blurb * 19 : 0) + 5 + 18 + 17;
+  return (
+    artHeight(item, width) +
+    10 +
+    18 +
+    linesOf(item.title, NAME, inner, 19) * 22 +
+    (blurb ? 5 + blurb * 19 : 0) +
+    5 +
+    18 +
+    17
+  );
 }
-export const artHeight = (item: Item, width: number): number => Math.round(cut(item).height * (width >= 220 ? 1.35 : 1));
+export const artHeight = (item: Item, width: number): number =>
+  Math.round(cut(item).height * (width >= 220 ? 1.35 : 1));
 
 export interface Grid {
   columns: number;
@@ -83,7 +108,11 @@ export function gridFor(width: number, wide: boolean): Grid {
   return { columns, gap, width: Math.floor((width - gap * (columns - 1)) / columns) };
 }
 
-export function lay(cards: readonly Laid[], grid: Grid, known: ReadonlyMap<string, number>): { places: Map<string, Place>; height: number } {
+export function lay(
+  cards: readonly Laid[],
+  grid: Grid,
+  known: ReadonlyMap<string, number>,
+): { places: Map<string, Place>; height: number } {
   const ends = Array.from({ length: grid.columns }, () => 0);
   const places = new Map<string, Place>();
   for (const card of cards) {

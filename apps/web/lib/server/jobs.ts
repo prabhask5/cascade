@@ -10,7 +10,7 @@ import { adminClient } from "./supabase";
 const MINUTE = 60_000;
 
 /** A text is of no use a day after its item was finished or removed: it is fetched again if it is ever opened. */
-export async function tidyTexts(now = Date.now()): Promise<number> {
+async function tidyTexts(now = Date.now()): Promise<number> {
   const config = getConfig();
   const before = new Date(now - 864e5).toISOString();
   const { data } = await adminClient()
@@ -22,7 +22,11 @@ export async function tidyTexts(now = Date.now()): Promise<number> {
     .lt("updated_at", before)
     .limit(500);
   const ids = (data ?? []).map((d) => d.item_id as string);
-  for (let i = 0; i < ids.length; i += 50) await adminClient().from("cr_bodies").delete().in("item_id", ids.slice(i, i + 50));
+  for (let i = 0; i < ids.length; i += 50)
+    await adminClient()
+      .from("cr_bodies")
+      .delete()
+      .in("item_id", ids.slice(i, i + 50));
   return ids.length;
 }
 
@@ -31,7 +35,10 @@ async function tidy(): Promise<void> {
   await tidyPictures();
   await tidyTexts();
   // A device's notes are remembered for 90 days, longer than any sends one again.
-  await adminClient().from("cr_notes").delete().lt("applied_at", new Date(Date.now() - 90 * 864e5).toISOString());
+  await adminClient()
+    .from("cr_notes")
+    .delete()
+    .lt("applied_at", new Date(Date.now() - 90 * 864e5).toISOString());
 }
 
 declare global {
@@ -42,7 +49,9 @@ export function startJobs(): void {
   if (globalThis.__cascadeJobs || process.env.CASCADE_NO_JOBS === "true") return;
   let minute = 0;
   const run = (name: string, work: () => Promise<unknown>) =>
-    void work().catch((error) => console.error(`[jobs] ${name}:`, error instanceof Error ? error.message : error));
+    void work().catch((error) =>
+      console.error(`[jobs] ${name}:`, error instanceof Error ? error.message : error),
+    );
   const tick = () => {
     const at = minute++;
     let ready = false;

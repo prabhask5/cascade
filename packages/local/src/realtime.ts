@@ -11,7 +11,11 @@ export interface Access {
 
 export const ASK_EVERY = 30_000;
 
-export function listen(access: () => Promise<Access | null>, onChange: () => void, Socket: typeof WebSocket = WebSocket): () => void {
+export function listen(
+  access: () => Promise<Access | null>,
+  onChange: () => void,
+  Socket: typeof WebSocket = WebSocket,
+): () => void {
   let socket: WebSocket | undefined;
   let beat: ReturnType<typeof setInterval> | undefined;
   let again: ReturnType<typeof setTimeout> | undefined;
@@ -28,28 +32,47 @@ export function listen(access: () => Promise<Access | null>, onChange: () => voi
     const now = await access().catch(() => null);
     if (!wanted) return;
     if (!now) return retry();
-    const ws = new Socket(`${now.url.replace(/^http/, "ws")}/realtime/v1/websocket?apikey=${encodeURIComponent(now.anonKey)}&vsn=1.0.0`);
+    const ws = new Socket(
+      `${now.url.replace(/^http/, "ws")}/realtime/v1/websocket?apikey=${encodeURIComponent(now.anonKey)}&vsn=1.0.0`,
+    );
     socket = ws;
-    const send = (topic: string, event: string, payload: unknown) => ws.send(JSON.stringify({ topic, event, payload, ref: String(++ref) }));
+    const send = (topic: string, event: string, payload: unknown) =>
+      ws.send(JSON.stringify({ topic, event, payload, ref: String(++ref) }));
     ws.onopen = () => {
       send("realtime:cascade", "phx_join", {
-        config: { postgres_changes: ["cr_states", "cr_listens", "cr_sources", "cr_settings"].map((table) => ({ event: "*", schema: "public", table })) },
+        config: {
+          postgres_changes: ["cr_states", "cr_listens", "cr_sources", "cr_settings"].map(
+            (table) => ({ event: "*", schema: "public", table }),
+          ),
+        },
         access_token: now.token,
       });
       beat = setInterval(() => send("phoenix", "heartbeat", {}), 25_000);
     };
     ws.onmessage = (message) => {
-      const { event, payload } = JSON.parse(String(message.data)) as { event: string; payload?: { status?: string } };
+      const { event, payload } = JSON.parse(String(message.data)) as {
+        event: string;
+        payload?: { status?: string };
+      };
       // A change; or the subscription is in place, which takes a few seconds in which one may have gone by.
-      if (event === "postgres_changes" || (event === "system" && payload?.status === "ok")) onChange();
+      if (event === "postgres_changes" || (event === "system" && payload?.status === "ok"))
+        onChange();
       else if (event === "phx_reply" && payload?.status === "ok") failures = 0;
-      else if ((event === "system" && payload?.status === "error") || event === "phx_close" || event === "phx_error") ws.close();
+      else if (
+        (event === "system" && payload?.status === "error") ||
+        event === "phx_close" ||
+        event === "phx_error"
+      )
+        ws.close();
     };
     ws.onclose = retry;
     ws.onerror = () => ws.close();
     // A token lasts an hour; the channel is joined again with a new one before that.
     clearTimeout(renew);
-    renew = setTimeout(() => ws.close(), Math.max(60_000, (now.expiresAt - 120) * 1000 - Date.now()));
+    renew = setTimeout(
+      () => ws.close(),
+      Math.max(60_000, (now.expiresAt - 120) * 1000 - Date.now()),
+    );
   }
   void connect();
   const ask = setInterval(onChange, ASK_EVERY);

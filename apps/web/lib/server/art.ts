@@ -21,7 +21,10 @@ async function make(kind: ArtKind, name: string, size: string): Promise<Buffer> 
   const paper = await cutPaperGently(kind, name, width, height);
   const made: Record<string, Buffer> = {};
   for (const [of, wide] of Object.entries(SIZES)) {
-    const data = await sharp(paper.data, { raw: { width, height, channels: 3 } }).resize(wide).webp({ quality: 80 }).toBuffer();
+    const data = await sharp(paper.data, { raw: { width, height, channels: 3 } })
+      .resize(wide)
+      .webp({ quality: 80 })
+      .toBuffer();
     await writeFile(`${fileOf(of)}.${process.pid}`, data);
     await rename(`${fileOf(of)}.${process.pid}`, fileOf(of));
     made[of] = data;
@@ -36,7 +39,9 @@ export function art(kind: string, name: string, size: string): Promise<Buffer> |
   // Both sizes are made at once: whoever asks for the second meanwhile waits for the first.
   const key = `${kind}/${name}`;
   const before = making.get(key);
-  const mine = (before ? before.catch(() => {}) : Promise.resolve()).then(() => make(kind as ArtKind, name, size));
+  const mine = (before ? before.catch(() => {}) : Promise.resolve()).then(() =>
+    make(kind as ArtKind, name, size),
+  );
   making.set(key, mine);
   void mine.catch(() => {}).finally(() => making.get(key) === mine && making.delete(key));
   return mine;

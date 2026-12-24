@@ -12,7 +12,12 @@ import { ACT_COLOURS, LargeRiver, Skip } from "./river";
 import { isWide } from "./table";
 
 const SPEEDS = [1, 1.2, 1.5, 1.7, 2, 0.8];
-const WAVES = [["#F6D98B", 52, 390, 26], ["#F3B68C", 112, 195, 21], ["#E58C86", 172, 390, 18], ["#A9DBDA", 226, 195, 15]] as const;
+const WAVES = [
+  ["#F6D98B", 52, 390, 26],
+  ["#F3B68C", 112, 195, 21],
+  ["#E58C86", 172, 390, 18],
+  ["#A9DBDA", 226, 195, 15],
+] as const;
 
 export function PlayerSheet() {
   const app = useApp();
@@ -29,12 +34,29 @@ export function PlayerSheet() {
 
   // ── coming up, and going down under a finger ─────────────────────────────
   useLayoutEffect(() => {
-    move(page.current, [{ transform: "translateY(100%)" }, { transform: "none" }], { duration: ms("settle"), easing: EASE.calm });
+    move(page.current, [{ transform: "translateY(100%)" }, { transform: "none" }], {
+      duration: ms("settle"),
+      easing: EASE.calm,
+    });
     page.current?.focus({ preventScroll: true });
   }, []);
   const at = useRef(0);
   useEffect(
-    () => onLeave("player", () => over(move(page.current, [{ transform: `translateY(${at.current}px)` }, { transform: "translateY(105%)" }], { duration: 340, easing: EASE.inOut, fill: "forwards", calm: [{ opacity: 1 }, { opacity: 0 }] }))),
+    () =>
+      onLeave("player", () =>
+        over(
+          move(
+            page.current,
+            [{ transform: `translateY(${at.current}px)` }, { transform: "translateY(105%)" }],
+            {
+              duration: 340,
+              easing: EASE.inOut,
+              fill: "forwards",
+              calm: [{ opacity: 1 }, { opacity: 0 }],
+            },
+          ),
+        ),
+      ),
     [],
   );
   const drag = useRef<{ y: number; t: number } | null>(null);
@@ -55,7 +77,9 @@ export function PlayerSheet() {
       if (!d || !page.current) return;
       const fast = at.current / Math.max(1, e.timeStamp - d.t) > 0.6;
       if (at.current > 140 || (fast && at.current > 30)) return close();
-      move(page.current, [{ transform: `translateY(${at.current}px)` }, { transform: "none" }], { duration: ms("remove") });
+      move(page.current, [{ transform: `translateY(${at.current}px)` }, { transform: "none" }], {
+        duration: ms("remove"),
+      });
       page.current.style.transform = "";
       at.current = 0;
     },
@@ -65,7 +89,9 @@ export function PlayerSheet() {
   const moving = playing || (waiting && !trouble);
   const wasMoving = useRef<boolean | null>(null);
   useEffect(() => {
-    const animations = [...(art.current?.querySelectorAll(".water") ?? [])].flatMap((el) => el.getAnimations());
+    const animations = [...(art.current?.querySelectorAll(".water") ?? [])].flatMap((el) =>
+      el.getAnimations(),
+    );
     if (wasMoving.current === moving) return;
     for (const a of animations) {
       if (wasMoving.current === null) a.updatePlaybackRate(moving ? 1 : 0);
@@ -83,16 +109,50 @@ export function PlayerSheet() {
   const colour = (i: number) => ACT_COLOURS[i % ACT_COLOURS.length];
 
   return (
-    <div className="player" ref={page} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Playing ${episode.title}`}>
+    <div
+      className="player"
+      ref={page}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Playing ${episode.title}`}
+    >
       <div className="player-art art" ref={art} aria-hidden>
-        {WAVES.map(([fill, top, period, seconds]) => <Water key={top} fill={fill} top={top} period={period} amplitude={17} height={330} width={isWide() ? 1100 : 480} seconds={seconds} className="cut" />)}
+        {WAVES.map(([fill, top, period, seconds]) => (
+          <Water
+            key={top}
+            fill={fill}
+            top={top}
+            period={period}
+            amplitude={17}
+            height={330}
+            width={isWide() ? 1100 : 480}
+            seconds={seconds}
+            className="cut"
+          />
+        ))}
       </div>
       <div className="player-pull" {...pull} />
       <div className="player-top">
-        <Round label="Close player" onClick={close}><Icon name="down" /></Round>
+        <Round label="Close player" onClick={close}>
+          <Icon name="down" />
+        </Round>
         <div>
-          <button type="button" className="pill" aria-label={`Speed ${speed}. Change to ${next}`} onClick={() => app.settings({ speed: next })}>{speed}×</button>
-          <Round label={sleep ? "Sleep timer is on" : "Sleep timer"} aria-pressed={sleep !== null} onClick={() => setSleeping(true)}><Icon name="moon" /></Round>
+          <button
+            type="button"
+            className="pill"
+            aria-label={`Speed ${speed}. Change to ${next}`}
+            onClick={() => app.settings({ speed: next })}
+          >
+            {speed}×
+          </button>
+          <Round
+            label={sleep ? "Sleep timer is on" : "Sleep timer"}
+            aria-pressed={sleep !== null}
+            onClick={() => setSleeping(true)}
+          >
+            <Icon name="moon" />
+          </Round>
         </div>
       </div>
       <div className="player-sheet">
@@ -101,7 +161,10 @@ export function PlayerSheet() {
           <h1>{episode.title}</h1>
           <p className="from">This American Life, episode {episode.number}</p>
           <LargeRiver
-            label="Where you are in the episode" lengths={parts.map((p) => p.minutes)} second={now} duration={duration}
+            label="Where you are in the episode"
+            lengths={parts.map((p) => p.minutes)}
+            second={now}
+            duration={duration}
             onSeek={(part, last) => {
               if (!duration) return;
               if (!last) return setScrub(part * duration);
@@ -109,23 +172,42 @@ export function PlayerSheet() {
               player.seek(part * duration);
             }}
           />
-          <div className="times"><span>{clock(now)}</span><span>-{clock(Math.max(0, duration - now))}</span></div>
+          <div className="times">
+            <span>{clock(now)}</span>
+            <span>-{clock(Math.max(0, duration - now))}</span>
+          </div>
           {ask && (
             <div className="ask" role="group" aria-label="Where to carry on">
               <span>Carry on from</span>
-              <button type="button" onClick={() => player.seek(ask.here)}>{clock(ask.here)}</button>
+              <button type="button" onClick={() => player.seek(ask.here)}>
+                {clock(ask.here)}
+              </button>
               <span>or</span>
-              <button type="button" onClick={() => player.seek(ask.there)}>{clock(ask.there)}</button>
+              <button type="button" onClick={() => player.seek(ask.there)}>
+                {clock(ask.there)}
+              </button>
             </div>
           )}
-          {(trouble || (download && download.step !== "here") || (!download && !app.backend.demo)) && (
+          {(trouble ||
+            (download && download.step !== "here") ||
+            (!download && !app.backend.demo)) && (
             <p className="player-says" role="status">
               {download && download.step !== "here" ? (
-                <>{download.step === "coming" ? `Coming to this phone, ${Math.round(download.part * 100)}%. It plays meanwhile.` : download.step === "server" ? "The server is getting it. A minute or two." : (download.message ?? "Waiting for signal.")}</>
+                <>
+                  {download.step === "coming"
+                    ? `Coming to this phone, ${Math.round(download.part * 100)}%. It plays meanwhile.`
+                    : download.step === "server"
+                      ? "The server is getting it. A minute or two."
+                      : (download.message ?? "Waiting for signal.")}
+                </>
               ) : (
                 <>
                   {trouble && !signal ? trouble : "Not on this phone."}
-                  {signal && <button type="button" onClick={() => shelf.get(episode.number)}>Download</button>}
+                  {signal && (
+                    <button type="button" onClick={() => shelf.get(episode.number)}>
+                      Download
+                    </button>
+                  )}
                 </>
               )}
             </p>
@@ -135,35 +217,95 @@ export function PlayerSheet() {
               const on = i === current;
               const f = Math.max(0, Math.min(1, (now - part.from) / (part.to - part.from)));
               return (
-                <button key={i} type="button" data-on={on || undefined} data-past={f === 1 || undefined} aria-current={on || undefined} data-long={part.title.length > 40 || undefined} style={{ background: `var(--${colour(i)})` }} onClick={() => {
-                  player.seek(part.from + 0.5);
-                  if (!playing) void player.play();
-                }}>
+                <button
+                  key={i}
+                  type="button"
+                  data-on={on || undefined}
+                  data-past={f === 1 || undefined}
+                  aria-current={on || undefined}
+                  data-long={part.title.length > 40 || undefined}
+                  style={{ background: `var(--${colour(i)})` }}
+                  onClick={() => {
+                    player.seek(part.from + 0.5);
+                    if (!playing) void player.play();
+                  }}
+                >
                   {f > 0 && <span className="act-heard" style={{ transform: `scaleX(${f})` }} />}
                   <span>{part.title}</span>
-                  <span>{on ? `${clock(now - part.from)} of ${Math.round(part.minutes)}` : `${Math.round(part.minutes)} min`}</span>
+                  <span>
+                    {on
+                      ? `${clock(now - part.from)} of ${Math.round(part.minutes)}`
+                      : `${Math.round(part.minutes)} min`}
+                  </span>
                 </button>
               );
             })}
             {!parts.length && episode.summary && <p className="summary">{episode.summary}</p>}
           </div>
           <div className="controls">
-            <Round label="Back 15 seconds" size={52} onClick={() => player.by(-15)}><Skip seconds={15} /></Round>
-            <button type="button" className="play" aria-label={playing || waiting ? "Pause" : "Play"} data-playing={playing || waiting || undefined} onClick={() => (playing || waiting ? player.pause() : void app.listenTo(episode.number))}>
-              <span><Pause size={32} /></span>
-              <span><Play size={34} /></span>
+            <Round label="Back 15 seconds" size={52} onClick={() => player.by(-15)}>
+              <Skip seconds={15} />
+            </Round>
+            <button
+              type="button"
+              className="play"
+              aria-label={playing || waiting ? "Pause" : "Play"}
+              data-playing={playing || waiting || undefined}
+              onClick={() =>
+                playing || waiting ? player.pause() : void app.listenTo(episode.number)
+              }
+            >
+              <span>
+                <Pause size={32} />
+              </span>
+              <span>
+                <Play size={34} />
+              </span>
             </button>
-            <Round label="Forward 30 seconds" size={52} onClick={() => player.by(30)}><Skip seconds={30} forward /></Round>
+            <Round label="Forward 30 seconds" size={52} onClick={() => player.by(30)}>
+              <Skip seconds={30} forward />
+            </Round>
           </div>
         </div>
       </div>
       {sleeping && (
-        <Sheet title={sleep ? "Stops by itself" : "Stop by itself"} close={() => setSleeping(false)}>
-          <Choices close={() => setSleeping(false)} list={[
-            ...(sleep ? [{ icon: "x" as const, label: "Do not stop", says: "at" in sleep ? `It would in ${Math.max(1, Math.round((sleep.at - Date.now()) / 60000))} min` : "It would at the end of this part", colour: "apr", act: () => player.setSleep(null) }] : []),
-            ...[15, 30, 45].map((m, i) => ({ icon: "moon" as const, label: `In ${m} minutes`, says: "Your place is kept", colour: ["peri", "lil", "rose"][i] as string, act: () => player.setSleep({ at: Date.now() + m * 60000 }) })),
-            { icon: "check" as const, label: parts.length ? "At the end of this part" : "At the end", says: parts[current]?.title ?? "Of the episode", colour: "pis", act: () => player.setSleep({ end: parts[current]?.to ?? duration }) },
-          ]} />
+        <Sheet
+          title={sleep ? "Stops by itself" : "Stop by itself"}
+          close={() => setSleeping(false)}
+        >
+          <Choices
+            close={() => setSleeping(false)}
+            list={[
+              ...(sleep
+                ? [
+                    {
+                      icon: "x" as const,
+                      label: "Do not stop",
+                      says:
+                        "at" in sleep
+                          ? `It would in ${Math.max(1, Math.round((sleep.at - Date.now()) / 60000))} min`
+                          : "It would at the end of this part",
+                      colour: "apr",
+                      act: () => player.setSleep(null),
+                    },
+                  ]
+                : []),
+              ...[15, 30, 45].map((m, i) => ({
+                icon: "moon" as const,
+                label: `In ${m} minutes`,
+                says: "Your place is kept",
+                colour: ["peri", "lil", "rose"][i] as string,
+                act: () => player.setSleep({ at: Date.now() + m * 60000 }),
+              })),
+              {
+                icon: "check" as const,
+                label: parts.length ? "At the end of this part" : "At the end",
+                says: parts[current]?.title ?? "Of the episode",
+                colour: "pis",
+                act: () => player.setSleep({ end: parts[current]?.to ?? duration }),
+              },
+            ]}
+          />
         </Sheet>
       )}
     </div>
@@ -181,14 +323,35 @@ export function DeskPlayer({ openPlayer }: { openPlayer: () => void }) {
   const act = parts.find((p) => now >= p.from && now < p.to);
   return (
     <section className="desk-player" aria-label="Player">
-      <Round label={playing || waiting ? "Pause" : "Play"} size={54} bg="var(--desk-play)" fg="#25243F" onClick={() => (playing || waiting ? app.player.pause() : void app.listenTo(episode.number))}>{playing || waiting ? <Pause size={26} /> : <Play size={26} />}</Round>
-      <button type="button" className="desk-name" onClick={openPlayer}><strong>{episode.title}</strong><span>{act?.title ?? `This American Life, episode ${episode.number}`}</span></button>
-      <LargeRiver width={560} height={60} label="Where you are in the episode" lengths={parts.map((p) => p.minutes)} second={now} duration={duration} onSeek={(part, last) => {
-        if (!duration) return;
-        if (!last) return setScrub(part * duration);
-        setScrub(null);
-        app.player.seek(part * duration);
-      }} />
+      <Round
+        label={playing || waiting ? "Pause" : "Play"}
+        size={54}
+        bg="var(--desk-play)"
+        fg="#25243F"
+        onClick={() =>
+          playing || waiting ? app.player.pause() : void app.listenTo(episode.number)
+        }
+      >
+        {playing || waiting ? <Pause size={26} /> : <Play size={26} />}
+      </Round>
+      <button type="button" className="desk-name" onClick={openPlayer}>
+        <strong>{episode.title}</strong>
+        <span>{act?.title ?? `This American Life, episode ${episode.number}`}</span>
+      </button>
+      <LargeRiver
+        width={560}
+        height={60}
+        label="Where you are in the episode"
+        lengths={parts.map((p) => p.minutes)}
+        second={now}
+        duration={duration}
+        onSeek={(part, last) => {
+          if (!duration) return;
+          if (!last) return setScrub(part * duration);
+          setScrub(null);
+          app.player.seek(part * duration);
+        }}
+      />
       <span className="desk-left">-{clock(Math.max(0, duration - now))}</span>
     </section>
   );

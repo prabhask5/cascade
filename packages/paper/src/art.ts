@@ -151,7 +151,12 @@ export function cutPaper(kind: ArtKind, name: string, width: number, height: num
   }
 }
 /** The same, with room between two sheets for whatever else the process has to do. */
-export async function cutPaperGently(kind: ArtKind, name: string, width: number, height: number): Promise<Picture> {
+export async function cutPaperGently(
+  kind: ArtKind,
+  name: string,
+  width: number,
+  height: number,
+): Promise<Picture> {
   const work = sheets(kind, name, width, height);
   for (;;) {
     const { done, value } = work.next();
@@ -160,7 +165,12 @@ export async function cutPaperGently(kind: ArtKind, name: string, width: number,
   }
 }
 
-function* sheets(kind: ArtKind, name: string, width: number, height: number): Generator<undefined, Picture> {
+function* sheets(
+  kind: ArtKind,
+  name: string,
+  width: number,
+  height: number,
+): Generator<undefined, Picture> {
   const next = random(hash(`${kind}/${name}`));
   const family = PALETTES[kind];
   const palette = (family[Math.floor(next() * family.length)] as readonly string[]).map(rgb);
@@ -200,8 +210,12 @@ function* sheets(kind: ArtKind, name: string, width: number, height: number): Ge
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const i = y * w + x;
-        const gx = (field[y * w + Math.min(w - 1, x + 1)] as number) - (field[y * w + Math.max(0, x - 1)] as number);
-        const gy = (field[Math.min(h - 1, y + 1) * w + x] as number) - (field[Math.max(0, y - 1) * w + x] as number);
+        const gx =
+          (field[y * w + Math.min(w - 1, x + 1)] as number) -
+          (field[y * w + Math.max(0, x - 1)] as number);
+        const gy =
+          (field[Math.min(h - 1, y + 1) * w + x] as number) -
+          (field[Math.max(0, y - 1) * w + x] as number);
         const slope = Math.sqrt(gx * gx + gy * gy) / 2 + 1e-5;
         mask[i] = Math.min(1, Math.max(0, ((field[i] as number) - cut) / slope + 0.5));
       }

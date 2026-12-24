@@ -1,6 +1,15 @@
 // Episode audio. The server takes a file from the show's own download link once, when it is
 // asked for, one at a time; devices take it from here in pieces. Deleted after two weeks.
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import type { AudioState } from "@cascade/shared/api";
 import { requireConfig } from "./config";
@@ -27,20 +36,29 @@ interface Row {
   read_at: string | null;
 }
 async function row(number: number): Promise<Row> {
-  const { data, error } = await adminClient().from("cr_episodes").select("number, url, acts, read_at").eq("user_id", requireConfig().ownerUserId).eq("number", number).maybeSingle();
+  const { data, error } = await adminClient()
+    .from("cr_episodes")
+    .select("number, url, acts, read_at")
+    .eq("user_id", requireConfig().ownerUserId)
+    .eq("number", number)
+    .maybeSingle();
   if (error) throw new ApiError("upstream_error", error.message);
   if (!data) throw new ApiError("not_found", "There is no such episode.");
   return data as Row;
 }
 
 /** Reads an episode's page and keeps its acts. */
-export async function readEpisode(number: number): Promise<EpisodePage> {
+async function readEpisode(number: number): Promise<EpisodePage> {
   const { url } = await row(number);
   const page = await fetchEpisode(url).catch(remote);
   check(
     await adminClient()
       .from("cr_episodes")
-      .update({ acts: page.acts, ...(page.minutes ? { minutes: page.minutes } : {}), read_at: new Date().toISOString() })
+      .update({
+        acts: page.acts,
+        ...(page.minutes ? { minutes: page.minutes } : {}),
+        read_at: new Date().toISOString(),
+      })
       .eq("user_id", requireConfig().ownerUserId)
       .eq("number", number)
       .select("number"),
@@ -72,7 +90,16 @@ export async function fetchAudio(number: number): Promise<AudioState> {
   if (now.state === "ready" || now.state === "fetching") return now;
   await row(number);
   const say = (change: Partial<AudioState>) =>
-    working.set(number, { ...(working.get(number) ?? { have: 0, size: null, type: null, message: null, state: "fetching" }), ...change } as AudioState);
+    working.set(number, {
+      ...(working.get(number) ?? {
+        have: 0,
+        size: null,
+        type: null,
+        message: null,
+        state: "fetching",
+      }),
+      ...change,
+    } as AudioState);
   working.delete(number);
   say({ state: "fetching" });
   // One episode at a time from their site, whoever asks.
@@ -80,14 +107,24 @@ export async function fetchAudio(number: number): Promise<AudioState> {
     const part = `${fileOf(number)}.part`;
     try {
       const page = await readEpisode(number);
-      if (!page.audio.length) throw new RemoteError("The show offers no download for this episode.");
+      if (!page.audio.length)
+        throw new RemoteError("The show offers no download for this episode.");
       let failure: unknown;
       for (const address of page.audio) {
         try {
-          const got = await download(address, part, { onProgress: (have, size) => say({ have, size }) });
+          const got = await download(address, part, {
+            onProgress: (have, size) => say({ have, size }),
+          });
           if (got.size < 500_000) throw new RemoteError("What came back is not an episode.");
-          const type = /^audio\//.test(got.type) ? got.type : /\.m4a/i.test(address) ? "audio/mp4" : "audio/mpeg";
-          writeFileSync(aboutOf(number), JSON.stringify({ type, fetched_at: new Date().toISOString() }));
+          const type = /^audio\//.test(got.type)
+            ? got.type
+            : /\.m4a/i.test(address)
+              ? "audio/mp4"
+              : "audio/mpeg";
+          writeFileSync(
+            aboutOf(number),
+            JSON.stringify({ type, fetched_at: new Date().toISOString() }),
+          );
           renameSync(part, fileOf(number));
           working.delete(number);
           return;
@@ -98,7 +135,10 @@ export async function fetchAudio(number: number): Promise<AudioState> {
       throw failure;
     } catch (error) {
       rmSync(part, { force: true });
-      say({ state: "failed", message: error instanceof Error ? error.message : "It could not be fetched." });
+      say({
+        state: "failed",
+        message: error instanceof Error ? error.message : "It could not be fetched.",
+      });
     }
   });
   return audioState(number);
@@ -106,7 +146,9 @@ export async function fetchAudio(number: number): Promise<AudioState> {
 
 export const audioFile = (number: number) => {
   const state = audioState(number);
-  return state.state === "ready" ? { file: fileOf(number), size: state.size as number, type: state.type as string } : null;
+  return state.state === "ready"
+    ? { file: fileOf(number), size: state.size as number, type: state.type as string }
+    : null;
 };
 
 export function held(): { number: number; bytes: number; fetched_at: string }[] {
@@ -114,7 +156,11 @@ export function held(): { number: number; bytes: number; fetched_at: string }[] 
     .filter((name) => name.endsWith(".audio"))
     .map((name) => {
       const stat = statSync(path.join(folder(), name));
-      return { number: Number.parseInt(name, 10), bytes: stat.size, fetched_at: stat.mtime.toISOString() };
+      return {
+        number: Number.parseInt(name, 10),
+        bytes: stat.size,
+        fetched_at: stat.mtime.toISOString(),
+      };
     });
 }
 export function letGo(all = false): void {

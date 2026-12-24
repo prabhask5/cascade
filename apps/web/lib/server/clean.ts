@@ -24,7 +24,8 @@ export const parsePage = (html: string): Document => parseHTML(html).document;
 export const plain = (html: string): string => squash(parse(html).body.textContent);
 
 /** The name a picture goes by here. */
-export const pictureHash = (url: string): string => createHash("sha256").update(url).digest("hex").slice(0, 24);
+const pictureHash = (url: string): string =>
+  createHash("sha256").update(url).digest("hex").slice(0, 24);
 
 function absolute(url: string | null | undefined, base: string): string | null {
   if (!url) return null;
@@ -38,9 +39,58 @@ function absolute(url: string | null | undefined, base: string): string | null {
 
 const RULES: sanitize.IOptions = {
   allowedTags: [
-    "h2", "h3", "h4", "h5", "h6", "p", "div", "span", "br", "hr", "blockquote", "pre", "code", "ul", "ol", "li", "dl", "dt", "dd",
-    "b", "strong", "i", "em", "u", "s", "del", "ins", "sub", "sup", "small", "mark", "q", "cite", "abbr", "time", "a", "img",
-    "figure", "figcaption", "table", "caption", "thead", "tbody", "tfoot", "tr", "th", "td", "details", "summary", "ruby", "rt", "rp",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "p",
+    "div",
+    "span",
+    "br",
+    "hr",
+    "blockquote",
+    "pre",
+    "code",
+    "ul",
+    "ol",
+    "li",
+    "dl",
+    "dt",
+    "dd",
+    "b",
+    "strong",
+    "i",
+    "em",
+    "u",
+    "s",
+    "del",
+    "ins",
+    "sub",
+    "sup",
+    "small",
+    "mark",
+    "q",
+    "cite",
+    "abbr",
+    "time",
+    "a",
+    "img",
+    "figure",
+    "figcaption",
+    "table",
+    "caption",
+    "thead",
+    "tbody",
+    "tfoot",
+    "tr",
+    "th",
+    "td",
+    "details",
+    "summary",
+    "ruby",
+    "rt",
+    "rp",
   ],
   allowedAttributes: {
     "*": ["id", "style", "lang", "dir"],
@@ -54,19 +104,32 @@ const RULES: sanitize.IOptions = {
     span: ["class"],
     p: ["class"],
   },
-  allowedClasses: { img: ["math"], div: ["table", "containment", "facts"], span: ["redacted"], p: ["lead"] },
-  allowedStyles: { "*": { "text-align": [/^(center|right)$/], "text-decoration": [/^line-through$/] } },
+  allowedClasses: {
+    img: ["math"],
+    div: ["table", "containment", "facts"],
+    span: ["redacted"],
+    p: ["lead"],
+  },
+  allowedStyles: {
+    "*": { "text-align": [/^(center|right)$/], "text-decoration": [/^line-through$/] },
+  },
   allowedSchemes: ["http", "https", "mailto"],
   nonTextTags: ["script", "style", "textarea", "option", "noscript", "title", "math", "svg"],
 };
 
 export function clean(root: Element, base: string): Cleaned {
   const doc = root.ownerDocument;
-  for (const e of root.querySelectorAll("script, style, link, noscript, form, button, input, svg, template")) e.remove();
+  for (const e of root.querySelectorAll(
+    "script, style, link, noscript, form, button, input, svg, template",
+  ))
+    e.remove();
 
   // What plays elsewhere becomes a link: it cannot be kept for reading with no signal.
   for (const e of root.querySelectorAll("iframe, video, audio, embed, object")) {
-    const src = absolute(e.getAttribute("src") ?? e.querySelector("source")?.getAttribute("src"), base);
+    const src = absolute(
+      e.getAttribute("src") ?? e.querySelector("source")?.getAttribute("src"),
+      base,
+    );
     if (!src) {
       e.remove();
       continue;
@@ -82,13 +145,20 @@ export function clean(root: Element, base: string): Cleaned {
   const pictures: Picture[] = [];
   for (const img of root.querySelectorAll("img")) {
     const src = absolute(
-      img.getAttribute("data-src") ?? img.getAttribute("src") ?? img.getAttribute("srcset")?.trim().split(/\s/)[0],
+      img.getAttribute("data-src") ??
+        img.getAttribute("src") ??
+        img.getAttribute("srcset")?.trim().split(/\s/)[0],
       base,
     );
     const [w, h] = [Number(img.getAttribute("width")), Number(img.getAttribute("height"))];
     const math = img.classList.contains("math");
     // Trackers and little marks.
-    if (!src || (w > 0 && w <= 24) || (h > 0 && h <= 12 && !math) || pictures.length >= MOST_PICTURES) {
+    if (
+      !src ||
+      (w > 0 && w <= 24) ||
+      (h > 0 && h <= 12 && !math) ||
+      pictures.length >= MOST_PICTURES
+    ) {
       img.remove();
       continue;
     }

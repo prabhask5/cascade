@@ -4,7 +4,14 @@ import { random } from "@cascade/paper";
 import { describe, expect, it } from "vitest";
 
 const WIDTHS = { wiki: 34, scp: 22, tale: 20, feed: 24 };
-const ready = (n: Record<Kind, number>): Ready[] => Object.entries(n).flatMap(([kind, count]) => Array.from({ length: count }, (_, i) => ({ id: `${kind}${i}`, kind: kind as Kind, minutes: i % 2 ? 14 : 4 })));
+const ready = (n: Record<Kind, number>): Ready[] =>
+  Object.entries(n).flatMap(([kind, count]) =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `${kind}${i}`,
+      kind: kind as Kind,
+      minutes: i % 2 ? 14 : 4,
+    })),
+  );
 const plenty = ready({ wiki: 40, scp: 40, tale: 30, group: 10, feed: 40 });
 
 describe("a deal", () => {
@@ -25,16 +32,27 @@ describe("a deal", () => {
       expect(hand).toHaveLength(20);
       expect(new Set(hand.map((h) => h.id)).size).toBe(20);
       const last = hand.map((h) => groupOf(h.kind));
-      for (let i = 2; i < last.length; i++) if (last[i] === last[i - 1] && last[i] === last[i - 2]) expect(new Set(last.slice(i)).size).toBe(1);
+      for (let i = 2; i < last.length; i++)
+        if (last[i] === last[i - 1] && last[i] === last[i - 2])
+          expect(new Set(last.slice(i)).size).toBe(1);
     }
   });
-  it("gives what there is when there is less", () => expect(deal(ready({ wiki: 2, scp: 0, tale: 0, group: 0, feed: 1 }), 20, WIDTHS, random(1))).toHaveLength(3));
+  it("gives what there is when there is less", () =>
+    expect(
+      deal(ready({ wiki: 2, scp: 0, tale: 0, group: 0, feed: 1 }), 20, WIDTHS, random(1)),
+    ).toHaveLength(3));
 });
 
 describe("dragging an edge", () => {
   it("moves width from one to its neighbour, and never loses any", () => {
     let w = { ...WIDTHS };
-    for (const [edge, by] of [[0, 500], [1, -30], [2, 7.4], [0, -500], [9, 3]] as const) {
+    for (const [edge, by] of [
+      [0, 500],
+      [1, -30],
+      [2, 7.4],
+      [0, -500],
+      [9, 3],
+    ] as const) {
       w = moveEdge(w, edge, by);
       expect(w.wiki + w.scp + w.tale + w.feed).toBe(100);
       for (const v of Object.values(w)) expect(v).toBeGreaterThanOrEqual(0);

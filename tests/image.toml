@@ -1,0 +1,39 @@
+# The image, run the way a host would. Checked by standards (`standards run image`, needs Docker).
+platforms = ["arm64"]
+health = "/api/v1/health"
+within = 90
+
+[config]
+volumes = ["/data"]
+
+[[check]]
+name = "it says what it is, and is not set up"
+path = "/api/v1/instance"
+json = { name = "Cascade Reader", configured = false }
+
+[[check]]
+name = "everything leads to setup"
+path = "/"
+status = 307
+header-matches = { Location = "/setup" }
+
+[[check]]
+name = "it cuts paper"
+path = "/art/wiki/abc/card.webp"
+status = 200
+
+[[check]]
+name = "the server is not root"
+exec = "id -u"
+not-matches = '^0$'
+
+[[check]]
+name = "/data can be written by the server's user"
+exec = "sh -c 'echo kept > /data/marker && cat /data/marker'"
+body = "kept"
+
+[[check]]
+name = "/data survives a restart"
+restart = true
+exec = "cat /data/marker"
+body = "kept"

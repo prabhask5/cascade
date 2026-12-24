@@ -1,6 +1,15 @@
 // The app, apart from how it looks: what is on the device, what is on the screen, and
 // everything that can be done. The screens call this and draw what it says.
-import type { Body, CatalogueEntry, Changes, DealResponse, Episode, Item, ItemKind, Settings } from "@cascade/shared/api";
+import type {
+  Body,
+  CatalogueEntry,
+  Changes,
+  DealResponse,
+  Episode,
+  Item,
+  ItemKind,
+  Settings,
+} from "@cascade/shared/api";
 import { keeps, type NewNote, Store, Sync, type Transport } from "@cascade/local";
 import { ask, call, currentSession, forgetSession, type Method, Refused } from "./api";
 import { artUrl, episodeArt } from "./art";
@@ -48,7 +57,12 @@ const real: Backend = {
   demo: false,
   call,
   transport: {
-    notes: async (notes) => (await call<{ results: Awaited<ReturnType<Transport["notes"]>> }>("POST", "/notes", { notes })).results,
+    notes: async (notes) =>
+      (
+        await call<{ results: Awaited<ReturnType<Transport["notes"]>> }>("POST", "/notes", {
+          notes,
+        })
+      ).results,
     changes: (after) => call<Changes>("GET", `/sync?after=${after}`),
     bodies: (ids) => call("POST", "/items/bodies", { ids }),
     body: async (id) => (await call<{ body: Body }>("GET", `/items/${id}`)).body,
@@ -63,8 +77,20 @@ const DEAL_AFTER = 4 * 36e5;
 export class App {
   store = new Store();
   view = new Live<View>({
-    tab: "browse", layers: [], filter: "all", part: "scp", cls: null, shelf: "later", reading: null, menu: null, toast: null,
-    signal: true, strip: null, dealing: false, signedOut: false, first: null,
+    tab: "browse",
+    layers: [],
+    filter: "all",
+    part: "scp",
+    cls: null,
+    shelf: "later",
+    reading: null,
+    menu: null,
+    toast: null,
+    signal: true,
+    strip: null,
+    dealing: false,
+    signedOut: false,
+    first: null,
   });
   sync!: Sync;
   player: Player;
@@ -84,14 +110,27 @@ export class App {
     this.player = new Player({
       device: this.device,
       file: (number) => (backend.demo ? Promise.resolve(null) : fileAddress(number)),
-      away: (number) => (this.view.value.signal && !backend.demo ? `/api/v1/episodes/${number}/audio` : null),
+      away: (number) =>
+        this.view.value.signal && !backend.demo ? `/api/v1/episodes/${number}/audio` : null,
       listen: (number) => this.store.snapshot.listens.get(number),
-      place: (number, second, duration) => this.act({ kind: "listen", number, second, ...(duration > 0 ? { duration } : {}), device: this.device() }, 20_000),
+      place: (number, second, duration) =>
+        this.act(
+          {
+            kind: "listen",
+            number,
+            second,
+            ...(duration > 0 ? { duration } : {}),
+            device: this.device(),
+          },
+          20_000,
+        ),
       heard: (number) => this.act({ kind: "heard", number, heard: true }),
     });
   }
   private named: string | null = null;
-  device = (): string => (this.named ??= typeof window === "undefined" ? "" : `${deviceName()} ${recall("device", "")}`.trim());
+  device = (): string =>
+    (this.named ??=
+      typeof window === "undefined" ? "" : `${deviceName()} ${recall("device", "")}`.trim());
   private online = (): boolean => typeof window === "undefined" || navigator.onLine;
 
   // ── beginning ────────────────────────────────────────────────────────────
@@ -139,9 +178,16 @@ export class App {
       const access = async () => {
         if (!this.online()) return null;
         const s = await currentSession();
-        return { url: s.supabase_url, anonKey: s.anon_key, token: s.access_token, expiresAt: s.expires_at };
+        return {
+          url: s.supabase_url,
+          anonKey: s.anon_key,
+          token: s.access_token,
+          expiresAt: s.expires_at,
+        };
       };
-      this.stops.push(listen(access, () => document.visibilityState === "visible" && void this.sync.kick()));
+      this.stops.push(
+        listen(access, () => document.visibilityState === "visible" && void this.sync.kick()),
+      );
     });
     await this.arrive();
   }
@@ -165,7 +211,8 @@ export class App {
     // A device that has just joined shows what is there: it is no reason to deal more.
     const last = recall<number | null>("dealt", null);
     if (last === null) note("dealt", Date.now());
-    if (Date.now() - (last ?? Date.now()) > DEAL_AFTER || table < 6) await this.deal({ count: table < 6 ? 20 : 8, quiet: true });
+    if (Date.now() - (last ?? Date.now()) > DEAL_AFTER || table < 6)
+      await this.deal({ count: table < 6 ? 20 : 8, quiet: true });
   }
 
   private heardFrom(ok: boolean, sent: number, fresh: number): void {
@@ -200,7 +247,8 @@ export class App {
   private applied: Settings | null = null;
   private applySettings(settings: Settings, first = false): void {
     if (settings === this.applied) return;
-    if (this.store.snapshot.filled && settings.theme !== this.applied?.theme) applyTheme(settings.theme, !first && this.applied !== null);
+    if (this.store.snapshot.filled && settings.theme !== this.applied?.theme)
+      applyTheme(settings.theme, !first && this.applied !== null);
     this.player.setSpeed(settings.speed);
     document.documentElement.style.setProperty("--reading", `${settings.text_size}px`);
     this.applied = settings;
@@ -229,7 +277,9 @@ export class App {
   async keepArt(): Promise<void> {
     if (typeof caches === "undefined" || this.backend.demo) return;
     const { items } = this.store.snapshot;
-    const wanted = [...items.values()].filter(keeps).flatMap((i) => [artUrl(i.art, "card"), artUrl(i.art, "wide")]);
+    const wanted = [...items.values()]
+      .filter(keeps)
+      .flatMap((i) => [artUrl(i.art, "card"), artUrl(i.art, "wide")]);
     for (const number of this.shelf.live.value.all.keys()) wanted.push(episodeArt(number));
     await this.keepPictures(wanted);
     const cache = await caches.open(PICTURES);
@@ -258,7 +308,9 @@ export class App {
     this.view.set({ toast: null });
   };
 
-  item = (id: string): Item | undefined => this.store.snapshot.items.get(id) ?? (this.view.value.reading?.item?.id === id ? this.view.value.reading.item : undefined);
+  item = (id: string): Item | undefined =>
+    this.store.snapshot.items.get(id) ??
+    (this.view.value.reading?.item?.id === id ? this.view.value.reading.item : undefined);
 
   /** Puts an item where it was. */
   private back(item: Item): Undo {
@@ -306,7 +358,11 @@ export class App {
   }
 
   private asked = 0;
-  async deal({ count = 12, below = false, quiet = false }: { count?: number; below?: boolean; quiet?: boolean } = {}): Promise<void> {
+  async deal({
+    count = 12,
+    below = false,
+    quiet = false,
+  }: { count?: number; below?: boolean; quiet?: boolean } = {}): Promise<void> {
     if (this.view.value.dealing) return;
     if (!this.online() || (!quiet && !this.view.value.signal && !(await this.sync.kick()))) {
       if (!quiet) this.show({ kind: "off" });
@@ -314,17 +370,27 @@ export class App {
     }
     const mine = ++this.asked;
     const { filter, part } = this.view.value;
-    const kind: ItemKind | undefined = filter === "all" ? undefined : filter === "scp" ? part : filter;
+    const kind: ItemKind | undefined =
+      filter === "all" ? undefined : filter === "scp" ? part : filter;
     this.view.set({ dealing: true });
     try {
-      const { dealt } = await this.backend.call<DealResponse>("POST", "/table/deal", { count, below, ...(kind ? { kind } : {}) });
+      const { dealt } = await this.backend.call<DealResponse>("POST", "/table/deal", {
+        count,
+        below,
+        ...(kind ? { kind } : {}),
+      });
       note("dealt", Date.now());
       await this.sync.kick();
       // A run that was under way may have looked before the deal: it goes once more by itself.
       if (dealt) void this.keepArt();
       else if (!quiet) this.say("Nothing new is ready yet. More is being fetched.");
     } catch (error) {
-      if (!quiet) this.say(error instanceof Refused ? error.message : "The server was not reached. What you have is all here.");
+      if (!quiet)
+        this.say(
+          error instanceof Refused
+            ? error.message
+            : "The server was not reached. What you have is all here.",
+        );
     } finally {
       if (mine === this.asked) this.view.set({ dealing: false });
     }
@@ -332,7 +398,9 @@ export class App {
 
   /** Fetches something of the catalogue: with its text, and onto the table. */
   async fetchEntry(key: string): Promise<{ item: Item; body: Body }> {
-    const got = await this.backend.call<{ item: Item; body: Body }>("POST", "/catalogue/fetch", { key });
+    const got = await this.backend.call<{ item: Item; body: Body }>("POST", "/catalogue/fetch", {
+      key,
+    });
     await this.store.keepTexts([got.body]);
     void this.sync.kick();
     return got;
@@ -366,12 +434,18 @@ export class App {
     if (!episode) return;
     const { step } = this.shelf.live.value.all.get(number) ?? {};
     // On its way here, the server has it whole: it plays from there meanwhile.
-    if (play && step !== "here" && !(step === "coming" && this.view.value.signal) && !this.backend.demo) {
+    if (
+      play &&
+      step !== "here" &&
+      !(step === "coming" && this.view.value.signal) &&
+      !this.backend.demo
+    ) {
       this.shelf.get(number);
       play = false;
     }
     if (play) void this.player.play(episode);
-    else if (this.player.live.value.episode?.number !== number || !this.player.live.value.playing) void this.player.load(episode);
+    else if (this.player.live.value.episode?.number !== number || !this.player.live.value.playing)
+      void this.player.load(episode);
     const full = await this.withActs(episode);
     if (this.player.live.value.episode?.number === number) this.player.live.set({ episode: full });
   }
@@ -392,8 +466,12 @@ export async function forgetDevice(): Promise<void> {
   indexedDB.deleteDatabase("cascade");
   if (typeof caches !== "undefined") await caches.delete(PICTURES);
   for (const name of ["wants", "pinned", "dealt", "counts"]) note(name, null);
-  await navigator.storage?.getDirectory?.().then((dir) => dir.removeEntry("episodes", { recursive: true })).catch(() => {});
+  await navigator.storage
+    ?.getDirectory?.()
+    .then((dir) => dir.removeEntry("episodes", { recursive: true }))
+    .catch(() => {});
 }
 
 const short = (title: string) => (title.length > 26 ? `${title.slice(0, 24).trimEnd()}…` : title);
-const picturesOf = (html: string): string[] => [...html.matchAll(/\/api\/v1\/pictures\/[0-9a-f]+/g)].map((m) => m[0]);
+const picturesOf = (html: string): string[] =>
+  [...html.matchAll(/\/api\/v1\/pictures\/[0-9a-f]+/g)].map((m) => m[0]);

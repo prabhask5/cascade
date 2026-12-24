@@ -6,7 +6,11 @@ import { move } from "@/lib/motion";
 import { Boat, Water } from "./paper";
 
 const STEPS = ["Opening what is on this phone", "Fetching the new things", "Ready"] as const;
-const FALLS = [[420, "#B9C8F1", 390, 14], [534, "#8FA8E6", 195, 10], [648, "#5E79C4", 390, 7.5]] as const;
+const FALLS = [
+  [420, "#B9C8F1", 390, 14],
+  [534, "#8FA8E6", 195, 10],
+  [648, "#5E79C4", 390, 7.5],
+] as const;
 
 export function FirstOpen() {
   const first = useView((v) => v.first);
@@ -22,30 +26,77 @@ export function FirstOpen() {
   const [gone, setGone] = useState(first === null);
   useEffect(() => {
     if (first !== null) return setGone(false);
-    const over = move(page.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: "linear", fill: "forwards" });
-    void over?.finished.then(() => setGone(true), () => {});
+    const over = move(page.current, [{ opacity: 1 }, { opacity: 0 }], {
+      duration: 320,
+      easing: "linear",
+      fill: "forwards",
+    });
+    void over?.finished.then(
+      () => setGone(true),
+      () => {},
+    );
     if (!over) setGone(true);
   }, [first]);
-  if (gone && first === null) return null;
+  // Everything was here before this was: it would only stand in the way.
+  const [late] = useState(first === null || first === 2);
+  if (late || (gone && first === null)) return null;
   return <Cascade ref_={page} step={step} says={STEPS[step] as string} />;
 }
 
-export function Cascade({ step, says, ref_ }: { step: number; says: string; ref_?: React.RefObject<HTMLDivElement | null> }) {
+function Cascade({
+  step,
+  says,
+  ref_,
+}: {
+  step: number;
+  says: string;
+  ref_?: React.RefObject<HTMLDivElement | null>;
+}) {
   return (
     <div className="cascade" ref={ref_} style={{ "--step": step } as CSSProperties}>
       <div className="cascade-sun" />
-      <Water period={390} amplitude={16} height={900} width={2000} fill="#D3C4EC" seconds={26} top={316} />
+      <Water
+        period={390}
+        amplitude={16}
+        height={900}
+        width={2000}
+        fill="#D3C4EC"
+        seconds={26}
+        top={316}
+      />
       {FALLS.map(([top, fill, period, seconds], i) => (
         <div key={top}>
           {i === step && (
-            <div className="cascade-boat" key={step} data-step={i} style={{ top: top - 48 }}><Boat scale={1.25} /></div>
+            <div className="cascade-boat" key={step} data-step={i} style={{ top: top - 48 }}>
+              <Boat scale={1.25} />
+            </div>
           )}
-          <Water period={period} amplitude={14} height={900} width={2000} fill={fill} seconds={seconds} top={top} className="cut" />
+          <Water
+            period={period}
+            amplitude={14}
+            height={900}
+            width={2000}
+            fill={fill}
+            seconds={seconds}
+            top={top}
+            className="cut"
+          />
         </div>
       ))}
-      <Water period={195} amplitude={12} height={900} width={2000} fill="#3D3A72" seconds={5} top={760} className="cut" />
+      <Water
+        period={195}
+        amplitude={12}
+        height={900}
+        width={2000}
+        fill="#3D3A72"
+        seconds={5}
+        top={760}
+        className="cut"
+      />
       <h1>Cascade</h1>
-      <p key={says} role="status">{says}</p>
+      <p key={says} role="status">
+        {says}
+      </p>
     </div>
   );
 }

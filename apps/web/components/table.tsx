@@ -1,6 +1,14 @@
 // The table: cards laid out in columns, each at a place of its own. When one leaves, the
 // others move to where they go. Only the cards near the window are in the page.
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useView } from "@/lib/client/go";
 import { gridFor, type Laid, lay, remeasure } from "@/lib/client/masonry";
 import { move, ms } from "@/lib/motion";
@@ -10,10 +18,21 @@ import { Bones } from "./paper";
 const NEAR = 700;
 const STEP = 350;
 
-export const isWide = (): boolean => typeof matchMedia === "function" && matchMedia("(min-width: 900px)").matches;
+export const isWide = (): boolean =>
+  typeof matchMedia === "function" && matchMedia("(min-width: 900px)").matches;
 
-export function Table({ cards, scroller, done = true, dealing = false, bones = 0 }: {
-  cards: readonly Laid[]; scroller: RefObject<HTMLElement | null>; done?: boolean; dealing?: boolean; bones?: number;
+export function Table({
+  cards,
+  scroller,
+  done = true,
+  dealing = false,
+  bones = 0,
+}: {
+  cards: readonly Laid[];
+  scroller: RefObject<HTMLElement | null>;
+  done?: boolean;
+  dealing?: boolean;
+  bones?: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -27,10 +46,11 @@ export function Table({ cards, scroller, done = true, dealing = false, bones = 0
     const el = box.current;
     if (!el) return;
     const see = () => {
-      if (el.clientWidth) setWidth((was) => {
-        if (was !== el.clientWidth) measured.current.clear();
-        return el.clientWidth;
-      });
+      if (el.clientWidth)
+        setWidth((was) => {
+          if (was !== el.clientWidth) measured.current.clear();
+          return el.clientWidth;
+        });
     };
     see();
     const watch = new ResizeObserver(see);
@@ -92,7 +112,11 @@ export function Table({ cards, scroller, done = true, dealing = false, bones = 0
     const before = seen.current;
     const fresh = near.filter((card) => !before?.has(card.key));
     if (fresh.length) {
-      const order = fresh.map((card) => ({ key: card.key, at: places.get(card.key) })).sort((a, b) => (a.at?.y ?? 0) + (a.at?.x ?? 0) / 10 - (b.at?.y ?? 0) - (b.at?.x ?? 0) / 10);
+      const order = fresh
+        .map((card) => ({ key: card.key, at: places.get(card.key) }))
+        .sort(
+          (a, b) => (a.at?.y ?? 0) + (a.at?.x ?? 0) / 10 - (b.at?.y ?? 0) - (b.at?.x ?? 0) / 10,
+        );
       order.forEach(({ key }, i) => {
         // Far down, or scrolled to: it is just there.
         const card = cells.current.get(key)?.firstElementChild as HTMLElement | null;
@@ -102,7 +126,7 @@ export function Table({ cards, scroller, done = true, dealing = false, bones = 0
     }
     seen.current = new Set([...(before ?? []), ...cards.map((c) => c.key)]);
     if (changed) redraw((n) => n + 1);
-  });
+  }, [width, near, cards, places]);
   useEffect(() => {
     if (!width || !cards.length) return;
     const id = setTimeout(() => setSettled(true), 60);
@@ -116,23 +140,60 @@ export function Table({ cards, scroller, done = true, dealing = false, bones = 0
     else cells.current.delete(key);
   }, []);
 
-  const blanks = bones ? Array.from({ length: bones }, (_, i) => ({ x: (i % grid.columns) * (grid.width + grid.gap), i })) : [];
+  const blanks = bones
+    ? Array.from({ length: bones }, (_, i) => ({
+        x: (i % grid.columns) * (grid.width + grid.gap),
+        i,
+      }))
+    : [];
   return (
-    <div ref={box} className="table" data-settled={settled || undefined} data-held={held ? "" : undefined} data-dealing={dealing || undefined} style={{ height: bones ? "100vh" : height }}>
-      {!bones && width > 0 && near.map((card) => {
-        const p = places.get(card.key);
-        return (
-          <div key={card.key} ref={(el) => keep(card.key, el)} className="cell" data-held={held !== null && card.item?.id === held ? "" : undefined} style={{ width: grid.width, transform: `translate3d(${p?.x}px, ${p?.y}px, 0)` }}>
-            {card.item ? <Card item={card.item} width={grid.width} done={done} /> : <PlainCard entry={card.entry} />}
-          </div>
-        );
-      })}
+    <div
+      ref={box}
+      className="table"
+      data-settled={settled || undefined}
+      data-held={held ? "" : undefined}
+      data-dealing={dealing || undefined}
+      style={{ height: bones ? "100vh" : height }}
+    >
+      {!bones &&
+        width > 0 &&
+        near.map((card) => {
+          const p = places.get(card.key);
+          return (
+            <div
+              key={card.key}
+              ref={(el) => keep(card.key, el)}
+              className="cell"
+              data-held={held !== null && card.item?.id === held ? "" : undefined}
+              style={{ width: grid.width, transform: `translate3d(${p?.x}px, ${p?.y}px, 0)` }}
+            >
+              {card.item ? (
+                <Card item={card.item} width={grid.width} done={done} />
+              ) : (
+                <PlainCard entry={card.entry} />
+              )}
+            </div>
+          );
+        })}
       {blanks.map(({ x, i }) => {
         const [colour, art, tall] = SHAPES[i % SHAPES.length] as (typeof SHAPES)[number];
         const row = Math.floor(i / grid.columns);
-        const y = Array.from({ length: row }, (_, r) => (SHAPES[(r * grid.columns + (i % grid.columns)) % SHAPES.length] as (typeof SHAPES)[number])[2] + grid.gap).reduce((a, b) => a + b, 0);
+        const y = Array.from(
+          { length: row },
+          (_, r) =>
+            (
+              SHAPES[
+                (r * grid.columns + (i % grid.columns)) % SHAPES.length
+              ] as (typeof SHAPES)[number]
+            )[2] + grid.gap,
+        ).reduce((a, b) => a + b, 0);
         return (
-          <div key={i} className="cell bone" aria-hidden style={{ width: grid.width, height: tall, transform: `translate3d(${x}px, ${y}px, 0)` }}>
+          <div
+            key={i}
+            className="cell bone"
+            aria-hidden
+            style={{ width: grid.width, height: tall, transform: `translate3d(${x}px, ${y}px, 0)` }}
+          >
             <Bones colour={colour} height={art} width={grid.width} delay={i} />
             <span style={{ width: "52%", height: 9 }} />
             <span style={{ width: "88%", height: 17, background: `var(--${colour})` }} />
@@ -145,9 +206,24 @@ export function Table({ cards, scroller, done = true, dealing = false, bones = 0
   );
 }
 /** The blank sheets: colour, height of the picture, height of the whole. */
-const SHAPES = [["peri", 118, 270], ["rose", 84, 236], ["lil", 150, 262], ["peri", 96, 267], ["pis", 88, 222], ["peri", 132, 284]] as const;
+const SHAPES = [
+  ["peri", 118, 270],
+  ["rose", 84, 236],
+  ["lil", 150, 262],
+  ["peri", 96, 267],
+  ["pis", 88, 222],
+  ["peri", 132, 284],
+] as const;
 
 /** Dealt onto the table: a small overshoot, each after the one before. */
 function dealt(card: HTMLElement | null, order: number): void {
-  move(card, [{ opacity: 0, transform: `translateY(46px) rotate(${order % 2 ? -3 : 3}deg) scale(0.96)` }, { opacity: 1, offset: 0.25 }, { opacity: 1, transform: "none" }], { duration: ms("deal"), delay: Math.min(order, 14) * 40 });
+  move(
+    card,
+    [
+      { opacity: 0, transform: `translateY(46px) rotate(${order % 2 ? -3 : 3}deg) scale(0.96)` },
+      { opacity: 1, offset: 0.25 },
+      { opacity: 1, transform: "none" },
+    ],
+    { duration: ms("deal"), delay: Math.min(order, 14) * 40 },
+  );
 }

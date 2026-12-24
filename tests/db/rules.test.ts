@@ -6,17 +6,47 @@ import { random } from "@cascade/paper";
 import type { Changes, Item, Listen, Note, NoteResult } from "@cascade/shared/api";
 import type pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { asUser, available, createUser, dropUser, insertItem, open, type Q } from "./support/helpers.ts";
+import {
+  asUser,
+  available,
+  createUser,
+  dropUser,
+  insertItem,
+  open,
+  type Q,
+} from "./support/helpers.ts";
 
 let db: pg.Client;
 let owner: string;
 let other: string;
 const admin: Q = async (sql, params) => (await db.query(sql, params as never[])).rows as never;
 type Loose = { [K in "kind"]: Note["kind"] } & Record<string, unknown>;
-const note = (n: Loose): Note => ({ id: randomUUID(), at: new Date().toISOString(), ...n }) as unknown as Note;
-const apply = (user: string, ...notes: Note[]) => asUser(db, user, async (q) => (await q<{ r: NoteResult[] }>("select public.cr_apply_notes($1) as r", [JSON.stringify(notes)]))[0]!.r);
-const pull = (user: string, after = 0) => asUser(db, user, async (q) => (await q<{ r: Changes }>("select public.cr_pull($1, 1000) as r", [after]))[0]!.r);
-const stateOf = async (id: string) => (await admin<{ state: string; kept: boolean; place: number }>("select state, kept, place from public.cr_states where item_id = $1", [id]))[0];
+const note = (n: Loose): Note =>
+  ({ id: randomUUID(), at: new Date().toISOString(), ...n }) as unknown as Note;
+const apply = (user: string, ...notes: Note[]) =>
+  asUser(
+    db,
+    user,
+    async (q) =>
+      (
+        await q<{ r: NoteResult[] }>("select public.cr_apply_notes($1) as r", [
+          JSON.stringify(notes),
+        ])
+      )[0]!.r,
+  );
+const pull = (user: string, after = 0) =>
+  asUser(
+    db,
+    user,
+    async (q) => (await q<{ r: Changes }>("select public.cr_pull($1, 1000) as r", [after]))[0]!.r,
+  );
+const stateOf = async (id: string) =>
+  (
+    await admin<{ state: string; kept: boolean; place: number }>(
+      "select state, kept, place from public.cr_states where item_id = $1",
+      [id],
+    )
+  )[0];
 
 describe.skipIf(!available)("in Postgres", () => {
   beforeAll(async () => void (db = await open()));
@@ -39,10 +69,13 @@ describe.skipIf(!available)("in Postgres", () => {
   it("finished is finished, whatever comes after, until it is undone", async () => {
     const [id] = (await dealt()) as [string];
     await apply(owner, note({ kind: "done", item: id }));
-    for (const kind of ["open", "later", "remove"] as const) await apply(owner, note({ kind, item: id }));
+    for (const kind of ["open", "later", "remove"] as const)
+      await apply(owner, note({ kind, item: id }));
     expect((await stateOf(id))?.state).toBe("finished");
     // Not even somebody at the tables themselves takes it back by accident.
-    await db.query("update public.cr_states set state = 'table' where item_id = $1", [id]).catch(() => {});
+    await db
+      .query("update public.cr_states set state = 'table' where item_id = $1", [id])
+      .catch(() => {});
     expect((await stateOf(id))?.state).toBe("finished");
     await apply(owner, note({ kind: "undo", item: id, state: "later" }));
     expect((await stateOf(id))?.state).toBe("later");
@@ -51,7 +84,16 @@ describe.skipIf(!available)("in Postgres", () => {
   it("the same note twice is once, and a bad one is refused by itself", async () => {
     const [id] = (await dealt()) as [string];
     const place = note({ kind: "place", item: id, place: 0.4 });
-    expect((await apply(owner, place, note({ kind: "done", item: randomUUID() }), note({ kind: "keep", item: id, kept: true }))).map((r) => r.status)).toEqual(["applied", "refused", "applied"]);
+    expect(
+      (
+        await apply(
+          owner,
+          place,
+          note({ kind: "done", item: randomUUID() }),
+          note({ kind: "keep", item: id, kept: true }),
+        )
+      ).map((r) => r.status),
+    ).toEqual(["applied", "refused", "applied"]);
     expect((await apply(owner, place))[0]?.status).toBe("replayed");
     expect(await stateOf(id)).toMatchObject({ kept: true, state: "table" });
   });
@@ -70,10 +112,15 @@ describe.skipIf(!available)("in Postgres", () => {
     const [b] = (await dealt()) as [string];
     const c = await insertItem(admin, owner);
     await admin("select public.cr_deal($1, $2, true)", [owner, [c]]);
-    const order = await admin<{ item_id: string }>("select item_id from public.cr_states where user_id = $1 order by dealt desc", [owner]);
+    const order = await admin<{ item_id: string }>(
+      "select item_id from public.cr_states where user_id = $1 order by dealt desc",
+      [owner],
+    );
     expect(order.map((r) => r.item_id)).toEqual([b, a, c]);
     const ready = await insertItem(admin, owner);
-    expect((await admin<{ id: string }>("select id from public.cr_ready($1)", [owner])).map((r) => r.id)).toEqual([ready]);
+    expect(
+      (await admin<{ id: string }>("select id from public.cr_ready($1)", [owner])).map((r) => r.id),
+    ).toEqual([ready]);
   });
 
   it("a device asks from where it was, and gets only what changed", async () => {
@@ -81,7 +128,11 @@ describe.skipIf(!available)("in Postgres", () => {
     const first = await pull(owner);
     expect(first.items?.map((i) => i.id).sort()).toEqual([a, b].sort());
     expect((await pull(owner, first.seq)).items ?? []).toEqual([]);
-    await apply(owner, note({ kind: "done", item: a }), note({ kind: "settings", changes: { theme: "night" } }));
+    await apply(
+      owner,
+      note({ kind: "done", item: a }),
+      note({ kind: "settings", changes: { theme: "night" } }),
+    );
     const next = await pull(owner, first.seq);
     expect(next.items).toHaveLength(1);
     expect(next.items?.[0]).toMatchObject({ id: a, state: "finished", place: 1 });
@@ -93,16 +144,32 @@ describe.skipIf(!available)("in Postgres", () => {
     const [id] = (await dealt()) as [string];
     expect((await pull(other)).items ?? []).toEqual([]);
     expect((await apply(other, note({ kind: "done", item: id })))[0]?.status).toBe("refused");
-    await expect(asUser(db, null, (q) => q("select * from public.cr_items"))).rejects.toThrow(/permission denied/);
-    await expect(asUser(db, owner, (q) => q("select * from public.cr_catalogue"))).rejects.toThrow(/permission denied/);
-    await expect(asUser(db, owner, (q) => q("select public.cr_deal($1, $2)", [owner, [id]]))).rejects.toThrow(/permission denied/);
+    await expect(asUser(db, null, (q) => q("select * from public.cr_items"))).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(asUser(db, owner, (q) => q("select * from public.cr_catalogue"))).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(
+      asUser(db, owner, (q) => q("select public.cr_deal($1, $2)", [owner, [id]])),
+    ).rejects.toThrow(/permission denied/);
     expect(await asUser(db, other, (q) => q("select * from public.cr_states"))).toEqual([]);
   });
 
   it("knows what comes next in a series, and skips what is done with", async () => {
     const key = (n: number) => `scp:test-${owner}-${n}`;
-    for (const n of [1, 2, 3]) await admin("insert into public.cr_catalogue (key, kind, list, title, url, written_at) values ($1, 'tale', $2, $3, 'https://example.com/', $4)", [key(n), `Series ${owner}`, `Part ${n}`, `2020-01-0${n}`]);
-    const next = async (n: number) => (await admin<{ r: { series: string; next: { title: string } | null } }>("select public.cr_next($1, $2) as r", [owner, key(n)]))[0]?.r;
+    for (const n of [1, 2, 3])
+      await admin(
+        "insert into public.cr_catalogue (key, kind, list, title, url, written_at) values ($1, 'tale', $2, $3, 'https://example.com/', $4)",
+        [key(n), `Series ${owner}`, `Part ${n}`, `2020-01-0${n}`],
+      );
+    const next = async (n: number) =>
+      (
+        await admin<{ r: { series: string; next: { title: string } | null } }>(
+          "select public.cr_next($1, $2) as r",
+          [owner, key(n)],
+        )
+      )[0]?.r;
     expect((await next(1))?.next?.title).toBe("Part 2");
     const id = await insertItem(admin, owner, { key: key(2), kind: "tale" });
     await admin("select public.cr_deal($1, $2)", [owner, [id]]);
@@ -118,7 +185,10 @@ describe.skipIf(!available)("in Postgres", () => {
     const [id] = (await dealt()) as [string];
     for (let round = 0; round < 25; round++) {
       await admin("select set_config('cr.undo', 'yes', false)");
-      await admin("update public.cr_states set state = 'table', kept = false, place = 0, at = '-infinity', finished_at = null where item_id = $1", [id]);
+      await admin(
+        "update public.cr_states set state = 'table', kept = false, place = 0, at = '-infinity', finished_at = null where item_id = $1",
+        [id],
+      );
       await admin("select set_config('cr.undo', '', false)");
       await admin("delete from public.cr_listens where user_id = $1", [owner]);
       let mine: Item = (await pull(owner)).items!.find((i) => i.id === id)!;
@@ -126,20 +196,65 @@ describe.skipIf(!available)("in Postgres", () => {
       const notes = Array.from({ length: 14 }, () => {
         // Some arrive late: said before others that were sent earlier.
         const at = new Date(Date.UTC(2026, 11, 1) + Math.floor(next() * 40) * 60_000).toISOString();
-        const kind = pick(["open", "later", "remove", "done", "keep", "place", "undo", "listen", "listen", "heard", "list"] as const);
+        const kind = pick([
+          "open",
+          "later",
+          "remove",
+          "done",
+          "keep",
+          "place",
+          "undo",
+          "listen",
+          "listen",
+          "heard",
+          "list",
+        ] as const);
         const second = Math.floor(next() * 3000);
-        return note({ kind, at, ...(["listen", "heard", "list"].includes(kind) ? { number: 904 } : { item: id }), ...(kind === "place" ? { place: Math.round(next() * 100) / 100 } : {}), ...(kind === "keep" ? { kept: next() < 0.5 } : {}), ...(kind === "undo" ? { state: pick(["table", "later", "open"]) } : {}), ...(kind === "listen" ? { second, duration: 3180, device: "x" } : {}), ...(kind === "heard" ? { heard: next() < 0.6 } : {}), ...(kind === "list" ? { on: next() < 0.5, order: 3 } : {}) });
+        return note({
+          kind,
+          at,
+          ...(["listen", "heard", "list"].includes(kind) ? { number: 904 } : { item: id }),
+          ...(kind === "place" ? { place: Math.round(next() * 100) / 100 } : {}),
+          ...(kind === "keep" ? { kept: next() < 0.5 } : {}),
+          ...(kind === "undo" ? { state: pick(["table", "later", "open"]) } : {}),
+          ...(kind === "listen" ? { second, duration: 3180, device: "x" } : {}),
+          ...(kind === "heard" ? { heard: next() < 0.6 } : {}),
+          ...(kind === "list" ? { on: next() < 0.5, order: 3 } : {}),
+        });
       });
-      await admin("insert into public.cr_episodes (user_id, number, title, url) values ($1, 904, 'x', 'https://example.com/') on conflict do nothing", [owner]);
-      for (const n of notes) if ("item" in n) mine = applyToItem(mine, n);
+      await admin(
+        "insert into public.cr_episodes (user_id, number, title, url) values ($1, 904, 'x', 'https://example.com/') on conflict do nothing",
+        [owner],
+      );
+      for (const n of notes)
+        if ("item" in n) mine = applyToItem(mine, n);
         else if ("number" in n) heard = applyToListen(heard, n);
       await apply(owner, ...notes);
       const said = await pull(owner);
       const theirs = said.items!.find((i) => i.id === id)!;
-      const story = ({ state, kept, place, finished_at }: Item) => ({ state, kept, place: Math.round(place * 100) / 100, finished: finished_at !== null });
+      const story = ({ state, kept, place, finished_at }: Item) => ({
+        state,
+        kept,
+        place: Math.round(place * 100) / 100,
+        finished: finished_at !== null,
+      });
       expect(story(theirs), JSON.stringify(notes, null, 1)).toEqual(story(mine));
       const listen = said.listens?.find((l) => l.number === 904);
-      if (listen) expect({ second: listen.second, furthest: listen.furthest, heard: listen.heard, on: listen.on_list }, JSON.stringify(notes, null, 1)).toEqual({ second: heard.second, furthest: heard.furthest, heard: heard.heard, on: heard.on_list });
+      if (listen)
+        expect(
+          {
+            second: listen.second,
+            furthest: listen.furthest,
+            heard: listen.heard,
+            on: listen.on_list,
+          },
+          JSON.stringify(notes, null, 1),
+        ).toEqual({
+          second: heard.second,
+          furthest: heard.furthest,
+          heard: heard.heard,
+          on: heard.on_list,
+        });
     }
   });
 

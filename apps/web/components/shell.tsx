@@ -12,7 +12,16 @@ import { Boat, Edge, Icon, type IconName } from "./paper";
 
 // What lies over the tabs is fetched just after the first paint: by the time a card is touched
 // it is here, and the first paint did not wait for it.
-const PARTS = [() => import("./reader"), () => import("./player"), () => import("./saved"), () => import("./search"), () => import("./sources"), () => import("./listen"), () => import("./menu"), () => import("./overlays")] as const;
+const PARTS = [
+  () => import("./reader"),
+  () => import("./player"),
+  () => import("./saved"),
+  () => import("./search"),
+  () => import("./sources"),
+  () => import("./listen"),
+  () => import("./menu"),
+  () => import("./overlays"),
+] as const;
 const Reader = lazy(() => PARTS[0]().then((m) => ({ default: m.Reader })));
 const PlayerSheet = lazy(() => PARTS[1]().then((m) => ({ default: m.PlayerSheet })));
 const DeskPlayer = lazy(() => PARTS[1]().then((m) => ({ default: m.DeskPlayer })));
@@ -25,7 +34,11 @@ const FirstOpen = lazy(() => import("./first").then((m) => ({ default: m.FirstOp
 const Search = lazy(() => PARTS[3]().then((m) => ({ default: m.Search })));
 const Sources = lazy(() => PARTS[4]().then((m) => ({ default: m.Sources })));
 
-const TABS: readonly [Tab, IconName, string][] = [["browse", "cards", "Browse"], ["listen", "ear", "Listen"], ["saved", "save", "Saved"]];
+const TABS: readonly [Tab, IconName, string][] = [
+  ["browse", "cards", "Browse"],
+  ["listen", "ear", "Listen"],
+  ["saved", "save", "Saved"],
+];
 
 export function Shell({ make }: { make?: () => App }) {
   const [app] = useState(() => (make ? make() : new App()));
@@ -74,11 +87,18 @@ function Screen() {
   }, []);
   useKeys();
   return (
-    <div className="app" data-signal={signal ? "on" : "off"} data-top={top} data-player={playing || undefined}>
+    <div
+      className="app"
+      data-signal={signal ? "on" : "off"}
+      data-top={top}
+      data-player={playing || undefined}
+    >
       <div className="stage" inert={under}>
         <SideBar />
         <main inert={panel !== undefined}>
-          {TABS.map(([id]) => made.includes(id) || id === tab ? <TabPage key={id} id={id} on={id === tab} /> : null)}
+          {TABS.map(([id]) =>
+            made.includes(id) || id === tab ? <TabPage key={id} id={id} on={id === tab} /> : null,
+          )}
         </main>
         {/* These two leave the bar in sight; the reader and the player lie over everything. */}
         <Suspense>{layers.includes("search") && <Search />}</Suspense>
@@ -86,29 +106,75 @@ function Screen() {
         <Bar />
       </div>
       <div className="scrim" aria-hidden />
-      {layers.includes("reader") && <Layer on={top === "reader"}><Reader /></Layer>}
-      {layers.includes("player") && <Layer on={top === "player"}><PlayerSheet /></Layer>}
-      <div className="desk-strip"><Suspense><DeskPlayer openPlayer={() => open(app, "player")} /></Suspense></div>
-      <div className="lower"><Suspense><SignalStrip /><Toast /></Suspense></div>
+      {layers.includes("reader") && (
+        <Layer on={top === "reader"}>
+          <Reader />
+        </Layer>
+      )}
+      {layers.includes("player") && (
+        <Layer on={top === "player"}>
+          <PlayerSheet />
+        </Layer>
+      )}
+      <div className="desk-strip">
+        <Suspense>
+          <DeskPlayer openPlayer={() => open(app, "player")} />
+        </Suspense>
+      </div>
+      <div className="lower">
+        <Suspense>
+          <SignalStrip />
+          <Toast />
+        </Suspense>
+      </div>
       <Suspense>{held && <Menu />}</Suspense>
       <div id="above" aria-hidden />
-      {first && <Suspense><FirstOpen /></Suspense>}
+      {first && (
+        <Suspense>
+          <FirstOpen />
+        </Suspense>
+      )}
       {signedOut && !demo && <SignedOut />}
     </div>
   );
 }
-const Layer = ({ on, children }: { on: boolean; children: React.ReactNode }) => <div className="layer" inert={!on}><Suspense>{children}</Suspense></div>;
+const Layer = ({ on, children }: { on: boolean; children: React.ReactNode }) => (
+  <div className="layer" inert={!on}>
+    <Suspense>{children}</Suspense>
+  </div>
+);
 
 function TabPage({ id, on }: { id: Tab; on: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const was = useRef(on);
   useEffect(() => {
-    if (on && !was.current) move(box.current, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: EASE.out });
+    if (on && !was.current)
+      move(
+        box.current,
+        [
+          { opacity: 0, transform: "translateY(10px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 240, easing: EASE.out },
+      );
     was.current = on;
   }, [on]);
   return (
     <div className="tab" data-on={on || undefined} inert={!on} ref={box}>
-      {id === "browse" ? <><NoSources /><Browse /></> : id === "listen" ? <Suspense><Listen /></Suspense> : <Suspense><Saved /></Suspense>}
+      {id === "browse" ? (
+        <>
+          <NoSources />
+          <Browse />
+        </>
+      ) : id === "listen" ? (
+        <Suspense>
+          <Listen />
+        </Suspense>
+      ) : (
+        <Suspense>
+          <Saved />
+        </Suspense>
+      )}
     </div>
   );
 }
@@ -119,7 +185,13 @@ function NoSources() {
   if (!none) return null;
   return (
     <div className="no-sources">
-      <Block colour="aqua" title="What do you like?" text="Nothing is switched on yet, so there is nothing to put on the table." act="Choose" onAct={() => location.assign("/setup")}>
+      <Block
+        colour="aqua"
+        title="What do you like?"
+        text="Nothing is switched on yet, so there is nothing to put on the table."
+        act="Choose"
+        onAct={() => location.assign("/setup")}
+      >
         <Boat scale={1.1} style={{ position: "absolute", left: "60%", top: 18 }} />
       </Block>
     </div>
@@ -152,7 +224,12 @@ function Bar() {
         <Edge seed={5} height={26} />
         <div>
           {TABS.map(([id, icon, name]) => (
-            <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => go(app, id)}>
+            <button
+              key={id}
+              type="button"
+              aria-current={tab === id ? "page" : undefined}
+              onClick={() => go(app, id)}
+            >
               <Icon name={icon} size={22} width={tab === id ? 2.1 : 1.7} />
               {name}
             </button>
@@ -169,11 +246,17 @@ function SideBar() {
   const layers = useView((v) => v.layers);
   const at = layers.includes("search") ? "search" : layers.includes("sources") ? "sources" : tab;
   const item = (id: string, icon: IconName, name: string, act: () => void) => (
-    <button key={id} type="button" aria-current={at === id ? "page" : undefined} onClick={act}><Icon name={icon} />{name}</button>
+    <button key={id} type="button" aria-current={at === id ? "page" : undefined} onClick={act}>
+      <Icon name={icon} />
+      {name}
+    </button>
   );
   return (
     <nav className="side" aria-label="Main">
-      <p><Boat scale={0.62} bob={false} />Cascade</p>
+      <p>
+        <Boat scale={0.62} bob={false} />
+        Cascade
+      </p>
       {TABS.map(([id, icon, name]) => item(id, icon, name, () => go(app, id)))}
       {item("search", "search", "Search", () => open(app, "search"))}
       {item("sources", "gear", "Sources", () => open(app, "sources"))}
@@ -192,7 +275,11 @@ function useKeys() {
       if (e.key === "/" && !layers.includes("search")) {
         e.preventDefault();
         open(app, "search");
-      } else if (e.key === " " && app.player.live.value.episode && !(e.target as Element | null)?.closest?.("button, a, summary")) {
+      } else if (
+        e.key === " " &&
+        app.player.live.value.episode &&
+        !(e.target as Element | null)?.closest?.("button, a, summary")
+      ) {
         if (layers.at(-1) === "reader") return;
         e.preventDefault();
         app.player.toggle();
@@ -208,9 +295,15 @@ function SignedOut() {
   const app = useApp();
   return (
     <div className="signed-out" role="alertdialog" aria-label="Signed out">
-      <span>This device was signed out. What you did here is kept, and is sent when you are back in.</span>
-      <button type="button" className="act" onClick={() => location.assign("/signin")}>Sign in</button>
-      <button type="button" className="act" onClick={() => app.view.set({ signedOut: false })}>Later</button>
+      <span>
+        This device was signed out. What you did here is kept, and is sent when you are back in.
+      </span>
+      <button type="button" className="act" onClick={() => location.assign("/signin")}>
+        Sign in
+      </button>
+      <button type="button" className="act" onClick={() => app.view.set({ signedOut: false })}>
+        Later
+      </button>
     </div>
   );
 }

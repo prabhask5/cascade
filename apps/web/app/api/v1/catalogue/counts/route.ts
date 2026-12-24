@@ -7,5 +7,7 @@ export const dynamic = "force-dynamic";
 
 export const GET = api(async (req) => {
   await authenticate(req);
-  return json({ counts: check(await adminClient().rpc("cr_catalogue_counts"), "count the catalogue") });
+  return json({
+    counts: check(await adminClient().rpc("cr_catalogue_counts"), "count the catalogue"),
+  });
 });

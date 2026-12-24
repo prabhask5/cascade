@@ -21,7 +21,12 @@ const coming = new Map<string, Promise<Buffer | null>>();
 async function fetchPicture(hash: string): Promise<Buffer | null> {
   const url = await pictureUrl(hash);
   if (!url) return null;
-  const answer = await get(url, { most: 25e6, timeout: 25_000, pause: 100, headers: { accept: "image/*" } });
+  const answer = await get(url, {
+    most: 25e6,
+    timeout: 25_000,
+    pause: 100,
+    headers: { accept: "image/*" },
+  });
   const small = await sharp(answer.body, { animated: true, limitInputPixels: 60e6 })
     .rotate()
     .resize({ width: WIDE, withoutEnlargement: true })

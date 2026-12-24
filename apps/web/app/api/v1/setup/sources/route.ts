@@ -18,8 +18,13 @@ export const POST = api(async (req) => {
   void fill();
   void (async () => {
     for (const address of chosen.feeds)
-      await addFeed(address).catch((error) => console.warn(`[setup] ${address}:`, error instanceof Error ? error.message : error));
-    if (chosen.opml) await addOpml(chosen.opml).catch((error) => console.warn("[setup] OPML:", error instanceof Error ? error.message : error));
+      await addFeed(address).catch((error) =>
+        console.warn(`[setup] ${address}:`, error instanceof Error ? error.message : error),
+      );
+    if (chosen.opml)
+      await addOpml(chosen.opml).catch((error) =>
+        console.warn("[setup] OPML:", error instanceof Error ? error.message : error),
+      );
     await checkFeeds();
   })();
   return json(await libraryState());

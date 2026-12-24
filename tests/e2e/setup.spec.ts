@@ -18,9 +18,12 @@ test("from nothing to a full table, by the wizard alone", async ({ page }) => {
   await page.getByRole("button", { name: "Set up the database" }).click();
   await expect(page.getByText("Tables made")).toBeVisible();
 
-  await expect(page.getByRole("heading", { name: "Choose a PIN" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Choose a PIN" })).toBeVisible({
+    timeout: 30_000,
+  });
   const type = async (digits: string) => {
-    for (const d of digits) await page.locator(".keys").getByRole("button", { name: d, exact: true }).click();
+    for (const d of digits)
+      await page.locator(".keys").getByRole("button", { name: d, exact: true }).click();
   };
   await type(PIN);
   await page.getByRole("button", { name: "Go on" }).click();
@@ -32,7 +35,9 @@ test("from nothing to a full table, by the wizard alone", async ({ page }) => {
   await page.getByRole("button", { name: "Go on" }).click();
   await type(PIN);
 
-  await expect(page.getByRole("heading", { name: "What do you like?" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "What do you like?" })).toBeVisible({
+    timeout: 20_000,
+  });
   await page.getByRole("button", { name: /Your feeds/ }).click();
   await page.getByLabel(/Addresses of feeds/).fill("https://slow.example");
   await page.getByRole("button", { name: "Fill my table" }).click();

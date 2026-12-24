@@ -7,14 +7,22 @@ const INTERNET = Number(process.env.INTERNET_PORT ?? 3190);
 export const URL_ = `http://127.0.0.1:${PORT}`;
 /** The production build, against the local stack and a pretend internet (support/internet.ts). */
 export const servers = [
-  { command: `node ${path.join(here, "support/internet.ts")} ${INTERNET}`, url: `http://127.0.0.1:${INTERNET}/control/up?host=none`, reuseExistingServer: !process.env.CI, timeout: 30_000 },
+  {
+    command: `node ${path.join(here, "support/internet.ts")} ${INTERNET}`,
+    url: `http://127.0.0.1:${INTERNET}/control/up?host=none`,
+    reuseExistingServer: !process.env.CI,
+    timeout: 30_000,
+  },
   {
     command: `node ${path.join(here, "e2e/support/serve-standalone.mjs")} ${PORT}`,
     cwd: path.resolve(here, ".."),
     url: `${URL_}/api/v1/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    env: { CASCADE_DATA_DIR: path.join(here, ".tmp/data"), CASCADE_TEST_INTERNET: `http://127.0.0.1:${INTERNET}` },
+    env: {
+      CASCADE_DATA_DIR: path.join(here, ".tmp/data"),
+      CASCADE_TEST_INTERNET: `http://127.0.0.1:${INTERNET}`,
+    },
   },
 ];
 /** WebKit on Linux paints in software, slowly at an iPhone's density. What is checked is laid out in CSS pixels. */
@@ -33,11 +41,27 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: "list",
-  use: { baseURL: URL_, trace: "off", screenshot: "only-on-failure", reducedMotion: "no-preference" },
+  use: {
+    baseURL: URL_,
+    trace: "off",
+    screenshot: "only-on-failure",
+    reducedMotion: "no-preference",
+  },
   projects: [
     { name: "webkit-iphone", use: { ...devices["iPhone 15 Pro"], ...once } },
-    { name: "chromium-iphone", use: { ...devices["iPhone 15 Pro"], ...chromium, browserName: "chromium", defaultBrowserType: "chromium" } },
-    { name: "chromium-desktop", use: { ...devices["Desktop Chrome"], ...chromium, viewport: { width: 1280, height: 800 } } },
+    {
+      name: "chromium-iphone",
+      use: {
+        ...devices["iPhone 15 Pro"],
+        ...chromium,
+        browserName: "chromium",
+        defaultBrowserType: "chromium",
+      },
+    },
+    {
+      name: "chromium-desktop",
+      use: { ...devices["Desktop Chrome"], ...chromium, viewport: { width: 1280, height: 800 } },
+    },
   ],
   webServer: servers,
 });

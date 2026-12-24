@@ -13,7 +13,10 @@ function spring(bounce: number): string {
     if (i === steps) return 1;
     if (damping >= 1) return 1 - Math.exp(-omega * t) * (1 + omega * t);
     const w = omega * Math.sqrt(1 - damping * damping);
-    return 1 - Math.exp(-damping * omega * t) * (Math.cos(w * t) + ((damping * omega) / w) * Math.sin(w * t));
+    return (
+      1 -
+      Math.exp(-damping * omega * t) * (Math.cos(w * t) + ((damping * omega) / w) * Math.sin(w * t))
+    );
   });
   return `linear(${values.map((v) => v.toFixed(4)).join(", ")})`;
 }
@@ -43,7 +46,11 @@ export interface Move {
 }
 
 /** Plays a movement. With Reduce Motion it is a short fade, or what `calm` says. */
-export function move(el: Element | null | undefined, frames: Keyframe[], options: Move = {}): Animation | null {
+export function move(
+  el: Element | null | undefined,
+  frames: Keyframe[],
+  options: Move = {},
+): Animation | null {
   if (!el || typeof el.animate !== "function") return null;
   const calm = still();
   const last = frames.at(-1) as Keyframe;
@@ -61,7 +68,12 @@ export function move(el: Element | null | undefined, frames: Keyframe[], options
 
 /** Resolves when it is over, or was stopped. */
 export const over = (animation: Animation | null): Promise<void> =>
-  animation ? animation.finished.then(() => {}, () => {}) : Promise.resolve();
+  animation
+    ? animation.finished.then(
+        () => {},
+        () => {},
+      )
+    : Promise.resolve();
 
 /** Eases an endless movement to a stop or back to speed, instead of cutting it. */
 export function ease(animation: Animation, to: number, duration = ms("play")): void {

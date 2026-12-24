@@ -32,7 +32,10 @@ const EVERY = 5000;
 const ASK_OVER = 120;
 
 /** Where each part of an episode begins and ends, in seconds, stretched to the file's length. */
-export function partsOf(episode: Episode | null, duration: number): { title: string; from: number; to: number; minutes: number }[] {
+export function partsOf(
+  episode: Episode | null,
+  duration: number,
+): { title: string; from: number; to: number; minutes: number }[] {
   const acts = episode?.acts ?? [];
   const total = acts.reduce((sum, act) => sum + act.minutes, 0);
   if (!total || !duration) return [];
@@ -45,7 +48,16 @@ export function partsOf(episode: Episode | null, duration: number): { title: str
 }
 
 export class Player {
-  live = new Live<Playing>({ episode: null, playing: false, waiting: false, second: 0, duration: 0, sleep: null, ask: null, trouble: null });
+  live = new Live<Playing>({
+    episode: null,
+    playing: false,
+    waiting: false,
+    second: 0,
+    duration: 0,
+    sleep: null,
+    ask: null,
+    trouble: null,
+  });
   private audio: HTMLAudioElement | null = null;
   private hooks: PlayerHooks;
   private address: string | null = null;
@@ -63,8 +75,13 @@ export class Player {
     this.audio = audio;
     audio.preload = "auto";
     audio.addEventListener("timeupdate", () => this.tick());
-    audio.addEventListener("durationchange", () => Number.isFinite(audio.duration) && this.live.set({ duration: audio.duration }));
-    audio.addEventListener("playing", () => this.live.set({ playing: true, waiting: false, trouble: null }));
+    audio.addEventListener(
+      "durationchange",
+      () => Number.isFinite(audio.duration) && this.live.set({ duration: audio.duration }),
+    );
+    audio.addEventListener("playing", () =>
+      this.live.set({ playing: true, waiting: false, trouble: null }),
+    );
     audio.addEventListener("waiting", () => this.live.set({ waiting: true }));
     audio.addEventListener("pause", () => {
       this.live.set({ playing: false, waiting: false });
@@ -77,7 +94,12 @@ export class Player {
       if (episode) this.hooks.heard(episode.number);
     });
     audio.addEventListener("error", () => {
-      if (audio.src) this.live.set({ playing: false, waiting: false, trouble: "It could not be played. Try again when there is signal." });
+      if (audio.src)
+        this.live.set({
+          playing: false,
+          waiting: false,
+          trouble: "It could not be played. Try again when there is signal.",
+        });
     });
     this.controls();
     return audio;
@@ -97,8 +119,19 @@ export class Player {
     const second = listen && !listen.heard ? listen.second : 0;
     const furthest = listen?.furthest ?? 0;
     this.live.set({
-      episode, second, duration: known, playing: false, waiting: false, trouble: null,
-      ask: listen && !listen.heard && listen.device !== this.hooks.device() && furthest - second > ASK_OVER ? { here: second, there: furthest } : null,
+      episode,
+      second,
+      duration: known,
+      playing: false,
+      waiting: false,
+      trouble: null,
+      ask:
+        listen &&
+        !listen.heard &&
+        listen.device !== this.hooks.device() &&
+        furthest - second > ASK_OVER
+          ? { here: second, there: furthest }
+          : null,
     });
     const address = (await this.hooks.file(episode.number)) ?? this.hooks.away(episode.number);
     if (mine !== this.loading) return;
@@ -131,7 +164,10 @@ export class Player {
       if ((error as Error).name === "AbortError") return;
       // After a long sleep iOS has let go of the file: it is taken up again, where it was.
       const { episode: now, second } = this.live.value;
-      const fresh = now && (error as Error).name !== "NotAllowedError" ? ((await this.hooks.file(now.number)) ?? this.hooks.away(now.number)) : null;
+      const fresh =
+        now && (error as Error).name !== "NotAllowedError"
+          ? ((await this.hooks.file(now.number)) ?? this.hooks.away(now.number))
+          : null;
       if (!fresh) return this.live.set({ waiting: false, playing: false });
       audio.src = this.address = fresh;
       audio.currentTime = second;
@@ -139,7 +175,8 @@ export class Player {
     }
   }
   pause = (): void => this.audio?.pause();
-  toggle = (): void => void (this.live.value.playing || this.live.value.waiting ? this.pause() : this.play());
+  toggle = (): void =>
+    void (this.live.value.playing || this.live.value.waiting ? this.pause() : this.play());
 
   seek(second: number): void {
     const { duration } = this.live.value;
@@ -160,7 +197,15 @@ export class Player {
   close(): void {
     this.pause();
     this.audio?.removeAttribute("src");
-    this.live.set({ episode: null, playing: false, waiting: false, second: 0, duration: 0, sleep: null, ask: null });
+    this.live.set({
+      episode: null,
+      playing: false,
+      waiting: false,
+      second: 0,
+      duration: 0,
+      sleep: null,
+      ask: null,
+    });
   }
 
   private tick(): void {
@@ -186,15 +231,25 @@ export class Player {
     const { episode } = this.live.value;
     if (!episode || !("mediaSession" in navigator)) return;
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: episode.title, artist: "This American Life", album: `Episode ${episode.number}`,
-      artwork: [{ src: artUrl(`episode/${episode.number}`, "wide"), type: "image/webp" }, { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" }],
+      title: episode.title,
+      artist: "This American Life",
+      album: `Episode ${episode.number}`,
+      artwork: [
+        { src: artUrl(`episode/${episode.number}`, "wide"), type: "image/webp" },
+        { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      ],
     });
   }
   private tell(): void {
     if (!("mediaSession" in navigator) || !this.audio) return;
     const { duration, second } = this.live.value;
     navigator.mediaSession.playbackState = this.audio.paused ? "paused" : "playing";
-    if (duration > 0) navigator.mediaSession.setPositionState?.({ duration, position: Math.min(second, duration), playbackRate: this.speed });
+    if (duration > 0)
+      navigator.mediaSession.setPositionState?.({
+        duration,
+        position: Math.min(second, duration),
+        playbackRate: this.speed,
+      });
   }
   private controls(): void {
     if (!("mediaSession" in navigator)) return;

@@ -5,7 +5,12 @@ import { defineConfig } from "vitest/config";
 // runs with no further configuration. Run one with `--project` (root package.json).
 export default defineConfig({
   root: import.meta.dirname,
-  resolve: { alias: { "@web": path.resolve(import.meta.dirname, "../apps/web"), "@/": `${path.resolve(import.meta.dirname, "../apps/web")}/` } },
+  resolve: {
+    alias: {
+      "@web": path.resolve(import.meta.dirname, "../apps/web"),
+      "@/": `${path.resolve(import.meta.dirname, "../apps/web")}/`,
+    },
+  },
   test: {
     // A stray `.only` must fail the run instead of silently skipping every other test.
     allowOnly: false,
@@ -17,7 +22,13 @@ export default defineConfig({
       {
         // The real sites, asked politely: does each still look as Cascade knows it?
         extends: true,
-        test: { name: "live", include: ["live/**/*.test.ts"], environment: "node", testTimeout: 300_000, fileParallelism: false },
+        test: {
+          name: "live",
+          include: ["live/**/*.test.ts"],
+          environment: "node",
+          testTimeout: 300_000,
+          fileParallelism: false,
+        },
       },
       {
         extends: true,

@@ -5,7 +5,18 @@
 // Two copies of each row are kept apart: what the server last said, and that with the notes
 // still to be sent applied to it, which is what is shown. A pull never undoes, even for a
 // moment, something done on this device that the server has not heard of yet.
-import type { Body, Changes, Episode, Item, Listen, Note, NoteResult, Settings, Source, Titles } from "@cascade/shared/api";
+import type {
+  Body,
+  Changes,
+  Episode,
+  Item,
+  Listen,
+  Note,
+  NoteResult,
+  Settings,
+  Source,
+  Titles,
+} from "@cascade/shared/api";
 import { openDatabase, request, type Stores, transact } from "./idb.ts";
 import { applyToItem, applyToListen, applyToSettings, DEFAULTS, unheard } from "./rules.ts";
 
@@ -39,7 +50,11 @@ export interface Clock {
 
 export class Store {
   private db: IDBDatabase | null = null;
-  private said = { items: new Map<string, Item>(), listens: new Map<number, Listen>(), settings: DEFAULTS };
+  private said = {
+    items: new Map<string, Item>(),
+    listens: new Map<number, Listen>(),
+    settings: DEFAULTS,
+  };
   private outbox: { n: number; note: Note }[] = [];
   private nextN = 1;
   private cursor = 0;
@@ -52,7 +67,15 @@ export class Store {
   /** Texts, for a store that was never opened: the demo's, which is gone when its page is. */
   private held = new Map<string, Body>();
   snapshot: Snapshot = {
-    loaded: false, filled: false, items: new Map(), sources: [], episodes: new Map(), listens: new Map(), settings: DEFAULTS, texts: new Set(), waiting: 0,
+    loaded: false,
+    filled: false,
+    items: new Map(),
+    sources: [],
+    episodes: new Map(),
+    listens: new Map(),
+    settings: DEFAULTS,
+    texts: new Set(),
+    waiting: 0,
   };
 
   constructor(options: { factory?: IDBFactory; clock?: Clock; name?: string } = {}) {
@@ -91,24 +114,37 @@ export class Store {
       },
       this.factory,
     );
-    const [items, bodies, sources, episodes, listens, outbox, settings, cursor] = await transact(this.db, [...TABLES], "readonly", (s) =>
-      Promise.all([
-        request(s.items!.getAll()) as Promise<Item[]>,
-        request(s.bodies!.getAllKeys()) as Promise<string[]>,
-        request(s.sources!.getAll()) as Promise<Source[]>,
-        request(s.episodes!.getAll()) as Promise<Episode[]>,
-        request(s.listens!.getAll()) as Promise<Listen[]>,
-        request(s.outbox!.getAll()) as Promise<{ n: number; note: Note }[]>,
-        request(s.meta!.get("settings")) as Promise<Settings | undefined>,
-        request(s.meta!.get("cursor")) as Promise<number | undefined>,
-      ]),
+    const [items, bodies, sources, episodes, listens, outbox, settings, cursor] = await transact(
+      this.db,
+      [...TABLES],
+      "readonly",
+      (s) =>
+        Promise.all([
+          request(s.items!.getAll()) as Promise<Item[]>,
+          request(s.bodies!.getAllKeys()) as Promise<string[]>,
+          request(s.sources!.getAll()) as Promise<Source[]>,
+          request(s.episodes!.getAll()) as Promise<Episode[]>,
+          request(s.listens!.getAll()) as Promise<Listen[]>,
+          request(s.outbox!.getAll()) as Promise<{ n: number; note: Note }[]>,
+          request(s.meta!.get("settings")) as Promise<Settings | undefined>,
+          request(s.meta!.get("cursor")) as Promise<number | undefined>,
+        ]),
     );
     this.outbox = outbox;
     this.nextN = (outbox.at(-1)?.n ?? 0) + 1;
     this.cursor = cursor ?? 0;
-    this.said = { items: new Map(items.map((i) => [i.id, i])), listens: new Map(listens.map((l) => [l.number, l])), settings: settings ?? DEFAULTS };
+    this.said = {
+      items: new Map(items.map((i) => [i.id, i])),
+      listens: new Map(listens.map((l) => [l.number, l])),
+      settings: settings ?? DEFAULTS,
+    };
     this.show({
-      loaded: true, filled: cursor !== undefined, sources, episodes: new Map(episodes.map((e) => [e.number, e])), texts: new Set(bodies), waiting: outbox.length,
+      loaded: true,
+      filled: cursor !== undefined,
+      sources,
+      episodes: new Map(episodes.map((e) => [e.number, e])),
+      texts: new Set(bodies),
+      waiting: outbox.length,
       ...this.withNotes(),
     });
   }
@@ -122,7 +158,11 @@ export class Store {
       if ("item" in note) {
         const item = items.get(note.item);
         if (item) items.set(item.id, applyToItem(item, note));
-      } else if ("number" in note) listens.set(note.number, applyToListen(listens.get(note.number) ?? unheard(note.number), note));
+      } else if ("number" in note)
+        listens.set(
+          note.number,
+          applyToListen(listens.get(note.number) ?? unheard(note.number), note),
+        );
       else settings = applyToSettings(settings, note);
     }
     return { items, listens, settings };
@@ -147,7 +187,12 @@ export class Store {
     // Where one is in an episode or a text is said many times: only the last of those matters.
     if (note.kind === "listen" || note.kind === "place") {
       this.outbox = this.outbox.filter((entry, i) => {
-        const same = entry.note.kind === note.kind && this.sending < i && ("item" in entry.note && "item" in note ? entry.note.item === note.item : "number" in entry.note && "number" in note && entry.note.number === note.number);
+        const same =
+          entry.note.kind === note.kind &&
+          this.sending < i &&
+          ("item" in entry.note && "item" in note
+            ? entry.note.item === note.item
+            : "number" in entry.note && "number" in note && entry.note.number === note.number);
         if (same) drop.push(entry.n);
         return !same;
       });
@@ -158,9 +203,18 @@ export class Store {
     if ("item" in note) {
       const item = items.get(note.item);
       const next = item && applyToItem(item, note);
-      this.show({ waiting: this.outbox.length, ...(next && next !== item ? { items: new Map(items).set(next.id, next) } : {}) });
+      this.show({
+        waiting: this.outbox.length,
+        ...(next && next !== item ? { items: new Map(items).set(next.id, next) } : {}),
+      });
     } else if ("number" in note) {
-      this.show({ waiting: this.outbox.length, listens: new Map(listens).set(note.number, applyToListen(listens.get(note.number) ?? unheard(note.number), note)) });
+      this.show({
+        waiting: this.outbox.length,
+        listens: new Map(listens).set(
+          note.number,
+          applyToListen(listens.get(note.number) ?? unheard(note.number), note),
+        ),
+      });
     } else this.show({ waiting: this.outbox.length, settings: applyToSettings(settings, note) });
     return this.write(["outbox"], (s) => {
       for (const n of drop) s.outbox!.delete(n);
@@ -202,7 +256,10 @@ export class Store {
           items.push(next);
         }
       } else if ("number" in note) {
-        const next = applyToListen(this.said.listens.get(note.number) ?? unheard(note.number), note);
+        const next = applyToListen(
+          this.said.listens.get(note.number) ?? unheard(note.number),
+          note,
+        );
         this.said.listens.set(next.number, next);
         listens.push(next);
       } else this.said.settings = settings = applyToSettings(this.said.settings, note);
@@ -226,11 +283,14 @@ export class Store {
     if (page.settings) this.said.settings = page.settings;
     this.cursor = page.seq;
     const change: Partial<Snapshot> = {};
-    if (page.items?.length || page.listens?.length || page.settings) Object.assign(change, this.withNotes());
+    if (page.items?.length || page.listens?.length || page.settings)
+      Object.assign(change, this.withNotes());
     if (page.sources?.length) {
       const sources = new Map(this.snapshot.sources.map((x) => [x.id, x]));
       for (const x of page.sources) sources.set(x.id, x);
-      change.sources = [...sources.values()].sort((a, b) => a.created_at.localeCompare(b.created_at));
+      change.sources = [...sources.values()].sort((a, b) =>
+        a.created_at.localeCompare(b.created_at),
+      );
     }
     if (page.episodes?.length) {
       const episodes = new Map(this.snapshot.episodes);
@@ -267,7 +327,10 @@ export class Store {
     const out: Item[] = [];
     for (const item of items.values()) if (keeps(item) && !texts.has(item.id)) out.push(item);
     // The top of the table first.
-    return out.sort((a, b) => b.dealt - a.dealt).slice(0, most).map((i) => i.id);
+    return out
+      .sort((a, b) => b.dealt - a.dealt)
+      .slice(0, most)
+      .map((i) => i.id);
   }
   /** Texts of what is finished or removed, that nothing needs any more. */
   unneeded(): string[] {
@@ -297,15 +360,24 @@ export class Store {
   }
   async text(id: string): Promise<Body | null> {
     if (!this.db) return this.held.get(id) ?? null;
-    return (await transact(this.db, ["bodies"], "readonly", (s) => request(s.bodies!.get(id) as IDBRequest<Body | undefined>))) ?? null;
+    return (
+      (await transact(this.db, ["bodies"], "readonly", (s) =>
+        request(s.bodies!.get(id) as IDBRequest<Body | undefined>),
+      )) ?? null
+    );
   }
 
   // ── the library's titles ─────────────────────────────────────────────────
   async titles(): Promise<Titles | null> {
     if (!this.db) return null;
-    return (await transact(this.db, ["meta"], "readonly", (s) => request(s.meta!.get("titles") as IDBRequest<Titles | undefined>))) ?? null;
+    return (
+      (await transact(this.db, ["meta"], "readonly", (s) =>
+        request(s.meta!.get("titles") as IDBRequest<Titles | undefined>),
+      )) ?? null
+    );
   }
-  keepTitles = (titles: Titles): Promise<void> => this.write(["meta"], (s) => void s.meta!.put(titles, "titles"));
+  keepTitles = (titles: Titles): Promise<void> =>
+    this.write(["meta"], (s) => void s.meta!.put(titles, "titles"));
 
   /** Resolves when everything done so far is safe on the device. */
   settled = (): Promise<void> => this.writing.then(() => undefined);
@@ -316,4 +388,5 @@ export class Store {
 }
 
 /** Whether an item's text is kept on the device: on the table, begun, for later, or kept. */
-export const keeps = (item: Item): boolean => item.kept || item.state === "table" || item.state === "open" || item.state === "later";
+export const keeps = (item: Item): boolean =>
+  item.kept || item.state === "table" || item.state === "open" || item.state === "later";

@@ -17,9 +17,14 @@ const xml = new XMLParser({
   parseTagValue: false,
 });
 type Node = Record<string, unknown>;
-const list = (x: unknown): unknown[] => (x === undefined || x === null ? [] : Array.isArray(x) ? x : [x]);
+const list = (x: unknown): unknown[] =>
+  x === undefined || x === null ? [] : Array.isArray(x) ? x : [x];
 const text = (x: unknown): string =>
-  x === undefined || x === null ? "" : typeof x === "object" ? String((x as Node)["#"] ?? "") : String(x);
+  x === undefined || x === null
+    ? ""
+    : typeof x === "object"
+      ? String((x as Node)["#"] ?? "")
+      : String(x);
 
 export interface Post {
   title: string;
@@ -34,11 +39,15 @@ export interface Post {
 export function story(address: string): string {
   const u = new URL(address);
   u.hash = "";
-  for (const key of [...u.searchParams.keys()]) if (/^(utm_|at_|cmp$|ref$|fbclid$|gclid$)/i.test(key)) u.searchParams.delete(key);
+  for (const key of [...u.searchParams.keys()])
+    if (/^(utm_|at_|cmp$|ref$|fbclid$|gclid$)/i.test(key)) u.searchParams.delete(key);
   return u.href;
 }
 
-export function parseFeed(source: string, address: string): { title: string; site: string | null; posts: Post[] } {
+export function parseFeed(
+  source: string,
+  address: string,
+): { title: string; site: string | null; posts: Post[] } {
   let d: Node;
   try {
     d = xml.parse(source) as Node;
@@ -51,9 +60,13 @@ export function parseFeed(source: string, address: string): { title: string; sit
   if (!channel) throw new RemoteError("That is not a feed.");
   const linkOf = (e: Node): string => {
     const links = list(e.link);
-    const alternate = links.find((l) => typeof l === "object" && (!(l as Node)["@rel"] || (l as Node)["@rel"] === "alternate")) as Node | undefined;
+    const alternate = links.find(
+      (l) => typeof l === "object" && (!(l as Node)["@rel"] || (l as Node)["@rel"] === "alternate"),
+    ) as Node | undefined;
     const guid = text(e.guid);
-    return squash(String(alternate?.["@href"] ?? "") || text(links[0]) || (/^https?:/.test(guid) ? guid : ""));
+    return squash(
+      String(alternate?.["@href"] ?? "") || text(links[0]) || (/^https?:/.test(guid) ? guid : ""),
+    );
   };
   const posts = list(channel.item ?? channel.entry ?? rdf?.item).flatMap((raw): Post[] => {
     const e = raw as Node;
@@ -67,8 +80,12 @@ export function parseFeed(source: string, address: string): { title: string; sit
       return [];
     }
     if (!/^https?:/.test(url)) return [];
-    const when = Date.parse(text(e.pubDate) || text(e.published) || text(e.updated) || text(e["dc:date"]));
-    const author = plain(text(e["dc:creator"]) || text((list(e.author)[0] as Node | undefined)?.name ?? ""));
+    const when = Date.parse(
+      text(e.pubDate) || text(e.published) || text(e.updated) || text(e["dc:date"]),
+    );
+    const author = plain(
+      text(e["dc:creator"]) || text((list(e.author)[0] as Node | undefined)?.name ?? ""),
+    );
     const summary = text(e.description) || text(e.summary);
     const html = text(e["content:encoded"]) || text(e.content) || summary;
     return [
@@ -76,27 +93,54 @@ export function parseFeed(source: string, address: string): { title: string; sit
         title: plain(text(e.title)) || clip(plain(summary), 80) || new URL(url).hostname,
         url,
         author: author || null,
-        published: Number.isFinite(when) ? new Date(Math.min(when, Date.now())).toISOString() : null,
+        published: Number.isFinite(when)
+          ? new Date(Math.min(when, Date.now())).toISOString()
+          : null,
         html,
         summary,
       },
     ];
   });
-  return { title: plain(text(channel.title)) || new URL(address).hostname, site: linkOf(channel) || null, posts };
+  return {
+    title: plain(text(channel.title)) || new URL(address).hostname,
+    site: linkOf(channel) || null,
+    posts,
+  };
 }
 
 const looksLikeFeed = (body: string, type: string): boolean =>
-  /(rss|atom|xml|rdf)/i.test(type) ? /<(rss|feed|rdf:RDF)[\s>]/i.test(body.slice(0, 5000)) : /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<(rss|feed|rdf:RDF)[\s>]/i.test(body.slice(0, 5000));
+  /(rss|atom|xml|rdf)/i.test(type)
+    ? /<(rss|feed|rdf:RDF)[\s>]/i.test(body.slice(0, 5000))
+    : /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<(rss|feed|rdf:RDF)[\s>]/i.test(
+        body.slice(0, 5000),
+      );
 
 /** The feed at an address, or the one the website there names, or the ones websites usually have. */
-export async function findFeed(input: string): Promise<{ address: string; title: string; posts: Post[] }> {
-  const asked = /^[a-z][a-z0-9+.-]*:\/\//i.test(input.trim()) ? input.trim().replace(/^feed:\/\//i, "https://") : `https://${input.trim()}`;
-  const read = (page: { url: string; text: () => string }) => ({ address: page.url, ...parseFeed(page.text(), page.url) });
-  const page = await get(asked, { timeout: 20_000, headers: { accept: "application/rss+xml, application/atom+xml, application/xml, text/html;q=0.9, */*;q=0.5" } });
+export async function findFeed(
+  input: string,
+): Promise<{ address: string; title: string; posts: Post[] }> {
+  const asked = /^[a-z][a-z0-9+.-]*:\/\//i.test(input.trim())
+    ? input.trim().replace(/^feed:\/\//i, "https://")
+    : `https://${input.trim()}`;
+  const read = (page: { url: string; text: () => string }) => ({
+    address: page.url,
+    ...parseFeed(page.text(), page.url),
+  });
+  const page = await get(asked, {
+    timeout: 20_000,
+    headers: {
+      accept:
+        "application/rss+xml, application/atom+xml, application/xml, text/html;q=0.9, */*;q=0.5",
+    },
+  });
   const body = page.text();
   if (looksLikeFeed(body, String(page.headers["content-type"] ?? ""))) return read(page);
   const named = [...parsePage(body).querySelectorAll('link[rel~="alternate"]')]
-    .filter((l) => /(rss|atom)\+xml|application\/(rdf\+)?xml/i.test(l.getAttribute("type") ?? "") && !/comments/i.test(l.getAttribute("title") ?? ""))
+    .filter(
+      (l) =>
+        /(rss|atom)\+xml|application\/(rdf\+)?xml/i.test(l.getAttribute("type") ?? "") &&
+        !/comments/i.test(l.getAttribute("title") ?? ""),
+    )
     .map((l) => l.getAttribute("href"));
   const guesses = ["/feed", "/rss", "/feed.xml", "/rss.xml", "/atom.xml", "/index.xml"];
   const tried = new Set<string>();
@@ -107,12 +151,15 @@ export async function findFeed(input: string): Promise<{ address: string; title:
     tried.add(address);
     try {
       const found = await get(address, { timeout: 15_000 });
-      if (looksLikeFeed(found.text(), String(found.headers["content-type"] ?? ""))) return read(found);
+      if (looksLikeFeed(found.text(), String(found.headers["content-type"] ?? "")))
+        return read(found);
     } catch {
       // The next one.
     }
   }
-  throw new RemoteError(`No feed was found at ${new URL(page.url).hostname}. Paste the feed’s own address if you have it.`);
+  throw new RemoteError(
+    `No feed was found at ${new URL(page.url).hostname}. Paste the feed’s own address if you have it.`,
+  );
 }
 
 export interface FeedSource {
@@ -145,7 +192,9 @@ export async function readFeed(
   const { posts } = parseFeed(page.text(), page.url);
   const fresh = posts.slice(0, most);
   const have = await known(fresh.map((p) => p.url));
-  const wanted = fresh.filter((p, i) => !have.has(p.url) && fresh.findIndex((q) => q.url === p.url) === i);
+  const wanted = fresh.filter(
+    (p, i) => !have.has(p.url) && fresh.findIndex((q) => q.url === p.url) === i,
+  );
   await pool(wanted, 2, async (post) => {
     const own = clean(parse(post.html).body, post.url);
     // A feed that has the whole text says it better than a machine reading the page does.
@@ -186,7 +235,10 @@ export function parseOpml(source: string): { title: string; address: string }[] 
       const n = raw as Node;
       const address = String(n["@xmlUrl"] ?? n["@xmlurl"] ?? "");
       if (/^https?:/i.test(address) && !out.some((o) => o.address === address))
-        out.push({ title: String(n["@title"] ?? n["@text"] ?? new URL(address).hostname), address });
+        out.push({
+          title: String(n["@title"] ?? n["@text"] ?? new URL(address).hostname),
+          address,
+        });
       if (n.outline) walk(n.outline);
     }
   };
@@ -201,7 +253,10 @@ export function renderOpml(feeds: { title: string; address: string }[]): string 
     '<opml version="2.0">',
     "  <head><title>Cascade Reader</title></head>",
     "  <body>",
-    ...feeds.map((f) => `    <outline type="rss" text="${esc(f.title)}" title="${esc(f.title)}" xmlUrl="${esc(f.address)}"/>`),
+    ...feeds.map(
+      (f) =>
+        `    <outline type="rss" text="${esc(f.title)}" title="${esc(f.title)}" xmlUrl="${esc(f.address)}"/>`,
+    ),
     "  </body>",
     "</opml>",
     "",

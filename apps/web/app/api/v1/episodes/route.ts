@@ -8,6 +8,9 @@ export const dynamic = "force-dynamic";
 export const GET = api(async (req) => {
   const caller = await authenticate(req);
   const query = episodesQuerySchema.parse(Object.fromEntries(req.nextUrl.searchParams));
-  const episodes: (Episode & { listen: Listen | null })[] = await listEpisodes(caller.supabase, query);
+  const episodes: (Episode & { listen: Listen | null })[] = await listEpisodes(
+    caller.supabase,
+    query,
+  );
   return json({ episodes });
 });

@@ -10,7 +10,11 @@ export const POST = api(async (req) => {
   const entry = await catalogueEntry(key);
   if (!entry) throw new ApiError("not_found", "The catalogue has no such entry.");
   const id = await make(entry).then(keep).catch(remote);
-  if (deal) check(await adminClient().rpc("cr_deal", { owner: caller.userId, items: [id] }), "put it on the table");
+  if (deal)
+    check(
+      await adminClient().rpc("cr_deal", { owner: caller.userId, items: [id] }),
+      "put it on the table",
+    );
   const found = await itemById(id);
   if (!found) throw new ApiError("internal_error", "It was fetched and then not found.");
   const text = await bodyOf(found);

@@ -8,7 +8,10 @@ export const dynamic = "force-dynamic";
 export const GET = api(async (req) => {
   const caller = await authenticate(req);
   const { after, limit } = syncQuerySchema.parse(Object.fromEntries(req.nextUrl.searchParams));
-  const page = check(await caller.supabase.rpc("cr_pull", { since: after, lim: limit }), "read what changed");
+  const page = check(
+    await caller.supabase.rpc("cr_pull", { since: after, lim: limit }),
+    "read what changed",
+  );
   void caller.supabase.rpc("cr_device_seen").then(() => {});
   return json(page);
 });

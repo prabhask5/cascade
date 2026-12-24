@@ -9,7 +9,9 @@ export function Mini() {
   const episode = useLive(app.player.live, (p) => p.episode);
   const playing = useLive(app.player.live, (p) => p.playing || p.waiting);
   const tab = useView((v) => v.tab);
-  const part = useLive(app.player.live, (p) => (p.duration ? Math.round((p.second / p.duration) * 500) / 500 : 0));
+  const part = useLive(app.player.live, (p) =>
+    p.duration ? Math.round((p.second / p.duration) * 500) / 500 : 0,
+  );
   const on = episode !== null && (tab === "listen" || playing);
   const last = useRef(episode);
   if (episode) last.current = episode;
@@ -17,11 +19,22 @@ export function Mini() {
   if (!shown) return null;
   return (
     <div className="mini" data-on={on || undefined} inert={!on}>
-      <button type="button" onClick={() => open(app, "player")} aria-label={`Open the player: ${shown.title}`}>
+      <button
+        type="button"
+        onClick={() => open(app, "player")}
+        aria-label={`Open the player: ${shown.title}`}
+      >
         <strong>{shown.title}</strong>
         <MiniRiver width={150} height={20} done={part} />
       </button>
-      <Round label={playing ? "Pause" : "Play"} size={48} fg="var(--on-deep)" onClick={app.player.toggle}>{playing ? <Pause size={24} /> : <Play size={24} />}</Round>
+      <Round
+        label={playing ? "Pause" : "Play"}
+        size={48}
+        fg="var(--on-deep)"
+        onClick={app.player.toggle}
+      >
+        {playing ? <Pause size={24} /> : <Play size={24} />}
+      </Round>
     </div>
   );
 }

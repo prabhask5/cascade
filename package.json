@@ -47,10 +47,50 @@
     "knip": "^6.56.2",
     "pg": "^8.23.1",
     "prettier": "^3.10.3",
-    "sharp": "^0.35.6",
     "turbo": "^2.11.17",
     "typescript": "~6.0.0",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"
+  },
+  "knip": {
+    "workspaces": {
+      ".": {
+        "entry": [
+          "scripts/*.{mjs,ts}",
+          "tests/**/*.{test,spec}.ts",
+          "tests/support/*.ts",
+          "tests/*.config.ts",
+          "tests/visual/screens.mjs",
+          "tests/e2e/support/*.{ts,mjs}",
+          "tests/db/support/*.ts"
+        ],
+        "project": [
+          "scripts/**",
+          "tests/**"
+        ]
+      },
+      "apps/web": {
+        "entry": [
+          "workers/*.ts",
+          "sw/*.ts",
+          "scripts/*.mjs"
+        ],
+        "project": [
+          "**/*.{ts,tsx,mjs}"
+        ],
+        "ignoreDependencies": [
+          "pg"
+        ]
+      },
+      "packages/*": {
+        "entry": [
+          "scripts/*.ts"
+        ],
+        "project": [
+          "src/**",
+          "scripts/**"
+        ]
+      }
+    }
   }
 }

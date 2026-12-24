@@ -23,7 +23,9 @@ const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "
 export function dateOf(text: string): string | null {
   const m = /\b([A-Z][a-z]{2,8})\.?\s+(\d{1,2}),\s+(\d{4})\b/.exec(text);
   const month = MONTHS.indexOf((m?.[1] ?? "").slice(0, 3).toLowerCase());
-  return m && month >= 0 ? `${m[3]}-${String(month + 1).padStart(2, "0")}-${String(m[2]).padStart(2, "0")}` : null;
+  return m && month >= 0
+    ? `${m[3]}-${String(month + 1).padStart(2, "0")}-${String(m[2]).padStart(2, "0")}`
+    : null;
 }
 
 /** The episodes a page of the archive lists. "Extras" have no number and are left out. */
@@ -35,10 +37,21 @@ export function parseArchive(html: string): Listed[] {
     const heading = article.querySelector("h2, h3");
     const href = (heading?.querySelector("a") ?? links[0])?.getAttribute("href");
     if (!number || !heading || !href) continue;
-    const summary = [...article.querySelectorAll("p")].map((p) => squash(p.textContent)).sort((a, b) => b.length - a.length)[0] ?? "";
+    const summary =
+      [...article.querySelectorAll("p")]
+        .map((p) => squash(p.textContent))
+        .sort((a, b) => b.length - a.length)[0] ?? "";
     // One that was aired again is listed under its first number once.
     if (found.has(number)) continue;
-    found.set(number, { number, title: squash(heading.textContent), aired: links.map((a) => dateOf(squash(a.textContent))).find((d) => d !== null) ?? dateOf(squash(article.textContent)), summary, url: new URL(href, SITE).href });
+    found.set(number, {
+      number,
+      title: squash(heading.textContent),
+      aired:
+        links.map((a) => dateOf(squash(a.textContent))).find((d) => d !== null) ??
+        dateOf(squash(article.textContent)),
+      summary,
+      url: new URL(href, SITE).href,
+    });
   }
   return [...found.values()];
 }
@@ -48,7 +61,8 @@ export async function fetchArchive(year: number): Promise<Listed[]> {
   return parseArchive(page.text());
 }
 
-const NAMED = /^(prologue|epilogue|coda|interlude|act\s+(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+))\b/i;
+const NAMED =
+  /^(prologue|epilogue|coda|interlude|act\s+(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+))\b/i;
 
 export interface EpisodePage {
   acts: Act[];
@@ -67,12 +81,25 @@ export function parseEpisode(html: string, url: string): EpisodePage {
     // Only the innermost: the episode itself is an article round its acts.
     if (block.querySelector("article")) continue;
     const text = squash(block.textContent);
-    const minutes = Number(/\((\d{1,3})\s*(?:minutes?|mins?)\)/i.exec(text)?.[1] ?? /\b(\d{1,3})\s+minutes?\s*$/i.exec(text)?.[1]);
-    const label = [...block.querySelectorAll("*")].map((e) => squash(e.textContent)).find((t) => t.length < 30 && NAMED.test(t)) ?? (NAMED.exec(text)?.[1] ?? null);
+    const minutes = Number(
+      /\((\d{1,3})\s*(?:minutes?|mins?)\)/i.exec(text)?.[1] ??
+        /\b(\d{1,3})\s+minutes?\s*$/i.exec(text)?.[1],
+    );
+    const label =
+      [...block.querySelectorAll("*")]
+        .map((e) => squash(e.textContent))
+        .find((t) => t.length < 30 && NAMED.test(t)) ??
+      NAMED.exec(text)?.[1] ??
+      null;
     if (!label || !minutes) continue;
     const name = NAMED.exec(label)?.[1] ?? label;
     const title = squash(block.querySelector("h2, h3")?.textContent);
-    const full = !title || title.toLowerCase() === name.toLowerCase() ? name : NAMED.test(title) ? title : `${name}: ${title}`;
+    const full =
+      !title || title.toLowerCase() === name.toLowerCase()
+        ? name
+        : NAMED.test(title)
+          ? title
+          : `${name}: ${title}`;
     if (!acts.some((a) => a.title === full)) acts.push({ title: full, minutes });
   }
   const audio = [...doc.querySelectorAll("a[href], audio[src], source[src]")]
@@ -86,7 +113,8 @@ export function parseEpisode(html: string, url: string): EpisodePage {
     .map((a) => a.href);
   const total = acts.reduce((sum, a) => sum + a.minutes, 0);
   return {
-    acts, minutes: total || null,
+    acts,
+    minutes: total || null,
     summary: squash(doc.querySelector('meta[name="description"]')?.getAttribute("content")),
     audio: audio.filter((href, i) => audio.indexOf(href) === i),
   };
@@ -95,6 +123,7 @@ export function parseEpisode(html: string, url: string): EpisodePage {
 export async function fetchEpisode(url: string): Promise<EpisodePage> {
   const page = await get(url, { pause: 1500, timeout: 40_000 });
   const found = parseEpisode(page.text(), page.url);
-  if (!found.audio.length && !found.acts.length) throw new RemoteError("The episode’s page looks different from what Cascade knows.");
+  if (!found.audio.length && !found.acts.length)
+    throw new RemoteError("The episode’s page looks different from what Cascade knows.");
   return found;
 }

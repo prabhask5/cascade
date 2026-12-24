@@ -460,8 +460,7 @@ async function endEverySession(
 }
 
 export function pinProblem(pin: string, confirm: string): string | null {
-  if (!isValidPin(pin))
-    return "A PIN is 6 to 12 digits.";
+  if (!isValidPin(pin)) return "A PIN is 6 to 12 digits.";
   if (pin !== confirm) return "The two PINs are not the same.";
   return null;
 }

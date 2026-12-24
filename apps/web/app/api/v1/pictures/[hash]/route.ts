@@ -12,6 +12,9 @@ export const GET = api<{ hash: string }>(async (req, { hash }) => {
   const data = await picture(hash).catch(remote);
   if (!data) throw new ApiError("not_found", "There is no such picture.");
   return new NextResponse(new Uint8Array(data), {
-    headers: { "Content-Type": "image/webp", "Cache-Control": "private, max-age=31536000, immutable" },
+    headers: {
+      "Content-Type": "image/webp",
+      "Cache-Control": "private, max-age=31536000, immutable",
+    },
   });
 });

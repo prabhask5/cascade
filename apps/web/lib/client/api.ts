@@ -9,7 +9,14 @@ export class Refused extends TransportError {
   readonly code: ErrorCode;
   readonly retryAfter: number | undefined;
   constructor(code: ErrorCode, message: string, retryAfter?: number) {
-    super(code === "unauthorized" ? "auth" : ["bad_request", "not_found", "conflict", "forbidden", "locked"].includes(code) ? "refused" : "network", message);
+    super(
+      code === "unauthorized"
+        ? "auth"
+        : ["bad_request", "not_found", "conflict", "forbidden", "locked"].includes(code)
+          ? "refused"
+          : "network",
+      message,
+    );
     this.code = code;
     this.retryAfter = retryAfter;
   }
@@ -18,13 +25,21 @@ export class Refused extends TransportError {
 const LONGEST = 45_000;
 
 /** One request, with no session. */
-export async function ask<T>(method: Method, path: string, body?: unknown, token?: string): Promise<T> {
+export async function ask<T>(
+  method: Method,
+  path: string,
+  body?: unknown,
+  token?: string,
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
       method,
       cache: "no-store",
-      headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: {
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(LONGEST),
     });
@@ -32,9 +47,13 @@ export async function ask<T>(method: Method, path: string, body?: unknown, token
     throw new TransportError("network", "The server was not reached.");
   }
   const type = response.headers.get("content-type") ?? "";
-  if (response.ok) return (type.includes("json") ? await response.json() : await response.text()) as T;
-  const said = type.includes("json") ? ((await response.json().catch(() => null)) as ApiErrorBody | null) : null;
-  if (said?.error) throw new Refused(said.error.code, said.error.message, said.error.retry_after_seconds);
+  if (response.ok)
+    return (type.includes("json") ? await response.json() : await response.text()) as T;
+  const said = type.includes("json")
+    ? ((await response.json().catch(() => null)) as ApiErrorBody | null)
+    : null;
+  if (said?.error)
+    throw new Refused(said.error.code, said.error.message, said.error.retry_after_seconds);
   // Not this app's answer: a proxy's page, for one.
   throw new TransportError("network", `The server answered ${response.status}.`);
 }

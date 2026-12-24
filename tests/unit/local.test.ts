@@ -23,10 +23,17 @@ class Server {
       if (this.down) throw new TransportError("network", "down");
       const results: NoteResult[] = notes.map((n) => {
         if (this.applied.has(n.id)) return { id: n.id, status: "replayed" };
-        if ("item" in n && !this.items.has(n.item)) return { id: n.id, status: "refused", message: "There is no such item" };
+        if ("item" in n && !this.items.has(n.item))
+          return { id: n.id, status: "refused", message: "There is no such item" };
         this.applied.add(n.id);
         this.got.push(n);
-        if ("item" in n && n.kind === "done") this.put({ ...(this.items.get(n.item) as Item), state: "finished", at: n.at, finished_at: n.at });
+        if ("item" in n && n.kind === "done")
+          this.put({
+            ...(this.items.get(n.item) as Item),
+            state: "finished",
+            at: n.at,
+            finished_at: n.at,
+          });
         return { id: n.id, status: "applied" };
       });
       if (this.loseAnswer) {
@@ -37,9 +44,16 @@ class Server {
     },
     changes: async (after): Promise<Changes> => {
       if (this.down) throw new TransportError("network", "down");
-      return { seq: this.seq, more: false, items: [...this.items.values()].filter((i) => i.seq > after).map(({ seq: _, ...i }) => i) };
+      return {
+        seq: this.seq,
+        more: false,
+        items: [...this.items.values()].filter((i) => i.seq > after).map(({ seq: _, ...i }) => i),
+      };
     },
-    bodies: async (ids) => ({ bodies: ids.map((id) => ({ id, html: `<p>${id}</p>`, words: 1 })), missing: [] }),
+    bodies: async (ids) => ({
+      bodies: ids.map((id) => ({ id, html: `<p>${id}</p>`, words: 1 })),
+      missing: [],
+    }),
     body: async (id) => ({ id, html: "", words: 0 }),
     titles: async () => ({ version: "1", titles: [["scp:scp-055", "SCP-055", "qntm", "Keter"]] }),
   };
@@ -117,7 +131,11 @@ describe("on the device", () => {
     for (let s = 5; s <= 500; s += 5) void store.act({ kind: "listen", number: 904, second: s });
     void store.act({ kind: "heard", number: 904, heard: true });
     expect(store.snapshot.waiting).toBe(2);
-    expect(store.snapshot.listens.get(904)).toMatchObject({ second: 500, furthest: 500, heard: true });
+    expect(store.snapshot.listens.get(904)).toMatchObject({
+      second: 500,
+      furthest: 500,
+      heard: true,
+    });
     await sync(store).kick();
     expect(server.got).toHaveLength(2);
   });
@@ -149,19 +167,33 @@ describe("on the device", () => {
   it("texts of what is finished go after a day, and not before", async () => {
     const old = item({ state: "finished", at: "2026-12-01T00:00:00Z" });
     const store = await opened();
-    await store.ingest({ seq: 5, more: false, items: [old, item({ id: crypto.randomUUID(), state: "finished", at: new Date().toISOString() })] });
-    await store.keepTexts([...store.snapshot.items.keys()].map((id) => ({ id, html: "x", words: 1 })));
+    await store.ingest({
+      seq: 5,
+      more: false,
+      items: [
+        old,
+        item({ id: crypto.randomUUID(), state: "finished", at: new Date().toISOString() }),
+      ],
+    });
+    await store.keepTexts(
+      [...store.snapshot.items.keys()].map((id) => ({ id, html: "x", words: 1 })),
+    );
     expect(store.unneeded()).toEqual([old.id]);
   });
 });
 
-it("tries again later, and later still", () => expect([1, 2, 3, 30].map(backoff)).toEqual([1000, 2000, 4000, 300_000]));
+it("tries again later, and later still", () =>
+  expect([1, 2, 3, 30].map(backoff)).toEqual([1000, 2000, 4000, 300_000]));
 
 it("a session that is over is said, not tried again for ever", async () => {
   const store = await opened();
   const onAuth = vi.fn();
   const later = vi.fn();
-  const engine = new Sync(store, { ...server.transport, changes: () => Promise.reject(new TransportError("auth", "over")) }, { onAuth, later });
+  const engine = new Sync(
+    store,
+    { ...server.transport, changes: () => Promise.reject(new TransportError("auth", "over")) },
+    { onAuth, later },
+  );
   expect(await engine.kick()).toBe(false);
   expect(onAuth).toHaveBeenCalledOnce();
   expect(later).not.toHaveBeenCalled();

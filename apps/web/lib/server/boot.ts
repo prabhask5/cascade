@@ -17,10 +17,7 @@ export async function boot(): Promise<void> {
       );
     }
   } catch (err) {
-    console.error(
-      "[boot] could not apply RESET_PIN:",
-      err instanceof Error ? err.message : err,
-    );
+    console.error("[boot] could not apply RESET_PIN:", err instanceof Error ? err.message : err);
   }
   // Beside the server starting, not before it: a slow database must not hold up the health check.
   void migrateOnBoot();
