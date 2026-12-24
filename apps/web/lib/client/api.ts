@@ -77,6 +77,8 @@ export async function call<T>(method: Method, path: string, body?: unknown): Pro
   try {
     return await ask<T>(method, path, body, access_token);
   } catch (error) {
+    // A wrong PIN is no ended session: sent once more, it would count as two wrong ones.
+    if (path === "/auth/pin/change") throw error;
     if (!(error instanceof Refused && error.code === "unauthorized")) throw error;
     forgetSession();
     return ask<T>(method, path, body, (await currentSession()).access_token);

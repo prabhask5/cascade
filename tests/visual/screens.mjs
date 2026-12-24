@@ -206,7 +206,7 @@ export const SCREENS = [
       // Keys are not shown as they are typed; the board shows the beginning of one.
       await p
         .getByLabel("Anon key")
-        .evaluate((/** @type {HTMLInputElement} */ e) => (e.type = "text"));
+        .evaluate((/** @type {HTMLInputElement} */ e) => e.classList.remove("hidden-letters"));
       await p.getByLabel("Anon key").fill("eyJhbGciOi…");
       await p.getByLabel("Service role key").focus();
       await p.waitForTimeout(300);

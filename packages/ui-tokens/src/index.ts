@@ -9,6 +9,8 @@ export type Motion = keyof typeof tokens.motion;
 const themed = (theme: Theme): string[] => [
   ...Object.entries(tokens.color).map(([name, value]) => `--${name}: ${value[theme]};`),
   `--art: ${tokens.art[theme]};`,
+  // Pictures of formulas are black on nothing.
+  `--ink-art: ${theme === "day" ? "none" : "invert(0.9)"};`,
   `color-scheme: ${theme === "day" ? "light" : "dark"};`,
 ];
 const block = (selector: string, lines: string[], indent = ""): string =>

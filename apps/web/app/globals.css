@@ -214,6 +214,8 @@ img {
   justify-content: center;
 }
 .act {
+  flex: none;
+  white-space: nowrap;
   height: 44px;
   padding: 0 18px;
   border-radius: 14px;
@@ -1170,10 +1172,7 @@ main {
   display: inline-block;
   border-radius: 0;
   vertical-align: middle;
-  filter: none;
-}
-[data-theme="night"] .prose img.math {
-  filter: invert(0.9);
+  filter: var(--ink-art);
 }
 .prose figure {
   margin: 22px 0;
@@ -1271,10 +1270,7 @@ main {
   top: calc(max(var(--top), 9px) + 7px);
   font-size: 32px;
   line-height: 36px;
-  color: #25243f;
-}
-[data-theme="night"] .listen-name {
-  color: var(--ink);
+  color: light-dark(#25243f, var(--ink));
 }
 .listen-sheet {
   position: relative;
@@ -2355,6 +2351,9 @@ main {
   padding-left: 2px;
   font-size: 16px;
 }
+.fields .hidden-letters {
+  -webkit-text-security: disc;
+}
 .fields small {
   font-size: 14px;
   line-height: 19px;
@@ -2386,6 +2385,16 @@ main {
   background: var(--deep);
   color: var(--on-deep);
   font: 400 20px var(--font-name);
+}
+.pin-go {
+  display: flex;
+  gap: 10px;
+}
+.pin-go .round {
+  flex: none;
+  width: 56px;
+  background: var(--sheet);
+  color: var(--ink);
 }
 .sql {
   display: grid;
@@ -2522,10 +2531,7 @@ main {
 }
 .signin {
   overflow: hidden;
-  background: #e4eafb;
-}
-[data-theme="night"] .signin {
-  background: #202140;
+  background: light-dark(#e4eafb, #202140);
 }
 .signin-sea {
   position: absolute;
@@ -2572,26 +2578,12 @@ main {
   margin: 0 auto;
   position: relative;
 }
-.pin label {
-  display: grid;
-  justify-items: center;
-  font-weight: 600;
-  font-size: 16px;
-  text-align: center;
-}
-.pin input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-  pointer-events: none;
-}
 .dots {
   display: flex;
   gap: 12px;
   height: 22px;
   align-items: center;
-  margin-top: 12px;
+  margin: 8px 0 20px;
 }
 .dots i {
   width: 15px;
@@ -2607,11 +2599,17 @@ main {
   scale: 1.2;
 }
 .pin-says {
-  min-height: 21px;
-  margin: 6px 0 8px;
-  font-size: 14px;
+  min-height: 42px;
+  display: grid;
+  place-items: center;
   font-weight: 600;
+  font-size: 16px;
+  line-height: 21px;
   text-align: center;
+  text-wrap: balance;
+}
+.pin-says[data-trouble] {
+  color: light-dark(#7c1f2a, #f7b4a8);
 }
 .keys {
   display: grid;
@@ -2629,9 +2627,13 @@ main {
   justify-content: center;
   box-shadow: 0 2px 3px rgba(37, 36, 63, 0.08);
 }
-.keys button[data-go] {
-  background: var(--deep);
-  color: var(--on-deep);
+.keys button[data-word] {
+  background: none;
+  box-shadow: none;
+  font: 600 16px var(--font-ui);
+}
+.keys button[data-word]:disabled {
+  opacity: 0.45;
 }
 .desk-strip {
   display: none;
@@ -2887,10 +2889,10 @@ main {
     color: var(--on-deep);
     --ink: var(--on-deep);
     --desk-play: #f5e8b2;
-    --rose: #f1c4cc;
-    --but: #f5e8b2;
-    --aqua: #b2dfde;
-    --lil: #d3c4ec;
+    --rose: light-dark(#f1c4cc, #663e50);
+    --but: light-dark(#f5e8b2, #5e5232);
+    --aqua: light-dark(#b2dfde, #2b5458);
+    --lil: light-dark(#d3c4ec, #4b3f70);
     --peri: #b9c8f1;
     --apr: #f7d1b0;
     --pis: #c8e1bf;
@@ -2900,12 +2902,6 @@ main {
     gap: 22px;
     padding: 0 26px 0 16px;
     box-shadow: var(--card-shadow);
-  }
-  [data-theme="night"] .desk-player {
-    --rose: #663e50;
-    --but: #5e5232;
-    --aqua: #2b5458;
-    --lil: #4b3f70;
   }
   .desk-name {
     width: 220px;

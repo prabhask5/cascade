@@ -62,6 +62,10 @@ export default defineConfig({
       name: "chromium-desktop",
       use: { ...devices["Desktop Chrome"], ...chromium, viewport: { width: 1280, height: 800 } },
     },
+    {
+      name: "firefox-desktop",
+      use: { ...devices["Desktop Firefox"], viewport: { width: 1280, height: 800 } },
+    },
   ],
   webServer: servers(PORT, "data"),
 });

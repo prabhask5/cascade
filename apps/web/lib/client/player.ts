@@ -98,7 +98,10 @@ export class Player {
         this.live.set({
           playing: false,
           waiting: false,
-          trouble: "It could not be played. Try again when there is signal.",
+          // From this device it is the sound that stopped: its speaker went away, for one.
+          trouble: audio.src.startsWith("blob:")
+            ? "The sound stopped. Press play to go on."
+            : "It could not be played. Try again when there is signal.",
         });
     });
     this.controls();

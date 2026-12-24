@@ -9,11 +9,11 @@ import type {
 } from "@cascade/shared/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ask, call, forgetSession } from "@/lib/client/api";
-import { deviceName, installed } from "@/lib/client/device";
+import { deviceName, installed, note } from "@/lib/client/device";
 import { forgetDevice } from "@/lib/client/app";
 import { EASE, move } from "@/lib/motion";
-import { Boat, Edge, Icon } from "./paper";
-import { PinPad } from "./pin-pad";
+import { Boat, Edge, Icon, Round } from "./paper";
+import { PinPad, PinSays } from "./pin-pad";
 
 type Fields = {
   supabase_url: string;
@@ -203,7 +203,13 @@ function Connect({
   go: () => Promise<void>;
 }) {
   const [fields, setFields] = useState(EMPTY);
-  const [checks, setChecks] = useState<ConnectResponse["checks"]>([]);
+  // What was found, and what the fields held when it was asked: it says nothing of a value that
+  // was typed or pasted since.
+  const [tried, setTried] = useState<{ fields: Fields; checks: ConnectResponse["checks"] }>({
+    fields: EMPTY,
+    checks: [],
+  });
+  const turn = useRef(0);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const fixed: Record<keyof Fields, boolean> = {
@@ -214,17 +220,20 @@ function Connect({
   };
   const given = () =>
     Object.fromEntries(Object.entries(fields).filter(([, v]) => v.trim())) as Partial<Fields>;
-  const send = (check_only: boolean) =>
-    ask<ConnectResponse>("POST", "/setup/connect", {
+  const send = async (check_only: boolean) => {
+    const mine = ++turn.current;
+    const answer = await ask<ConnectResponse>("POST", "/setup/connect", {
       ...given(),
       ...(check_only ? { check_only } : {}),
     });
-  const left = () => {
+    if (mine === turn.current) setTried({ fields, checks: answer.checks });
+    return answer;
+  };
+  const left = (e: React.FocusEvent<HTMLInputElement>) => {
+    // Another window came to the front, to copy the next key: the field itself was not left.
+    if (document.activeElement === e.target) return;
     if (!fields.supabase_url.trim() && !fixed.supabase_url) return;
-    send(true).then(
-      (r) => setChecks(r.checks),
-      () => {},
-    );
+    send(true).catch(() => {});
   };
   return (
     <Page art="f-tale2" colour="aqua" step="Step 1 of 3" title="Connect your Supabase">
@@ -242,7 +251,6 @@ function Connect({
           setSaid(null);
           send(false)
             .then(async (r) => {
-              setChecks(r.checks);
               if (r.ok) return go();
               setSaid(r.checks.find((c) => !c.ok)?.message ?? "It does not work yet.");
             })
@@ -251,8 +259,9 @@ function Connect({
         }}
       >
         {FIELDS.map(([name, label, placeholder, ids]) => {
-          const mine = checks.filter((c) => ids.includes(c.id));
-          const filled = fields[name].trim() !== "" || fixed[name];
+          const mine = tried.checks.filter((c) => ids.includes(c.id));
+          const filled =
+            fixed[name] || (fields[name].trim() !== "" && fields[name] === tried.fields[name]);
           const bad = filled ? mine.find((c) => !c.ok) : undefined;
           const good = filled && mine.length > 0 && !bad;
           return (
@@ -260,7 +269,10 @@ function Connect({
               {label}
               <span data-bad={bad ? "" : undefined}>
                 <input
-                  type={name === "supabase_url" ? "url" : "password"}
+                  // Never a password field: a browser would fill it, and offer to keep it.
+                  type={name === "supabase_url" ? "url" : "text"}
+                  className={name === "supabase_url" ? undefined : "hidden-letters"}
+                  autoCorrect="off"
                   placeholder={fixed[name] ? "Set by the server" : placeholder}
                   disabled={fixed[name]}
                   value={fields[name]}
@@ -296,51 +308,79 @@ function Connect({
 
 function ChoosePin({ done }: { done: () => Promise<void> }) {
   const [first, setFirst] = useState<string | null>(null);
+  const [pin, setPin] = useState("");
   const [trouble, setTrouble] = useState<string | null>(null);
+  const [wrong, setWrong] = useState(0);
   const [busy, setBusy] = useState(false);
+  const again = first !== null;
+  const start = (said: string | null) => {
+    setFirst(null);
+    setPin("");
+    setTrouble(said);
+    if (said) setWrong((n) => n + 1);
+  };
+  const send = async (value: string) => {
+    if (busy) return;
+    if (!again) {
+      setFirst(value);
+      setPin("");
+      return setTrouble(null);
+    }
+    if (value !== first) return start("Those didn’t match. Start again.");
+    setBusy(true);
+    try {
+      await ask("POST", "/setup/pin", { pin: value, confirm: value });
+      await ask("POST", "/auth/pin", {
+        pin: value,
+        device: { name: deviceName(), kind: installed() ? "pwa" : "web" },
+      });
+      note("pin-length", value.length);
+      forgetSession();
+      await forgetDevice();
+      await done();
+    } catch (error) {
+      start((error as Error).message);
+      setBusy(false);
+    }
+  };
   return (
     <Page
       art="b-scp"
       colour="aqua"
       step="Step 2 of 3"
-      title={first ? "Once more" : "Choose a PIN"}
+      title={again ? "Enter it again" : "Choose a PIN"}
       sheet={130}
     >
+      <PinSays trouble={trouble}>
+        {again ? "Just to be sure." : "6 to 12 digits. It opens Cascade on every device."}
+      </PinSays>
       <PinPad
-        key={first ? "again" : "first"}
-        label={
-          first ? "The same digits again" : "6 to 12 digits. It opens Cascade on every device."
-        }
-        trouble={trouble}
-        busy={busy}
-        length={first ? first.length : null}
-        done={async (pin) => {
-          if (!first) {
-            setTrouble(null);
-            return setFirst(pin);
-          }
-          if (pin !== first) {
-            setFirst(null);
-            return setTrouble("Those two were not the same. Choose again.");
-          }
-          setBusy(true);
-          try {
-            await ask("POST", "/setup/pin", { pin: first, confirm: pin });
-            await ask("POST", "/auth/pin", {
-              pin: first,
-              device: { name: deviceName(), kind: installed() ? "pwa" : "web" },
-            });
-            forgetSession();
-            await forgetDevice();
-            await done();
-          } catch (error) {
-            setTrouble((error as Error).message);
-            setFirst(null);
-          } finally {
-            setBusy(false);
-          }
+        label={again ? "The same PIN again" : "New PIN"}
+        value={pin}
+        change={(value) => {
+          setPin(value);
+          setTrouble(null);
         }}
+        send={(value) => void send(value)}
+        busy={busy}
+        wrong={wrong}
       />
+      <div className="setup-go pin-go">
+        {again && (
+          <Round
+            label="Back"
+            size={56}
+            bg="var(--sheet)"
+            disabled={busy}
+            onClick={() => start(null)}
+          >
+            <Icon name="back" />
+          </Round>
+        )}
+        <button type="button" disabled={pin.length < 6 || busy} onClick={() => void send(pin)}>
+          {again ? "Set the PIN" : "Continue"}
+        </button>
+      </div>
     </Page>
   );
 }

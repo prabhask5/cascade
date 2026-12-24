@@ -202,8 +202,8 @@ export function PlayerSheet() {
                 </>
               ) : (
                 <>
-                  {trouble && !signal ? trouble : "Not on this phone."}
-                  {signal && (
+                  {trouble ?? "Not on this phone."}
+                  {signal && !download && (
                     <button type="button" onClick={() => shelf.get(episode.number)}>
                       Download
                     </button>
