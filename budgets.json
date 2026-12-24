@@ -9,7 +9,7 @@
     "tapToReadableMs": 460
   },
   "frames": {
-    "scrollP95Ms": 8.3,
+    "scrollP95Ms": 34,
     "longTaskMs": 50
   },
   "layout": {

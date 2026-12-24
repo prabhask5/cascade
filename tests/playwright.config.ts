@@ -2,11 +2,11 @@ import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 const here = import.meta.dirname;
-const PORT = Number(process.env.E2E_PORT ?? 3100);
+export const PORT = Number(process.env.E2E_PORT ?? 3100);
 const INTERNET = Number(process.env.INTERNET_PORT ?? 3190);
-export const URL_ = `http://127.0.0.1:${PORT}`;
+const URL_ = `http://127.0.0.1:${PORT}`;
 /** The production build, against the local stack and a pretend internet (support/internet.ts). */
-export const servers = [
+export const servers = (port: number, data: string) => [
   {
     command: `node ${path.join(here, "support/internet.ts")} ${INTERNET}`,
     url: `http://127.0.0.1:${INTERNET}/control/up?host=none`,
@@ -14,13 +14,13 @@ export const servers = [
     timeout: 30_000,
   },
   {
-    command: `node ${path.join(here, "e2e/support/serve-standalone.mjs")} ${PORT}`,
+    command: `node ${path.join(here, "e2e/support/serve-standalone.mjs")} ${port}`,
     cwd: path.resolve(here, ".."),
-    url: `${URL_}/api/v1/health`,
+    url: `http://127.0.0.1:${port}/api/v1/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     env: {
-      CASCADE_DATA_DIR: path.join(here, ".tmp/data"),
+      CASCADE_DATA_DIR: path.join(here, ".tmp", data),
       CASCADE_TEST_INTERNET: `http://127.0.0.1:${INTERNET}`,
     },
   },
@@ -63,5 +63,5 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], ...chromium, viewport: { width: 1280, height: 800 } },
     },
   ],
-  webServer: servers,
+  webServer: servers(PORT, "data"),
 });

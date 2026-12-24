@@ -168,7 +168,12 @@ function Page({
         } as React.CSSProperties
       }
     >
-      <img className="art setup-art" src={`/board/${art}.webp`} alt="" />
+      <img
+        className="art setup-art"
+        src={`/board/${art}.webp`}
+        alt=""
+        style={art === "f-feed1" ? { objectPosition: "50% 60%" } : undefined}
+      />
       <div className="setup-sheet" ref={box}>
         <Edge seed={art === "f-feed1" ? 5 : 4} parts={2} fill="var(--tint)" />
         <div>

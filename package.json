@@ -62,7 +62,8 @@
           "tests/*.config.ts",
           "tests/visual/screens.mjs",
           "tests/e2e/support/*.{ts,mjs}",
-          "tests/db/support/*.ts"
+          "tests/db/support/*.ts",
+          "tests/visual/screens.d.mts"
         ],
         "project": [
           "scripts/**",

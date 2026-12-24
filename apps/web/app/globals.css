@@ -2334,6 +2334,7 @@ main {
   flex: 1;
 }
 .fields label {
+  line-height: normal;
   display: grid;
   gap: 6px;
   font-weight: 600;
@@ -2351,6 +2352,7 @@ main {
   background: var(--apr);
 }
 .fields input {
+  padding-left: 2px;
   font-size: 16px;
 }
 .fields small {
@@ -2442,6 +2444,8 @@ main {
   font: 400 19px/23px var(--font-name);
 }
 .likes span {
+  line-height: 17px;
+  white-space: nowrap;
   font-weight: 500;
   font-size: 14px;
   color: var(--soft);

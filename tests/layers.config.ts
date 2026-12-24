@@ -1,6 +1,6 @@
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-import { chromium, servers, URL_ } from "./playwright.config.ts";
+import { chromium, PORT, servers } from "./playwright.config.ts";
 
 const here = import.meta.dirname;
 /** The layers beside the end-to-end tests: the comparison with the board, and the measures of speed. */
@@ -11,7 +11,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: "list",
   timeout: 60_000,
-  use: { baseURL: URL_ },
+  use: { baseURL: `http://127.0.0.1:${PORT + 5}` },
   projects: [
     // Chromium drew the pictures of the board, so it draws the app beside them.
     {
@@ -49,5 +49,6 @@ export default defineConfig({
       },
     },
   ],
-  webServer: servers,
+  // A server of their own, which nobody sets up.
+  webServer: servers(PORT + 5, "layers"),
 });

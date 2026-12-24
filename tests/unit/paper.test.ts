@@ -23,8 +23,10 @@ describe("the cut edges", () => {
   });
   it("stay within their height, for any number", () => {
     for (let seed = 0; seed < 60; seed++)
-      for (const y of numbers(wave(seed, 44, 390, 3)).filter((_, i) => i % 2 === 1))
-        ({ expect(y).toBeGreaterThanOrEqual(0); expect(y).toBeLessThanOrEqual(44)); }
+      for (const y of numbers(wave(seed, 44, 390, 3)).filter((_, i) => i % 2 === 1)) {
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(y).toBeLessThanOrEqual(44);
+      }
   });
   it("close into a sheet", () => expect(sheetPath(4, 30)).toMatch(/ L390 30 L0 30Z$/));
   it("repeat, so that water can slide for ever by one period", () => {
@@ -56,8 +58,10 @@ describe("the river", () => {
   });
   it("draws nothing out of its box", () => {
     for (const r of [LARGE, small(84), small(150, 20)])
-      for (const [i, n] of numbers(stretch(r, 0, 1)).entries())
-        ({ expect(n).toBeGreaterThanOrEqual(0); expect(n).toBeLessThanOrEqual(i % 2 ? r.height : r.width)); }
+      for (const [i, n] of numbers(stretch(r, 0, 1)).entries()) {
+        expect(n).toBeGreaterThanOrEqual(0);
+        expect(n).toBeLessThanOrEqual(i % 2 ? r.height : r.width);
+      }
   });
 });
 
@@ -84,5 +88,8 @@ describe("the art maker", () => {
 it("chance from a name is the same every time", () => {
   const draw = () => Array.from({ length: 5 }, random(hash("Blood Falls")));
   expect(draw()).toEqual(draw());
-  for (const n of draw()) ({ expect(n).toBeGreaterThanOrEqual(0); expect(n).toBeLessThan(1)); }
+  for (const n of draw()) {
+    expect(n).toBeGreaterThanOrEqual(0);
+    expect(n).toBeLessThan(1);
+  }
 });

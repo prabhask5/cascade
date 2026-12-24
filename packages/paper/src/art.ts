@@ -161,7 +161,7 @@ export async function cutPaperGently(
   for (;;) {
     const { done, value } = work.next();
     if (done) return value;
-    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setTimeout(resolve, 0));
   }
 }
 
