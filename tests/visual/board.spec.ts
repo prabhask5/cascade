@@ -17,6 +17,17 @@ const MOST = 0.01;
 const PUBLIC = path.join(import.meta.dirname, "../../apps/web/public");
 const TYPES = { html: "text/html", css: "text/css", webp: "image/webp", woff2: "font/woff2" };
 
+/** Every letter and picture is there, however slow the machine is. */
+const settled = (page: Page) =>
+  page.evaluate(async () => {
+    const letters = ["400 16px Caprasimo", "400 16px Newsreader", "500 16px Inter"];
+    await Promise.all(letters.map((l) => document.fonts.load(l)));
+    await document.fonts.ready;
+    const seen = [...document.images].filter((i) => i.getBoundingClientRect().top < innerHeight);
+    await Promise.all(seen.map((i) => i.decode().catch(() => {})));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  });
+
 /** The board's page of this screen, as this browser draws it. */
 async function drawn(page: Page, name: string): Promise<Buffer> {
   await page.route("http://board.test/**", (route) => {
@@ -31,8 +42,7 @@ async function drawn(page: Page, name: string): Promise<Buffer> {
       : route.fulfill({ status: 404 });
   });
   await page.goto(`http://board.test/board/${name}.html`);
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(300);
+  await settled(page);
   return page.screenshot({ caret: "hide" });
 }
 
@@ -41,7 +51,7 @@ async function difference(
   ref: Buffer,
   shot: Buffer,
   without: readonly (readonly number[])[],
-): Promise<number> {
+): Promise<{ part: number; where: string }> {
   return page.evaluate(
     async ([a, b, off, holes]) => {
       const pixels = async (data: string) => {
@@ -54,7 +64,8 @@ async function difference(
         return pen.getImageData(0, 0, image.width, image.height);
       };
       const [one, two] = [await pixels(a), await pixels(b)];
-      if (one.width !== two.width || one.height !== two.height) return 1;
+      if (one.width !== two.width || one.height !== two.height)
+        return { part: 1, where: `${two.width} by ${two.height}` };
       const near = (x: number, y: number) => {
         const i = (y * one.width + x) * 4;
         for (let dy = -1; dy <= 1; dy++)
@@ -71,6 +82,7 @@ async function difference(
       };
       let differ = 0;
       let all = 0;
+      const rows = new Map<number, number>();
       for (let y = 0; y < one.height; y++)
         for (let x = 0; x < one.width; x++) {
           if (
@@ -80,9 +92,12 @@ async function difference(
           )
             continue;
           all++;
-          if (!near(x, y)) differ++;
+          if (near(x, y)) continue;
+          differ++;
+          rows.set(y - (y % 20), (rows.get(y - (y % 20)) ?? 0) + 1);
         }
-      return differ / all;
+      const where = [...rows].filter(([, n]) => n > 40).map(([y, n]) => `${y}: ${n}`);
+      return { part: differ / all, where: where.join(", ") };
     },
     [ref.toString("base64"), shot.toString("base64"), OFF, without.map((w) => [...w])] as const,
   );
@@ -112,6 +127,7 @@ for (const screen of SCREENS)
     await page.waitForTimeout(1200);
     await screen.go?.(page);
     await page.waitForTimeout(900);
+    await settled(page);
     const shot = await page.screenshot({ caret: "hide" });
     await info.attach(screen.name, { body: shot, contentType: "image/png" });
     // A page of its own to compare in: this one's policy lets nothing in from outside.
@@ -123,8 +139,8 @@ for (const screen of SCREENS)
     const board = await drawn(bench, screen.name);
     await info.attach(`${screen.name}, the board`, { body: board, contentType: "image/png" });
     await bench.goto("about:blank");
-    const differs = await difference(bench, board, shot, screen.without ?? []);
+    const { part: differs, where } = await difference(bench, board, shot, screen.without ?? []);
     await bench.close();
     console.info(`${screen.name}: ${(differs * 100).toFixed(2)}% differs`);
-    expect(differs).toBeLessThan(MOST);
+    expect(differs, `points that differ, by height: ${where}`).toBeLessThan(MOST);
   });
