@@ -3,8 +3,15 @@ import { defineConfig, devices } from "@playwright/test";
 import { chromium, PORT, servers } from "./playwright.config.ts";
 
 const here = import.meta.dirname;
-/** The whole browser, without a window: Playwright's small one spaces letters in another way. */
-const whole = "launchOptions" in chromium ? chromium : { channel: "chromium" };
+/**
+ * The whole browser, without a window: Playwright's small one spaces letters in another way. Letters
+ * are smoothed in greys, also where the system would do it in colours on some of the page's layers.
+ */
+const args = ["--disable-lcd-text", "--font-render-hinting=none"];
+const whole =
+  "launchOptions" in chromium
+    ? { launchOptions: { ...chromium.launchOptions, args } }
+    : { channel: "chromium", launchOptions: { args } };
 /** The layers beside the end-to-end tests: the comparison with the board, and the measures of speed. */
 export default defineConfig({
   outputDir: path.join(here, "test-results"),
