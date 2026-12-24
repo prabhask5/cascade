@@ -1,0 +1,69 @@
+// What a note does, on the device. The same rules are in Postgres (0002_sync.sql,
+// cr_apply_note); a parity test runs both over the same notes and holds them together.
+import type { Item, Listen, Note, Settings } from "@cascade/shared/api";
+
+const when = (at: string) => (at === "-infinity" ? -Infinity : Date.parse(at));
+
+/** The item after a note about it. The same object when nothing changes. */
+export function applyToItem(item: Item, note: Note): Item {
+  switch (note.kind) {
+    case "place": {
+      const place = Math.max(item.place, Math.min(1, Math.max(0, note.place)));
+      return place === item.place ? item : { ...item, place };
+    }
+    case "undo":
+      if (when(item.at) > when(note.at)) return item;
+      return {
+        ...item,
+        state: note.state,
+        kept: note.kept ?? item.kept,
+        at: note.at,
+        finished_at: note.state === "finished" ? (item.finished_at ?? note.at) : null,
+      };
+    case "done":
+      return item.state === "finished" ? item : { ...item, state: "finished", place: 1, at: note.at, finished_at: note.at };
+    case "keep":
+      return item.kept === note.kept ? item : { ...item, kept: note.kept };
+    case "open":
+    case "later":
+    case "remove":
+      if (item.state === "finished" || when(item.at) > when(note.at)) return item;
+      if (note.kind === "open" && item.state !== "table") return item;
+      return { ...item, state: note.kind === "remove" ? "removed" : note.kind, at: note.at, finished_at: null };
+    default:
+      return item;
+  }
+}
+
+export const unheard = (number: number): Listen => ({
+  number, second: 0, furthest: 0, duration: null, heard: false, heard_at: null, on_list: false, list_order: null, at: "-infinity", device: null,
+});
+
+export function applyToListen(listen: Listen, note: Note): Listen {
+  switch (note.kind) {
+    case "listen":
+      if (when(listen.at) > when(note.at)) return listen;
+      return {
+        ...listen,
+        second: note.second,
+        furthest: Math.max(listen.furthest, note.second),
+        duration: note.duration ?? listen.duration,
+        device: note.device ?? null,
+        at: note.at,
+      };
+    case "heard":
+      return note.heard
+        ? { ...listen, heard: true, heard_at: note.at, at: when(listen.at) > when(note.at) ? listen.at : note.at }
+        : { ...listen, heard: false, heard_at: null, second: 0, furthest: 0, at: when(listen.at) > when(note.at) ? listen.at : note.at };
+    case "list":
+      return { ...listen, on_list: note.on, list_order: note.order ?? listen.list_order };
+    default:
+      return listen;
+  }
+}
+
+export const DEFAULTS: Settings = {
+  theme: "system", text_size: 19, speed: 1, widths: { wiki: 34, scp: 22, tale: 20, feed: 24 },
+};
+export const applyToSettings = (settings: Settings, note: Note): Settings =>
+  note.kind === "settings" ? { ...settings, ...note.changes } : settings;
