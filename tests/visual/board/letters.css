@@ -1,0 +1,15 @@
+/* The letters of the board, from the app's own files. */
+@font-face {
+  font-family: Caprasimo;
+  src: url("/fonts/caprasimo.woff2") format("woff2");
+}
+@font-face {
+  font-family: Newsreader;
+  src: url("/fonts/newsreader.woff2") format("woff2");
+  font-weight: 200 800;
+}
+@font-face {
+  font-family: Inter;
+  src: url("/fonts/inter.woff2") format("woff2");
+  font-weight: 100 900;
+}

@@ -1,7 +1,7 @@
-// Every screen beside the picture of it on the board the app was drawn on. The pictures in
-// ./board are the board's own, drawn by the same browser; a change to the look is a change to
-// the board first.
-import { readFileSync } from "node:fs";
+// Every screen beside its page on the board the app was drawn on. ./board holds the board's own
+// pages, drawn here by the same browser on the same machine, so that what differs is the app and
+// not how letters are smoothed; a change to the look is a change to the board first.
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { SCREENS } from "./screens.mjs";
@@ -11,15 +11,34 @@ const OFF = 32;
 /** The most that may differ, of all the points that are compared. */
 const MOST = 0.015;
 
+const PUBLIC = path.join(import.meta.dirname, "../../apps/web/public");
+const TYPES = { html: "text/html", css: "text/css", webp: "image/webp", woff2: "font/woff2" };
+
+/** The board's page of this screen, as this browser draws it. */
+async function drawn(page: Page, name: string): Promise<Buffer> {
+  await page.route("http://board.test/**", (route) => {
+    const { pathname } = new URL(route.request().url());
+    const file = [
+      path.join(import.meta.dirname, pathname.slice(1)),
+      path.join(PUBLIC, pathname.slice(1)),
+    ].find(existsSync);
+    const type = TYPES[path.extname(pathname).slice(1) as keyof typeof TYPES];
+    return file
+      ? route.fulfill({ body: readFileSync(file), contentType: type })
+      : route.fulfill({ status: 404 });
+  });
+  await page.goto(`http://board.test/board/${name}.html`);
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(300);
+  return page.screenshot({ caret: "hide" });
+}
+
 async function difference(
   page: Page,
-  name: string,
+  ref: Buffer,
   shot: Buffer,
   without: readonly (readonly number[])[],
 ): Promise<number> {
-  const board = readFileSync(path.join(import.meta.dirname, "board", `${name}.png`)).toString(
-    "base64",
-  );
   return page.evaluate(
     async ([a, b, off, holes]) => {
       const pixels = async (data: string) => {
@@ -52,7 +71,7 @@ async function difference(
         }
       return differ / all;
     },
-    [board, shot.toString("base64"), OFF, without.map((w) => [...w])] as const,
+    [ref.toString("base64"), shot.toString("base64"), OFF, without.map((w) => [...w])] as const,
   );
 }
 
@@ -83,8 +102,15 @@ for (const screen of SCREENS)
     const shot = await page.screenshot({ caret: "hide" });
     await info.attach(screen.name, { body: shot, contentType: "image/png" });
     // A page of its own to compare in: this one's policy lets nothing in from outside.
-    const bench = await browser.newPage();
-    const differs = await difference(bench, screen.name, shot, screen.without ?? []);
+    const bench = await browser.newPage({
+      viewport: page.viewportSize(),
+      deviceScaleFactor: 1,
+      isMobile: false,
+    });
+    const board = await drawn(bench, screen.name);
+    await info.attach(`${screen.name}, the board`, { body: board, contentType: "image/png" });
+    await bench.goto("about:blank");
+    const differs = await difference(bench, board, shot, screen.without ?? []);
     await bench.close();
     console.info(`${screen.name}: ${(differs * 100).toFixed(2)}% differs`);
     expect(differs).toBeLessThan(MOST);
