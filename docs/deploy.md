@@ -28,7 +28,7 @@ Tables are updated when the container starts, if you gave it a way in. If you di
 
 ## Backing up
 
-- `config.json` and `secret` in `/data`: your keys, encrypted, and what opens them. The rest of `/data` can be fetched again.
+- `config.json` and `secret` in `/data`: your keys, encrypted, and what opens them. Without `sessions.json` every browser signs in once more; the rest of `/data` can be fetched again.
 - Your Supabase's database, as you already do.
 - **Sources → In and out** gives one file with everything you have read, kept and heard, which can be imported into another Cascade.
 
