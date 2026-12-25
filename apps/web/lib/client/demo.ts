@@ -32,7 +32,7 @@ const SAMPLES: Sample[] = [
     "Wikipedia",
     "A glacier in Antarctica that pours out rust-red water.",
     6,
-    "b-wiki",
+    "f-wiki",
     "<p>At the edge of Taylor Glacier, in one of the driest valleys on Earth, a slow red stream runs out of the ice and stains it all the way down to the lake below.</p><p>The geologist Griffith Taylor found it in 1911, and the colour was first put down to red algae. It is iron. Salty water trapped under the glacier carries it dissolved, and it rusts the moment it meets the air.</p><h2>Life without light</h2><p>That water has been sealed away for more than a million years.</p>",
   ],
   [
@@ -140,12 +140,17 @@ const episode = (
   url: "https://www.thisamericanlife.org/",
 });
 const EPISODES = [
-  episode(904, "There’s a Word for That", 53, 2026, [
-    { title: "Prologue", minutes: 6 },
-    { title: "Act One: Grandmother Tongue", minutes: 24 },
-    { title: "Act Two: Homo se Dice?", minutes: 12 },
-    { title: "Act Three: The Details Are Left Up to the Reader", minutes: 11 },
-  ]),
+  {
+    ...episode(904, "There’s a Word for That", 53, 2026, [
+      { title: "Prologue", minutes: 6 },
+      { title: "Act One: Grandmother Tongue", minutes: 24 },
+      { title: "Act Two: Homo se Dice?", minutes: 12 },
+      { title: "Act Three: The Details Are Left Up to the Reader", minutes: 11 },
+    ]),
+    aired: "2026-12-18",
+    summary:
+      "Stories about the words we have, the ones we borrow, and the moments when none of them is right. A family invents a language at the dinner table, and a man looks for the one word his father never said.",
+  },
   episode(550, "Three Miles", 46, 2015),
   episode(513, "129 Cars", 60, 2013),
   episode(355, "The Giant Pool of Money", 59, 2008),

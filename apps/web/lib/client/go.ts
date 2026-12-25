@@ -36,11 +36,13 @@ export function open(app: App, layer: Layer): void {
 }
 /** One step back at a time: a second touch while a layer is leaving must not leave the app. */
 let leavingNow = false;
-/** Takes the top layer away, as Back does. */
-export function close(): void {
+let after: (() => void) | undefined;
+/** Takes the top layer away, as Back does; or several, and does something when they are gone. */
+export function close(count?: unknown, then?: () => void): void {
   if (leavingNow) return;
   leavingNow = true;
-  history.back();
+  after = then;
+  history.go(typeof count === "number" ? -count : -1);
 }
 
 /** Follows the browser's history. */
@@ -58,6 +60,8 @@ export function followHistory(app: App): () => void {
     // A layer opened forward again has lost what it showed: it stays closed.
     app.view.set({ layers: app.view.value.layers.filter((l) => next.includes(l)) });
     leavingNow = false;
+    after?.();
+    after = undefined;
   };
   const listener = (event: PopStateEvent) => void moved(event);
   addEventListener("popstate", listener);

@@ -1,7 +1,7 @@
 /** How the board cuts the pictures of its samples, which the demo shows. */
 export const CUTS: ReadonlyMap<string, { height: number; position: string }> = new Map(
   [
-    ["b-wiki", 118, 40],
+    ["f-wiki", 118, 31.6],
     ["b-scp", 84, 60],
     ["f-tale1", 150, 40],
     ["f-emu", 96, 50],

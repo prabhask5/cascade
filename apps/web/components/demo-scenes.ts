@@ -36,6 +36,13 @@ const cardOf = (title: string) =>
   [...document.querySelectorAll<HTMLElement>(".tab[data-on] .card")].find(
     (c) => c.querySelector(".card-title")?.textContent === title,
   ) as HTMLElement;
+/** Four stories in Saved, one of them read. */
+const shelve = async (s: Stage) => {
+  for (const t of ["Blood Falls", "Quiet Days", "Toynbee tiles", "SCP-1389"])
+    s.app.act({ kind: "keep", item: titled(s.app, t).id, kept: true });
+  s.app.act({ kind: "done", item: titled(s.app, "Toynbee tiles").id });
+  s.app.view.set({ toast: null, tab: "saved", shelf: "saved" });
+};
 const openCard = async (s: Stage, title: string) => {
   await s.see(".card");
   cardOf(title).querySelector<HTMLElement>(".card-open")?.click();
@@ -403,10 +410,10 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
         },
       },
       {
-        name: "Kept for later",
+        name: "Saved, from its menu: it leaves Browse",
         play: async (s) => {
           await s.see(".card");
-          s.app.later(titled(s.app, "Blood Falls").id);
+          s.app.save(titled(s.app, "Blood Falls").id);
         },
       },
       {
@@ -555,11 +562,33 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
         },
       },
       {
-        name: "Keep it, from inside",
+        name: "Saved with one touch",
+        says: "A ribbon drops over the picture",
+        play: async (s) => {
+          await openCard(s, "Blood Falls");
+          await s.wait(900);
+          await s.press(".bookmark");
+        },
+      },
+      {
+        name: "And taken out again",
         play: async (s) => {
           await openCard(s, "Blood Falls");
           await s.wait(700);
-          await s.press(`.reader-top [aria-label="Save"]`);
+          await s.press(".bookmark");
+          await s.wait(1500);
+          await s.press(".bookmark");
+        },
+      },
+      {
+        name: "Read on, and closed from there",
+        says: "The picture comes back behind the text that leaves",
+        play: async (s) => {
+          await openCard(s, "Blood Falls");
+          await s.wait(900);
+          await down(s, await s.see(".reader-scroll"), 1e5);
+          await s.wait(500);
+          close();
         },
       },
       {
@@ -785,16 +814,28 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
         name: "Saved, full",
         play: async (s) => {
           await s.see(".card");
-          for (const t of ["Quiet Days", "Toynbee tiles", "SCP-1389"])
-            s.app.later(titled(s.app, t).id);
-          s.app.view.set({ toast: null, tab: "saved", shelf: "later" });
+          await shelve(s);
         },
       },
-      { name: "Saved: nothing is waiting", play: async (s) => s.app.view.set({ tab: "saved" }) },
       {
-        name: "Saved: nothing is kept",
-        play: async (s) => s.app.view.set({ tab: "saved", shelf: "kept" }),
+        name: "Saved: one is read, and stays",
+        play: async (s) => {
+          await s.see(".card");
+          await shelve(s);
+          await s.wait(1300);
+          await s.press(`.tab[data-on] [aria-label="Done with Quiet Days"]`);
+        },
       },
+      {
+        name: "Saved: a card is held",
+        play: async (s) => {
+          await s.see(".card");
+          await shelve(s);
+          await s.wait(1100);
+          s.app.view.set({ menu: { item: titled(s.app, "SCP-1389").id } });
+        },
+      },
+      { name: "Saved: nothing is there", play: async (s) => s.app.view.set({ tab: "saved" }) },
       {
         name: "Saved: nothing is finished",
         play: async (s) => s.app.view.set({ tab: "saved", shelf: "finished" }),

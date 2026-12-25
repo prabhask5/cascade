@@ -22,7 +22,7 @@ import { applyTheme } from "./theme";
 export type Tab = "browse" | "listen" | "saved";
 export type Layer = "reader" | "search" | "sources" | "player";
 export type Filter = "all" | "wiki" | "scp" | "tale" | "feed";
-export type Shelf = "later" | "kept" | "finished";
+export type Shelf = "saved" | "finished";
 export type Undo = () => void;
 
 export interface View {
@@ -86,7 +86,7 @@ export class App {
     filter: "all",
     part: "scp",
     cls: null,
-    shelf: "later",
+    shelf: "saved",
     reading: null,
     menu: null,
     toast: null,
@@ -371,15 +371,17 @@ export class App {
       then?.();
     });
   }
-  later(id: string): void {
+  /** Into Saved, or out of it: back to Browse, or, when it is read, it stays in Finished. */
+  save(id: string, kept = true): void {
     const item = this.item(id);
     if (!item) return;
-    this.act({ kind: "later", item: id });
-    this.say("Kept for later", this.back(item));
-  }
-  keepIt(id: string, kept: boolean): void {
     this.act({ kind: "keep", item: id, kept });
-    this.say(kept ? "Kept. It is under Saved." : "No longer kept");
+    this.say(
+      kept
+        ? "Saved. It stays until you take it out."
+        : `Out of Saved, ${item.state === "finished" ? "still in Finished" : "back in Browse"}`,
+      this.back(item),
+    );
   }
   /** Back on the table, from Finished or from a search. */
   putBack(id: string): void {

@@ -1,7 +1,7 @@
 // Browse: many things at once, to pick from. Pulling down fetches new ones on top; the end of
 // the table fetches more under it.
 import type { CatalogueCounts, CatalogueEntry, Item } from "@cascade/shared/api";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Filter } from "@/lib/client/app";
 import { note, recall } from "@/lib/client/device";
 import { open, useApp, useStore, useView } from "@/lib/client/go";
@@ -341,9 +341,18 @@ function CarryOn() {
       if (i.state === "open") out.push({ key: i.id, at: Date.parse(i.at), item: i });
     return out.sort((a, b) => b.at - a.at).slice(0, 12);
   }, [items, listens, episodes]);
+  const row = useRef<HTMLElement>(null);
+  const latest = list[0]?.key;
+  // What was read last stands first, in sight, wherever the row had been left.
+  useLayoutEffect(() => row.current?.scrollTo(0, 0), [latest]);
   if (!list.length) return null;
   return (
-    <section className="carry" aria-label="Carry on" data-one={list.length === 1 || undefined}>
+    <section
+      ref={row}
+      className="carry"
+      aria-label="Carry on"
+      data-one={list.length === 1 || undefined}
+    >
       {list.map(({ key, item, number }) => {
         if (item)
           return (

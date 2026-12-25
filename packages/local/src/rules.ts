@@ -24,8 +24,24 @@ export function applyToItem(item: Item, note: Note): Item {
       return item.state === "finished"
         ? item
         : { ...item, state: "finished", place: 1, at: note.at, finished_at: note.at };
-    case "keep":
-      return item.kept === note.kept ? item : { ...item, kept: note.kept };
+    // Saved: out of Browse, and here until it is taken out, also when it is finished.
+    case "keep": {
+      const state =
+        when(item.at) > when(note.at)
+          ? item.state
+          : note.kept
+            ? item.state === "finished"
+              ? "finished"
+              : "later"
+            : item.state === "later"
+              ? item.place > 0
+                ? "open"
+                : "table"
+              : item.state;
+      if (state === item.state)
+        return item.kept === note.kept ? item : { ...item, kept: note.kept };
+      return { ...item, kept: note.kept, state, at: note.at, finished_at: null };
+    }
     case "open":
     case "later":
     case "remove":
@@ -34,6 +50,7 @@ export function applyToItem(item: Item, note: Note): Item {
       return {
         ...item,
         state: note.kind === "remove" ? "removed" : note.kind,
+        kept: note.kind === "open" ? item.kept : note.kind === "later",
         at: note.at,
         finished_at: null,
       };

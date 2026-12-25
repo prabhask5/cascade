@@ -6,9 +6,10 @@ import { close, open, useApp, useStore, useView } from "@/lib/client/go";
 import { useLive } from "@/lib/client/live";
 import { COLOUR } from "@/lib/client/masonry";
 import { place } from "@/lib/client/place";
+import { isSaved } from "./card";
 import { Chips, Icon, Passing, Round } from "./paper";
 import { openEntry, openItem } from "./reader-open";
-import { usePanel } from "./panel";
+import { PanelHead, usePanel } from "./panel";
 
 type Which = "all" | "unread" | "here" | "read";
 interface Found {
@@ -212,14 +213,7 @@ export function Search() {
   return (
     <div className="panel" ref={panel} role="dialog" aria-modal="true" aria-label="Search">
       <div className="page">
-        <header className="head">
-          <h1>Search</h1>
-          <div className="head-buttons">
-            <Round label="Close" bg="var(--sheet)" onClick={close}>
-              <Icon name="x" />
-            </Round>
-          </div>
-        </header>
+        <PanelHead title="Search" />
         <div className="stick tall">
           <label className="field">
             <Icon name="search" size={20} />
@@ -272,10 +266,10 @@ export function Search() {
               ) : f.read ? (
                 <span className="row-says">{f.episode ? "Heard" : "Read"}</span>
               ) : f.item ? (
-                f.item.state === "later" ? (
-                  <span className="row-says">Later</span>
+                isSaved(f.item) ? (
+                  <span className="row-says">Saved</span>
                 ) : (
-                  <Round label={`Save ${f.title}`} onClick={() => app.later((f.item as Item).id)}>
+                  <Round label={`Save ${f.title}`} onClick={() => app.save((f.item as Item).id)}>
                     <Icon name="save" />
                   </Round>
                 )

@@ -1,23 +1,26 @@
 // The player: the paper drifts while it plays and settles when it stops; the river shows the
 // parts of the episode and how far it is heard.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { clock } from "@cascade/shared";
+import { clock, megabytes } from "@cascade/shared";
+import type { Episode } from "@cascade/shared/api";
+import type { Download } from "@/lib/client/downloads";
 import { close, onLeave, useApp, useStore, useView } from "@/lib/client/go";
 import { useLive } from "@/lib/client/live";
 import { place } from "@/lib/client/place";
 import { partsOf } from "@/lib/client/player";
-import { EASE, ease, move, ms, over } from "@/lib/motion";
-import { Choices, Sheet } from "./menu";
+import { ease, move, ms, over } from "@/lib/motion";
+import { Choices, listed, Sheet } from "./menu";
 import { Edge, Icon, Pause, Play, Round, Water } from "./paper";
 import { ACT_COLOURS, LargeRiver, Skip } from "./river";
 import { isWide } from "./table";
+import { fold, type Folding, settled } from "./unfold";
 
 const SPEEDS = [1, 1.2, 1.5, 1.7, 2, 0.8];
 const WAVES = [
   ["#F6D98B", 52, 390, 26],
-  ["#F3B68C", 112, 195, 21],
-  ["#E58C86", 172, 390, 18],
-  ["#A9DBDA", 226, 195, 15],
+  ["#F3B68C", 118, 195, 21],
+  ["#E58C86", 181, 390, 18],
+  ["#A9DBDA", 240, 195, 15],
 ] as const;
 
 export function PlayerSheet() {
@@ -33,31 +36,42 @@ export function PlayerSheet() {
   const [sleeping, setSleeping] = useState(false);
   const [scrub, setScrub] = useState<number | null>(null);
 
-  // ── coming up, and going down under a finger ─────────────────────────────
-  useLayoutEffect(() => {
-    move(page.current, [{ transform: "translateY(100%)" }, { transform: "none" }], {
-      duration: ms("settle"),
-      easing: EASE.calm,
-    });
-    page.current?.focus({ preventScroll: true });
-  }, []);
+  // ── unfolding, folding up, and going down under a finger ─────────────────
+  const folding = useRef<Folding | null>(null);
   const at = useRef(0);
+  useLayoutEffect(() => {
+    if (!page.current) return;
+    const mine = fold(page.current, false);
+    folding.current = mine;
+    void settled(mine).then(() => {
+      if (mine.back) return;
+      mine.done();
+      folding.current = null;
+    });
+    page.current.focus({ preventScroll: true });
+    return () => {
+      mine.done();
+      for (const a of mine.playing) a.cancel();
+    };
+  }, []);
   useEffect(
     () =>
-      onLeave("player", () =>
-        over(
-          move(
-            page.current,
-            [{ transform: `translateY(${at.current}px)` }, { transform: "translateY(105%)" }],
-            {
-              duration: 340,
-              easing: EASE.inOut,
-              fill: "forwards",
-              calm: [{ opacity: 1 }, { opacity: 0 }],
-            },
-          ),
-        ),
-      ),
+      onLeave("player", async () => {
+        const now = folding.current;
+        if (now) {
+          // Changed one's mind: the same movement, back from where it is.
+          now.back = true;
+          for (const a of now.playing) a.reverse();
+          return void (await settled(now));
+        }
+        if (!page.current) return;
+        if (!document.querySelector(".reader"))
+          for (const el of document.querySelectorAll(".panel, main, .scrim"))
+            for (const a of el.getAnimations()) a.cancel();
+        const going = fold(page.current, true, at.current);
+        page.current.style.transform = "";
+        await over(going.playing[0] ?? null);
+      }),
     [],
   );
   const drag = useRef<{ y: number; t: number } | null>(null);
@@ -104,6 +118,7 @@ export function PlayerSheet() {
   const parts = useMemo(() => partsOf(episode, duration), [episode, duration]);
   if (!episode) return null;
   const now = scrub ?? second;
+  const wide = isWide();
   const current = parts.findIndex((p) => now >= p.from && now < p.to);
   const download = all.get(episode.number);
   const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] as number;
@@ -118,154 +133,167 @@ export function PlayerSheet() {
       aria-modal="true"
       aria-label={`Playing ${episode.title}`}
     >
-      <div className="player-art art" ref={art} aria-hidden>
-        {WAVES.map(([fill, top, period, seconds]) => (
-          <Water
-            key={top}
-            fill={fill}
-            top={top}
-            period={period}
-            amplitude={17}
-            height={330}
-            width={isWide() ? 1100 : 480}
-            seconds={seconds}
-            className="cut"
-          />
-        ))}
-      </div>
-      <div className="player-pull" {...pull} />
-      <div className="player-top">
-        <Round label="Close player" onClick={close}>
-          <Icon name="down" />
-        </Round>
-        <div>
-          <button
-            type="button"
-            className="pill"
-            aria-label={`Speed ${speed}. Change to ${next}`}
-            onClick={() => app.settings({ speed: next })}
-          >
-            {speed}×
-          </button>
-          <Round
-            label={sleep ? "Sleep timer is on" : "Sleep timer"}
-            aria-pressed={sleep !== null}
-            onClick={() => setSleeping(true)}
-          >
-            <Icon name="moon" />
-          </Round>
-        </div>
-      </div>
-      <div className="player-sheet">
-        <Edge seed={9} parts={2} fill="var(--ground)" />
-        <div>
-          <h1>{episode.title}</h1>
-          <p className="from">This American Life, episode {episode.number}</p>
-          <LargeRiver
-            label="Where you are in the episode"
-            lengths={parts.map((p) => p.minutes)}
-            second={now}
-            duration={duration}
-            onSeek={(part, last) => {
-              if (!duration) return;
-              if (!last) return setScrub(part * duration);
-              setScrub(null);
-              player.seek(part * duration);
-            }}
-          />
-          <div className="times">
-            <span>{clock(now)}</span>
-            <span>-{clock(Math.max(0, duration - now))}</span>
+      <div className="player-shade" aria-hidden />
+      <div className="player-frame">
+        <div className="player-rise">
+          <div className="player-art art" ref={art} aria-hidden>
+            {WAVES.map(([fill, top, period, seconds]) => (
+              <div className="swell" key={top}>
+                <Water
+                  fill={fill}
+                  top={wide ? Math.round(top * 0.81) : top}
+                  period={period}
+                  amplitude={17}
+                  height={330}
+                  width={wide ? 2000 : 480}
+                  seconds={seconds}
+                  className="cut"
+                />
+              </div>
+            ))}
           </div>
-          {ask && (
-            <div className="ask" role="group" aria-label="Where to carry on">
-              <span>Carry on from</span>
-              <button type="button" onClick={() => player.seek(ask.here)}>
-                {clock(ask.here)}
+          <div className="player-pull" {...pull} />
+          <div className="player-top">
+            <Round label="Fold it down" size={wide ? 48 : 44} onClick={close}>
+              <Icon name="down" />
+            </Round>
+            <div>
+              <button
+                type="button"
+                className="pill"
+                aria-label={`Speed ${speed}. Change to ${next}`}
+                onClick={() => app.settings({ speed: next })}
+              >
+                {speed}×
               </button>
-              <span>or</span>
-              <button type="button" onClick={() => player.seek(ask.there)}>
-                {clock(ask.there)}
-              </button>
+              <Round
+                label={sleep ? "Sleep timer is on" : "Sleep timer"}
+                size={wide ? 48 : 44}
+                aria-pressed={sleep !== null}
+                onClick={() => setSleeping(true)}
+              >
+                <Icon name="moon" />
+              </Round>
             </div>
-          )}
-          {(trouble ||
-            (download && download.step !== "here") ||
-            (!download && !app.backend.demo)) && (
-            <p className="player-says" role="status">
-              {download && download.step !== "here" ? (
-                <>
-                  {download.step === "coming"
-                    ? `Coming to this ${place()}, ${Math.round(download.part * 100)}%. It plays meanwhile.`
-                    : download.step === "server"
-                      ? "The server is getting it. A minute or two."
-                      : (download.message ?? "Waiting for signal.")}
-                </>
-              ) : (
-                <>
-                  {trouble ?? `Not on this ${place()}.`}
-                  {signal && !download && (
-                    <button type="button" onClick={() => shelf.get(episode.number)}>
-                      Download
-                    </button>
-                  )}
-                </>
-              )}
-            </p>
-          )}
-          <div className="acts">
-            {parts.map((part, i) => {
-              const on = i === current;
-              const f = Math.max(0, Math.min(1, (now - part.from) / (part.to - part.from)));
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  data-on={on || undefined}
-                  data-past={f === 1 || undefined}
-                  aria-current={on || undefined}
-                  data-long={part.title.length > 40 || undefined}
-                  style={{ background: `var(--${colour(i)})` }}
-                  onClick={() => {
-                    player.seek(part.from + 0.5);
-                    if (!playing) void player.play();
-                  }}
-                >
-                  {f > 0 && <span className="act-heard" style={{ transform: `scaleX(${f})` }} />}
-                  <span>{part.title}</span>
-                  <span>
-                    {on
-                      ? `${clock(now - part.from)} of ${Math.round(part.minutes)}`
-                      : `${Math.round(part.minutes)} min`}
-                  </span>
-                </button>
-              );
-            })}
-            {!parts.length && episode.summary && <p className="summary">{episode.summary}</p>}
           </div>
-          <div className="controls">
-            <Round label="Back 15 seconds" size={52} onClick={() => player.by(-15)}>
-              <Skip seconds={15} />
-            </Round>
-            <button
-              type="button"
-              className="play"
-              aria-label={playing || waiting ? "Pause" : "Play"}
-              data-playing={playing || waiting || undefined}
-              onClick={() =>
-                playing || waiting ? player.pause() : void app.listenTo(episode.number)
-              }
-            >
-              <span>
-                <Pause size={32} />
-              </span>
-              <span>
-                <Play size={34} />
-              </span>
-            </button>
-            <Round label="Forward 30 seconds" size={52} onClick={() => player.by(30)}>
-              <Skip seconds={30} forward />
-            </Round>
+          <div className="player-sheet">
+            <Edge seed={9} parts={wide ? 3 : 2} height={wide ? 54 : 34} fill="var(--ground)" />
+            <div>
+              <h1>{episode.title}</h1>
+              <p className="from">
+                This American Life, episode {episode.number}
+                {wide && episode.aired && `. ${aired(episode.aired)}`}
+              </p>
+              <LargeRiver
+                {...(wide ? WIDE : TALL)}
+                label="Where you are in the episode"
+                lengths={parts.map((p) => p.minutes)}
+                second={now}
+                duration={duration}
+                onSeek={(part, last) => {
+                  if (!duration) return;
+                  if (!last) return setScrub(part * duration);
+                  setScrub(null);
+                  player.seek(part * duration);
+                }}
+              />
+              {!wide && (
+                <div className="times">
+                  <span>{clock(now)}</span>
+                  <span>-{clock(Math.max(0, duration - now))}</span>
+                </div>
+              )}
+              {ask && (
+                <div className="ask" role="group" aria-label="Where to carry on">
+                  <span>Carry on from</span>
+                  <button type="button" onClick={() => player.seek(ask.here)}>
+                    {clock(ask.here)}
+                  </button>
+                  <span>or</span>
+                  <button type="button" onClick={() => player.seek(ask.there)}>
+                    {clock(ask.there)}
+                  </button>
+                </div>
+              )}
+              {trouble && (
+                <p className="player-says" role="status">
+                  {trouble}
+                </p>
+              )}
+              {parts.length > 0 && (
+                <div className="acts" data-many={parts.length > 5 || undefined}>
+                  {parts.map((part, i) => {
+                    const on = i === current;
+                    const f = Math.max(0, Math.min(1, (now - part.from) / (part.to - part.from)));
+                    const minutes = Math.round(part.minutes);
+                    const where = on ? `${clock(now - part.from)} of ${minutes}` : `${minutes} min`;
+                    const [, act, name] = /^([^:]{1,24}): (.+)$/.exec(part.title) ?? [];
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        data-on={on || undefined}
+                        data-past={f === 1 || undefined}
+                        aria-current={on || undefined}
+                        data-long={part.title.length > 40 || undefined}
+                        style={{ background: `var(--${colour(i)})`, flexGrow: part.minutes }}
+                        onClick={() => {
+                          player.seek(part.from + 0.5);
+                          if (!playing) void player.play();
+                        }}
+                      >
+                        {f > 0 && (
+                          <span className="act-heard" style={{ transform: `scaleX(${f})` }} />
+                        )}
+                        {wide ? (
+                          <>
+                            <span>{act ? `${act}, ${where}` : where}</span>
+                            <strong>{name ?? part.title}</strong>
+                          </>
+                        ) : (
+                          <>
+                            <span>{part.title}</span>
+                            <span>{where}</span>
+                          </>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <AboutIt episode={episode} download={download} signal={signal} />
+            </div>
+          </div>
+        </div>
+        <div className="player-foot">
+          <Edge seed={8} parts={wide ? 4 : 3} height={wide ? 22 : 24} fill="var(--deep)" />
+          <div>
+            {wide && <span className="time">{clock(now)}</span>}
+            <div className="controls">
+              <Round label="Back 15 seconds" size={52} onClick={() => player.by(-15)}>
+                <Skip seconds={15} />
+              </Round>
+              <button
+                type="button"
+                className="play"
+                aria-label={playing || waiting ? "Pause" : "Play"}
+                data-playing={playing || waiting || undefined}
+                onClick={() =>
+                  playing || waiting ? player.pause() : void app.listenTo(episode.number)
+                }
+              >
+                <span>
+                  <Pause size={32} />
+                </span>
+                <span>
+                  <Play size={34} />
+                </span>
+              </button>
+              <Round label="Forward 30 seconds" size={52} onClick={() => player.by(30)}>
+                <Skip seconds={30} forward />
+              </Round>
+            </div>
+            {wide && <span className="time">-{clock(Math.max(0, duration - now))}</span>}
           </div>
         </div>
       </div>
@@ -309,6 +337,94 @@ export function PlayerSheet() {
           />
         </Sheet>
       )}
+    </div>
+  );
+}
+
+const WIDE = { width: 956, height: 124, line: 26, heard: 7, knob: 15, swing: 0.33, inset: 14 };
+const TALL = { width: 350, height: 84, line: 20, heard: 5, knob: 12, swing: 0.27, inset: 14 };
+const aired = (day: string) =>
+  new Date(`${day}T12:00:00`).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+
+/** What it is about, whether it is on this device, and whether it is on My list. */
+function AboutIt({
+  episode: { number, summary },
+  download,
+  signal,
+}: {
+  episode: Episode;
+  download: Download | undefined;
+  signal: boolean;
+}) {
+  const app = useApp();
+  const listens = useStore((s) => s.listens);
+  const list = useMemo(
+    () =>
+      [...listens.values()]
+        .filter((l) => l.on_list)
+        .sort((a, b) => (a.list_order ?? 1e9) - (b.list_order ?? 1e9) || a.number - b.number),
+    [listens],
+  );
+  const nth = list.findIndex((l) => l.number === number) + 1;
+  const { step, part = 0, size = 0, message } = download ?? {};
+  const here = place();
+  const get = () => app.shelf.get(number);
+  const drop = () => {
+    app.shelf.drop(number);
+    if (step === "here")
+      app.say(`Removed from this ${here}. Your place is kept.`, () => (app.hush(), get()));
+  };
+  const [title, says, act, label] =
+    step === "here"
+      ? [`On this ${here}`, `${megabytes(size)}, plays with no signal`, drop, "Remove"]
+      : step === "coming"
+        ? [`Coming to this ${here}`, `${Math.round(part * 100)}%. It plays meanwhile`, drop, "Stop"]
+        : step
+          ? [
+              `Coming to this ${here}`,
+              step === "server"
+                ? "The server is getting it. A minute or two"
+                : (message ?? "Waiting for signal"),
+              drop,
+              "Stop",
+            ]
+          : [`Not on this ${here}`, "Plays while there is signal", signal ? get : null, "Download"];
+  return (
+    <div className="about-it">
+      {summary && (
+        <div>
+          <h2>About it</h2>
+          <p className="summary">{summary}</p>
+        </div>
+      )}
+      <ul>
+        <li>
+          <Icon name="dl" />
+          <span role="status">
+            {title}
+            <small>{says}</small>
+          </span>
+          {act && (
+            <button type="button" onClick={act}>
+              {label}
+            </button>
+          )}
+        </li>
+        <li>
+          <Icon name="list" />
+          <span>
+            {nth ? "On My list" : "Not on My list"}
+            <small>{nth ? `Number ${nth} of ${list.length}` : `${list.length} are`}</small>
+          </span>
+          <button type="button" onClick={() => listed(app, number, !nth)}>
+            {nth ? "Take off" : "Put on"}
+          </button>
+        </li>
+      </ul>
     </div>
   );
 }

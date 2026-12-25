@@ -16,7 +16,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { forgetDevice } from "@/lib/client/app";
 import { deviceName, home, installed } from "@/lib/client/device";
 import { place } from "@/lib/client/place";
-import { close, useApp, useStore, useView } from "@/lib/client/go";
+import { useApp, useStore, useView } from "@/lib/client/go";
 import { ask, forgetSession } from "@/lib/client/api";
 import { keepPin } from "@/lib/client/keep-pin";
 import { enterDemo } from "@/lib/client/demo-switch";
@@ -25,7 +25,7 @@ import { readLock, updateLock } from "@/lib/client/lock";
 import { still } from "@/lib/motion";
 import { Icon, Round } from "./paper";
 import { Manual } from "./manual";
-import { usePanel } from "./panel";
+import { PanelHead, usePanel } from "./panel";
 import { PinPad, PinSays } from "./pin-pad";
 import { Switch } from "./switch";
 
@@ -73,14 +73,7 @@ export function Sources() {
       aria-label="Sources and settings"
     >
       <div className="page">
-        <header className="head">
-          <h1>Sources</h1>
-          <div className="head-buttons">
-            <Round label="Close" bg="var(--sheet)" onClick={close}>
-              <Icon name="x" />
-            </Round>
-          </div>
-        </header>
+        <PanelHead title="Sources" />
         <p className="under-head">Wider means more of it in Browse. Drag an edge.</p>
         <Mix />
         <ul className="rows sources">

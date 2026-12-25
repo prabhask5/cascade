@@ -15,6 +15,9 @@ const SLACK = 9;
 const FAR = 0.35;
 const FAST = 0.55;
 
+/** `later` alone is how a device that has not caught up still says it. */
+export const isSaved = (i: Item): boolean => i.kept || i.state === "later";
+
 export const cardOf = (id: string): HTMLElement | null =>
   document.querySelector<HTMLElement>(`.tab[data-on] [data-item="${CSS.escape(id)}"]`);
 /** After the page has drawn what was just changed. */
@@ -25,14 +28,14 @@ export const soon = (act: () => void): void =>
 export function useFinish(): (id: string) => void {
   const app = useApp();
   return (id) => {
-    void effects()?.foldAway(cardOf(id));
+    // In Saved it stays where it is, and says that it is read.
+    if (app.view.value.tab !== "saved") void effects()?.foldAway(cardOf(id));
     app.done(id, () => soon(() => void effects()?.unfold(cardOf(id))));
   };
 }
 
-function useGestures(id: string, minutes: string) {
+function useGestures(id: string) {
   const app = useApp();
-  void minutes;
   const hand = useRef<{
     x: number;
     y: number;
@@ -158,12 +161,12 @@ export const Card = memo(function Card({
 }) {
   const app = useApp();
   const finish = useFinish();
-  const minutes = `${item.minutes} min`;
-  const { spent, handlers } = useGestures(item.id, minutes);
+  const { spent, handlers } = useGestures(item.id);
   return (
     <article
       className="card"
       data-item={item.id}
+      data-saved={isSaved(item) || undefined}
       data-colour={COLOUR[item.kind]}
       style={{ "--colour": `var(--${COLOUR[item.kind]})` } as React.CSSProperties}
       {...handlers}
@@ -189,7 +192,7 @@ export const Card = memo(function Card({
           <span className="card-label">{item.label}</span>
           <span className="card-title">{item.title}</span>
           {item.blurb && <span className="card-blurb">{item.blurb}</span>}
-          <span className="card-minutes">{minutes}</span>
+          <span className="card-minutes">{item.minutes} min</span>
         </span>
       </button>
       <button
@@ -206,7 +209,12 @@ export const Card = memo(function Card({
           <Icon name="x" size={16} width={2.4} />
         </span>
       </button>
-      {done && (
+      {item.kept && item.state === "finished" ? (
+        <span className="card-read">
+          <Icon name="check" size={14} width={2.6} />
+          Read
+        </span>
+      ) : done ? (
         <button
           type="button"
           className="card-done"
@@ -218,7 +226,7 @@ export const Card = memo(function Card({
             <Icon name="check" size={16} width={2.4} />
           </span>
         </button>
-      )}
+      ) : null}
     </article>
   );
 });

@@ -1,0 +1,118 @@
+-- Cascade · 0006 · saving is one thing. There were two before: for later, which moved a story out of
+-- Browse, and kept, which left it there and held on to it when it was finished. A saved story is out
+-- of Browse, and stays in Saved until it is taken out, also when it is finished. `kept` says that it
+-- is saved; `later` is the state of one that is saved and not finished.
+-- Every statement is idempotent.
+
+update public.cr_states set kept = true where state = 'later' and not kept;
+update public.cr_states set state = 'later' where kept and state in ('table', 'open');
+
+create or replace function public.cr_apply_note(note jsonb)
+returns void language plpgsql as $fn$
+declare
+  kind text := note ->> 'kind';
+  moment timestamptz := public.cr_moment(note ->> 'at');
+  item uuid := (note ->> 'item')::uuid;
+  episode int := (note ->> 'number')::int;
+  c jsonb := coalesce(note -> 'changes', '{}'::jsonb);
+  s public.cr_states;
+  wanted text;
+begin
+  if kind in ('open', 'later', 'keep', 'remove', 'done', 'place', 'undo') then
+    if item is null or not exists (select 1 from public.cr_items i where i.id = item) then
+      raise exception 'There is no such item' using errcode = 'P0002';
+    end if;
+    insert into public.cr_states (item_id, at) values (item, '-infinity') on conflict (item_id) do nothing;
+    select * into s from public.cr_states where item_id = item for update;
+
+    if kind = 'place' then
+      update public.cr_states set place = greatest(place, least(greatest((note ->> 'place')::real, 0), 1)) where item_id = item;
+      return;
+    end if;
+    if kind = 'undo' then
+      if s.at > moment then return; end if;
+      wanted := coalesce(note ->> 'state', 'table');
+      perform set_config('cr.undo', 'yes', true);
+      update public.cr_states set state = wanted, kept = coalesce((note ->> 'kept')::boolean, kept), at = moment where item_id = item;
+      perform set_config('cr.undo', '', true);
+      return;
+    end if;
+    -- Finished wins over anything; saving something is not a way back from it either.
+    if kind = 'done' then
+      if s.state <> 'finished' then
+        update public.cr_states set state = 'finished', place = 1, at = moment where item_id = item;
+      end if;
+      return;
+    end if;
+    if kind = 'keep' then
+      wanted := s.state;
+      if s.at <= moment then
+        if coalesce((note ->> 'kept')::boolean, true) then
+          if s.state <> 'finished' then wanted := 'later'; end if;
+        elsif s.state = 'later' then
+          wanted := case when s.place > 0 then 'open' else 'table' end;
+        end if;
+      end if;
+      update public.cr_states
+         set kept = coalesce((note ->> 'kept')::boolean, true),
+             state = wanted,
+             at = case when wanted <> s.state then moment else at end
+       where item_id = item;
+      return;
+    end if;
+    if s.state = 'finished' or s.at > moment then return; end if;
+    -- Opening something saved leaves it there: it is still the owner's to come back to.
+    if kind = 'open' and s.state <> 'table' then return; end if;
+    update public.cr_states
+       set state = case kind when 'open' then 'open' when 'later' then 'later' else 'removed' end,
+           -- To put something by for later was another thing once. It is saving now.
+           kept = case kind when 'later' then true when 'remove' then false else kept end,
+           at = moment
+     where item_id = item;
+    return;
+  end if;
+
+  if kind in ('listen', 'heard', 'list') then
+    if episode is null or not exists (select 1 from public.cr_episodes e where e.number = episode) then
+      raise exception 'There is no such episode' using errcode = 'P0002';
+    end if;
+    insert into public.cr_listens (number, at) values (episode, '-infinity') on conflict (user_id, number) do nothing;
+    if kind = 'listen' then
+      update public.cr_listens
+         set second = (note ->> 'second')::real,
+             furthest = greatest(furthest, (note ->> 'second')::real),
+             duration = coalesce((note ->> 'duration')::real, duration),
+             device = left(note ->> 'device', 120),
+             at = moment
+       where number = episode and at <= moment;
+    elsif kind = 'heard' then
+      update public.cr_listens
+         set heard = coalesce((note ->> 'heard')::boolean, true),
+             heard_at = case when coalesce((note ->> 'heard')::boolean, true) then moment end,
+             second = case when coalesce((note ->> 'heard')::boolean, true) then second else 0 end,
+             furthest = case when coalesce((note ->> 'heard')::boolean, true) then furthest else 0 end,
+             at = greatest(at, moment)
+       where number = episode;
+    else
+      update public.cr_listens
+         set on_list = coalesce((note ->> 'on')::boolean, true),
+             list_order = coalesce((note ->> 'order')::int, list_order)
+       where number = episode;
+    end if;
+    return;
+  end if;
+
+  if kind = 'settings' then
+    insert into public.cr_settings default values on conflict (user_id) do nothing;
+    update public.cr_settings set
+      theme = coalesce(c ->> 'theme', theme),
+      text_size = coalesce((c ->> 'text_size')::int, text_size),
+      speed = coalesce((c ->> 'speed')::real, speed),
+      widths = coalesce(c -> 'widths', widths),
+      lock_after_s = case when c ? 'lock_after_s' then (c ->> 'lock_after_s')::int else lock_after_s end
+     where user_id = auth.uid();
+    return;
+  end if;
+  raise exception 'Unknown note: %', coalesce(kind, '(none)') using errcode = '22023';
+end;
+$fn$;
