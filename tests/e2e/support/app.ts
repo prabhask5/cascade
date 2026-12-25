@@ -183,3 +183,13 @@ export const test = base.extend<{ quiet: void }>({
   ],
 });
 export { expect };
+
+/** Search, opened with its key and asked. The keys work once the parts behind the first page are here. */
+export async function search(page: Page, words: string): Promise<void> {
+  const field = page.getByRole("searchbox", { name: "Search everything" });
+  await expect(async () => {
+    await page.keyboard.press("/");
+    await expect(field).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await field.fill(words);
+}

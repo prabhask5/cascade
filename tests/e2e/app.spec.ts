@@ -1,6 +1,18 @@
 import type { Item } from "@cascade/shared/api";
 import type { Page } from "@playwright/test";
-import { card, expect, holds, kick, PIN, setUp, signIn, site, tab, test } from "./support/app.ts";
+import {
+  card,
+  expect,
+  holds,
+  kick,
+  PIN,
+  setUp,
+  signIn,
+  site,
+  tab,
+  test,
+  search,
+} from "./support/app.ts";
 
 interface App {
   store: { snapshot: { items: Map<string, Item> }; act: (note: object) => Promise<void> };
@@ -92,8 +104,7 @@ test("a card is removed by pushing it, or from its menu, and only search finds i
   await expect(card(page, second)).toBeVisible();
 
   await tab(page, "Browse");
-  await page.keyboard.press("/");
-  await page.getByRole("searchbox", { name: "Search everything" }).fill(title);
+  await search(page, title);
   const row = page
     .locator(".rows li")
     .filter({ hasText: title })

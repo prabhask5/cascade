@@ -180,16 +180,17 @@ export class Hub {
 const event = (name: "ready" | "change", seq: number) =>
   `event: ${name}\ndata: ${JSON.stringify({ seq })}\n\n`;
 
+async function newest(): Promise<number> {
+  const { data, error } = await adminClient().rpc("cr_newest", {
+    owner: requireConfig().ownerUserId as string,
+  });
+  if (error) throw new ApiError("upstream_error", `Could not read what is new: ${error.message}`);
+  return Number(data);
+}
 function hub(): Hub {
   if (globalThis.__cascadeLive) return globalThis.__cascadeLive;
   const made = new Hub({
-    newest: async () => {
-      const { data, error } = await adminClient().rpc("cr_newest", {
-        owner: requireConfig().ownerUserId as string,
-      });
-      if (error) throw new Error(`Could not read the newest change: ${error.message}`);
-      return Number(data);
-    },
+    newest,
     subscribe: (changed, on) =>
       listen(
         async () => {
@@ -212,8 +213,11 @@ function hub(): Hub {
 }
 
 /** Opens the stream for whoever sent this request, who has been let in already. */
-export const joinLive = (req: NextRequest): Promise<ReadableStream<Uint8Array>> =>
-  hub().join(async () => {
+export async function joinLive(req: NextRequest): Promise<ReadableStream<Uint8Array>> {
+  // Where it cannot be told what is new (tables that are behind, for one), say so now: a phone
+  // that is refused pulls instead, and one that is let in would wait for a word that never comes.
+  await newest();
+  return hub().join(async () => {
     try {
       await authenticateFile(req);
       return true;
@@ -222,3 +226,4 @@ export const joinLive = (req: NextRequest): Promise<ReadableStream<Uint8Array>> 
       return !(error instanceof ApiError) || error.code === "upstream_error";
     }
   }, req.signal);
+}

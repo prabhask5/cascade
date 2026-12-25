@@ -3,7 +3,7 @@
 // front of the server has to let through.
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { accessible, away, card, expect, tab, test } from "./support/app.ts";
+import { accessible, away, card, expect, tab, test, search } from "./support/app.ts";
 
 // WebKit and Chromium ask through a service worker when there is one; the demo has none.
 test.use({ serviceWorkers: "block" });
@@ -34,8 +34,7 @@ const SCREENS: Record<string, (p: Page) => Promise<unknown>> = {
   Listen: (p) => tab(p, "Listen"),
   Saved: (p) => tab(p, "Saved"),
   Search: async (p) => {
-    await p.keyboard.press("/");
-    await p.getByRole("searchbox", { name: "Search everything" }).fill("antimem");
+    await search(p, "antimem");
   },
   Sources: (p) =>
     p
@@ -214,8 +213,7 @@ test("Search and Sources are pages: a phone has the way back, a computer its men
 });
 
 test("back closes one thing at a time", async ({ page }) => {
-  await page.keyboard.press("/");
-  await page.getByRole("searchbox", { name: "Search everything" }).fill("antimem");
+  await search(page, "antimem");
   await page.locator(".row-open").first().click();
   await expect(page.locator(".reader")).toBeVisible();
   await page.goBack();
