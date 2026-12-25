@@ -11,10 +11,11 @@ import { THEME_SCRIPT } from "@/lib/client/theme";
 export const metadata: Metadata = {
   title: "Cascade",
   description: "Good things to read and hear, all on your phone before you go underground.",
+  manifest: "/demo/app.webmanifest",
   robots: { index: false, follow: false },
   icons: {
-    icon: [{ url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" }],
-    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+    icon: [{ url: "/demo/icons/favicon-32.png", sizes: "32x32", type: "image/png" }],
+    apple: [{ url: "/demo/icons/apple-touch-icon.png", sizes: "180x180" }],
   },
   appleWebApp: { capable: true, title: "Cascade", statusBarStyle: "black-translucent" },
 };
@@ -31,7 +32,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   for (const face of ["caprasimo", "newsreader"])
-    preload(`/fonts/${face}.woff2`, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+    preload(`/demo/fonts/${face}.woff2`, {
+      as: "font",
+      type: "font/woff2",
+      crossOrigin: "anonymous",
+    });
   return (
     <html lang="en" suppressHydrationWarning>
       <body>

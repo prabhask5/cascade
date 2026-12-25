@@ -1,12 +1,29 @@
-// The demo has every screen and every movement, and needs no server behind it.
+// The demo has every screen and every movement, and needs no server behind it. The promise under
+// test is absolute: nothing outside `/demo` is asked for, so that is the only path a sign-in page in
+// front of the server has to let through.
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { card, expect, tab, test } from "./support/app.ts";
+import { accessible, away, card, expect, tab, test } from "./support/app.ts";
 
+// WebKit and Chromium ask through a service worker when there is one; the demo has none.
+test.use({ serviceWorkers: "block" });
+let outside: string[] = [];
 test.beforeEach(async ({ page }) => {
+  outside = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.protocol.startsWith("http") && !/^\/demo(\/|$)/.test(url.pathname))
+      outside.push(`${request.method()} ${url.host}${url.pathname}`);
+  });
+  page.on("websocket", (socket) => outside.push(socket.url()));
   await page.goto("/demo");
+  await expect(page.getByRole("heading", { name: "Try the demo" })).toBeVisible();
+  await page.getByRole("switch", { name: "Demo mode" }).click();
   await expect(page.locator(".card").first()).toBeVisible();
+  await expect(page.locator(".demo-notice")).toBeVisible();
+  await expect(page).toHaveURL("/demo");
 });
+test.afterEach(() => expect(outside, "asked for outside /demo").toEqual([]));
 
 const SCREENS: Record<string, (p: Page) => Promise<unknown>> = {
   Browse: () => Promise.resolve(),
@@ -55,6 +72,57 @@ for (const theme of ["day", "night"] as const)
               .join(" | ")}`,
         ),
       ).toEqual([]);
+    }
+  });
+
+test("its own notice, guide and list can be used by anyone", async ({ page }) => {
+  await accessible(page);
+  await page.getByRole("button", { name: "Every screen" }).click();
+  await expect(page.getByRole("button", { name: "Just the app" })).toBeVisible();
+  await accessible(page);
+});
+
+test("the guide is put aside, and the app is as it is without the demo", async ({ page }) => {
+  const top = () =>
+    page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--top"));
+  const with_ = await top();
+  await page.getByRole("button", { name: "Put this aside" }).click();
+  await expect(page.locator(".demo-notice, .demo-guide")).toHaveCount(0);
+  if ((page.viewportSize()?.width ?? 0) < 900) expect(await top()).not.toBe(with_);
+  await page.getByRole("button", { name: "Demo", exact: true }).click();
+  await expect(page.locator(".demo-notice")).toBeVisible();
+});
+
+test("nothing is kept: loaded again, it starts over", async ({ page }) => {
+  await away(page, "Blood Falls");
+  await expect(card(page, "Blood Falls")).toHaveCount(0);
+  await page.reload();
+  await expect(card(page, "Blood Falls")).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
+  expect(
+    await page.evaluate(async () => (await indexedDB.databases?.())?.map((d) => d.name) ?? []),
+  ).toEqual([]);
+});
+
+// Four parts, so that one that fails says where. One browser: what differs between them is tested
+// above, on the screens themselves.
+for (const part of [0, 1, 2, 3])
+  test(`every scene plays to its end (${part + 1} of 4)`, async ({ page }, info) => {
+    test.skip(info.project.name !== "chromium-iphone", "played once");
+    test.setTimeout(400_000);
+    await page.getByRole("button", { name: "Every screen" }).click();
+    const scenes = page.locator(".demo-list section button");
+    await expect(scenes.first()).toBeVisible();
+    const names = await scenes.locator("strong").allTextContents();
+    expect(names.length).toBeGreaterThan(100);
+    const size = Math.ceil(names.length / 4);
+    for (let i = part * size; i < Math.min(names.length, (part + 1) * size); i++) {
+      if (!(await scenes.count())) await page.getByRole("button", { name: "Every screen" }).click();
+      await scenes.nth(i).evaluate((el) => (el as HTMLElement).click());
+      await expect(page.locator(".demo-notice")).toContainText(names[i] as string);
+      await expect(page.locator("html"), names[i]).toHaveAttribute("data-scene", "over", {
+        timeout: 20_000,
+      });
     }
   });
 

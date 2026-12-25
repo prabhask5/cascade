@@ -1,16 +1,29 @@
 // Small things this device remembers about itself, and what it is.
+let kept: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null = null;
+/** The demo's: whatever is remembered goes with the page, and nothing of the owner's is read. */
+export function forgetful(): void {
+  const all = new Map<string, string>();
+  kept = {
+    getItem: (key) => all.get(key) ?? null,
+    setItem: (key, value) => void all.set(key, value),
+    removeItem: (key) => void all.delete(key),
+  };
+}
+export const isDemo = (): boolean => kept !== null;
+/** The address of the app, or of one of its pages. The demo has its own, all under `/demo`. */
+export const home = (page = ""): string => (isDemo() ? `/demo${page && `/${page}`}` : `/${page}`);
 export function recall<T>(name: string, otherwise: T): T {
   try {
-    const kept = localStorage.getItem(`cr-${name}`);
-    return kept === null ? otherwise : (JSON.parse(kept) as T);
+    const text = (kept ?? localStorage).getItem(`cr-${name}`);
+    return text === null ? otherwise : (JSON.parse(text) as T);
   } catch {
     return otherwise;
   }
 }
 export function note(name: string, value: unknown): void {
   try {
-    if (value === null) localStorage.removeItem(`cr-${name}`);
-    else localStorage.setItem(`cr-${name}`, JSON.stringify(value));
+    if (value === null) (kept ?? localStorage).removeItem(`cr-${name}`);
+    else (kept ?? localStorage).setItem(`cr-${name}`, JSON.stringify(value));
   } catch {
     // A browser that keeps nothing still works while it is open.
   }

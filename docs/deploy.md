@@ -13,7 +13,14 @@ The container listens on port 3000 and says how it is at `/api/v1/health`.
 
 ## Behind a reverse proxy
 
-Pass the usual `X-Forwarded-Proto` and `X-Forwarded-Host`. Episodes are large, so the proxy must stream answers and allow range requests (almost all do by default). If its own sign-in page stands in front, let these through without it, or the installed app cannot start with no signal: `/sw.js`, `/manifest.webmanifest`, `/icons/*`.
+Pass the usual `X-Forwarded-Proto` and `X-Forwarded-Host`. Episodes are large, so the proxy must stream answers and allow range requests (almost all do by default).
+
+**With a sign-in page of the proxy's own in front**, let two paths through without it, and all that is under them:
+
+- `/api`: the app's data. Every route asks for a session or a token of its own, except the few that say so in `/api/v1/openapi.json`.
+- `/demo`: the demo, which holds nothing of yours, and the code, letters and icons every page is made of.
+
+The installed app opens from the device, so it would not notice that the proxy's sign-in ran out, and would get no new edition. It looks for that itself, and leads to the sign-in page the next time it is opened with signal.
 
 Your phone also talks to Supabase itself, to hear of changes at once. If it cannot reach that address, Cascade still syncs, only a little later.
 

@@ -2,6 +2,7 @@
 // The app on the screen: three tabs that stay as they were left, and layers over them.
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { App, type Tab } from "@/lib/client/app";
+import { home } from "@/lib/client/device";
 import { AppContext, close, followHistory, open, useApp, useStore, useView } from "@/lib/client/go";
 import { useLive } from "@/lib/client/live";
 import { fetchEffects } from "@/lib/client/effects-later";
@@ -61,7 +62,7 @@ export function Shell({ make }: { make?: () => App }) {
   return (
     <AppContext value={app}>
       <Screen />
-      {on && !app.backend.demo && (
+      {on && (
         <Suspense>
           <Lock />
         </Suspense>
@@ -82,7 +83,6 @@ function Screen() {
   useEffect(() => {
     if (opening) setFirst(true);
   }, [opening]);
-  const demo = app.backend.demo;
   const playing = useLive(app.player.live, (p) => p.episode !== null);
   const top = layers.at(-1);
   const panel = layers.findLast((l) => l === "search" || l === "sources");
@@ -143,7 +143,7 @@ function Screen() {
           <FirstOpen />
         </Suspense>
       )}
-      {signedOut && !demo && <SignedOut />}
+      {signedOut && <SignedOut />}
     </div>
   );
 }
@@ -199,7 +199,7 @@ function NoSources() {
         title="What do you like?"
         text="Nothing is switched on yet, so there is nothing to put on the table."
         act="Choose"
-        onAct={() => location.assign("/setup")}
+        onAct={() => location.assign(home("setup"))}
       >
         <Boat scale={1.1} style={{ position: "absolute", left: "60%", top: 18 }} />
       </Block>
@@ -308,7 +308,7 @@ function SignedOut() {
       <span>
         This device was signed out. What you did here is kept, and is sent when you are back in.
       </span>
-      <button type="button" className="act" onClick={() => location.assign("/signin")}>
+      <button type="button" className="act" onClick={() => location.assign(home("signin"))}>
         Sign in
       </button>
       <button type="button" className="act" onClick={() => app.view.set({ signedOut: false })}>

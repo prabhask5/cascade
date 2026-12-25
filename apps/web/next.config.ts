@@ -19,6 +19,21 @@ const nextConfig: NextConfig = {
   experimental: { agentUpgrade: false },
   // Loaded from node_modules, not bundled: it looks for an optional native companion.
   serverExternalPackages: ["pg", "sharp", "linkedom", "sanitize-html"],
+  // What a browser needs before anyone has signed in is all under `/demo`: with a sign-in page of
+  // the owner's proxy in front, `/demo` and `/api` are the only paths to let through.
+  assetPrefix: "/demo",
+  // While the demo is on in a browser, these are the app in it (proxy.ts says who may open what).
+  async rewrites() {
+    return {
+      beforeFiles: ["/demo", "/demo/signin", "/demo/setup"].map((source) => ({
+        source,
+        has: [{ type: "cookie" as const, key: "cr-demo" }],
+        destination: "/demo/app",
+      })),
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   // On every answer, files included. The Content-Security-Policy names the owner's Supabase,
   // which is only known when the server runs, so the proxy adds it (proxy.ts).
   async headers() {

@@ -11,8 +11,9 @@ const { timing, frames, layout } = JSON.parse(
   layout: { cls: number };
 };
 let phone: CDPSession;
-test.beforeEach(async ({ page }) => {
-  await page.goto("/demo");
+test.beforeEach(async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "cr-demo", value: "1", url: baseURL as string }]);
+  await page.goto("/demo?plain");
   await page.locator(".card").first().waitFor();
   await page.waitForTimeout(2500);
   phone = await page.context().newCDPSession(page);

@@ -4,7 +4,7 @@ import type { Instance } from "@cascade/shared/api";
 import { useCallback, useEffect, useState } from "react";
 import { ask, Refused } from "@/lib/client/api";
 import { keepPin } from "@/lib/client/keep-pin";
-import { deviceName, installed, note, recall } from "@/lib/client/device";
+import { deviceName, home, installed, note, recall } from "@/lib/client/device";
 import { PinPad, PinSays, waitWords } from "./pin-pad";
 import { warm } from "@/lib/client/verifier";
 import { Ashore } from "./sea";
@@ -52,7 +52,7 @@ export function SignIn() {
         device: { name: deviceName(), kind: installed() ? "pwa" : "web" },
       });
       await keepPin(value);
-      location.replace("/");
+      location.replace(home());
     } catch (error) {
       setPin("");
       setWrong((n) => n + 1);

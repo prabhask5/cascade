@@ -1,0 +1,1077 @@
+// Every screen, state and movement of Cascade, each with what brings it about. What can be done by
+// using the app is done here by using it: the same buttons, the same gestures.
+import type { Item } from "@cascade/shared/api";
+import type { App } from "@/lib/client/app";
+import { type Begin, DEMO_SOURCES, table } from "@/lib/client/demo";
+import { DEMO_PIN, world } from "@/lib/client/demo-server";
+import { note } from "@/lib/client/device";
+import { close, open } from "@/lib/client/go";
+import { updateLock } from "@/lib/client/lock";
+import { openEntry } from "./reader-open";
+
+/** What a scene can do. Each stops by itself when another scene begins. */
+export interface Stage {
+  /** The app, once it is there. */
+  app: App;
+  wait: (ms: number) => Promise<void>;
+  /** Waits for something on the page. */
+  see: (selector: string) => Promise<HTMLElement>;
+  press: (selector: string, text?: string | RegExp) => Promise<void>;
+  type: (label: string, value: string) => Promise<void>;
+}
+export interface Scene {
+  name: string;
+  /** What to look at, or what can be tried. */
+  says?: string;
+  on?: "app" | "setup" | "signin";
+  begin?: Begin;
+  /** Before anything of it is drawn. */
+  before?: () => void;
+  play?: (stage: Stage) => Promise<void>;
+}
+
+const titled = (app: App, title: string): Item =>
+  [...app.store.snapshot.items.values()].find((i) => i.title === title) as Item;
+const cardOf = (title: string) =>
+  [...document.querySelectorAll<HTMLElement>(".tab[data-on] .card")].find(
+    (c) => c.querySelector(".card-title")?.textContent === title,
+  ) as HTMLElement;
+const openCard = async (s: Stage, title: string) => {
+  await s.see(".card");
+  cardOf(title).querySelector<HTMLElement>(".card-open")?.click();
+  await s.see(".reader");
+};
+const scroller = () => document.querySelector(".tab[data-on] .page") as HTMLElement;
+const down = async (s: Stage, el: HTMLElement, to: number) => {
+  el.scrollTo({ top: to, behavior: "smooth" });
+  await s.wait(900);
+};
+const listen = async (s: Stage) => {
+  s.app.view.set({ tab: "listen" });
+  await s.see(".episode");
+  await s.wait(500);
+};
+const player = async (s: Stage) => {
+  await listen(s);
+  open(s.app, "player");
+  await s.see(".player");
+  await s.wait(700);
+};
+const sources = async (s: Stage, group?: string) => {
+  open(s.app, "sources");
+  const panel = await s.see(".panel .page");
+  if (!group) return;
+  await s.wait(700);
+  const at = [...panel.querySelectorAll("h2")].find((h) => h.textContent === group);
+  at?.scrollIntoView({ behavior: "smooth", block: "start" });
+  await s.wait(700);
+};
+const keys = async (s: Stage, digits: string) => {
+  await s.see(".pin[data-ready]");
+  for (const d of digits) {
+    await s.press(".keys button", d);
+    await s.wait(110);
+  }
+};
+/** Pushes a card with a finger that is not there. */
+async function push(s: Stage, title: string, far: number, speed = 16): Promise<void> {
+  const el = cardOf(title);
+  const box = el.getBoundingClientRect();
+  // A finger that is not there cannot be held on to.
+  el.setPointerCapture = () => {};
+  const at = { x: box.left + box.width / 2, y: box.top + 40 };
+  const send = (type: string, dx: number) =>
+    el.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        isPrimary: true,
+        pointerId: 77,
+        pointerType: "touch",
+        clientX: at.x + dx,
+        clientY: at.y,
+      }),
+    );
+  send("pointerdown", 0);
+  for (let i = 1; i <= 22; i++) {
+    send("pointermove", (far * i) / 22);
+    await s.wait(speed);
+  }
+  await s.wait(260);
+  send("pointerup", far);
+}
+/** Pulls the table down with a finger that is not there. */
+async function pull(s: Stage, far: number): Promise<void> {
+  const el = scroller();
+  const send = (type: string, dy: number) => {
+    const e = new Event(type, { bubbles: true, cancelable: true });
+    Object.assign(e, { touches: [{ clientX: 180, clientY: 200 + dy }] });
+    el.dispatchEvent(e);
+  };
+  send("touchstart", 0);
+  for (let i = 1; i <= 34; i++) {
+    send("touchmove", (far * i) / 34);
+    await s.wait(18);
+  }
+  await s.wait(500);
+  send("touchend", far);
+}
+const connect = async (s: Stage, address: string, anon: string, service: string) => {
+  await s.press("button", "Get started");
+  await s.wait(700);
+  await s.type("Address", address);
+  await s.type("Anon key", anon);
+  await s.type("Service role key", service);
+};
+const at =
+  (stage: "connect" | "database" | "pin" | "complete", more = {}) =>
+  () => {
+    world.setup = { stage, secret_from: "file", ...more };
+  };
+const locked =
+  (more = () => {}) =>
+  () => {
+    updateLock({ after: 0, fails: 0, until: 0, stale: false });
+    more();
+    document.documentElement.dataset.lock = "locked";
+  };
+
+export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
+  [
+    "The beginning",
+    [
+      {
+        name: "The first time on a device",
+        says: "The boat goes down the cascade",
+        begin: { first: true },
+      },
+      { name: "Setup: hello", on: "setup", before: at("connect") },
+      {
+        name: "Setup: the server does not answer",
+        on: "setup",
+        before: () => (world.answers = "no"),
+      },
+      {
+        name: "Setup: connect, by yourself",
+        says: "Any address and keys will do. With “wrong” in one, it is wrong",
+        on: "setup",
+        before: at("connect"),
+        play: (s) => s.press("button", "Get started"),
+      },
+      {
+        name: "Setup: everything is right",
+        on: "setup",
+        before: at("connect"),
+        play: async (s) => {
+          await connect(s, "https://supabase.example.com", "anon-key", "service-key");
+          await s.type("Postgres connection", "postgres://postgres:secret@db:5432/postgres");
+        },
+      },
+      {
+        name: "Setup: an address nobody answers at",
+        on: "setup",
+        before: at("connect"),
+        play: async (s) => {
+          await s.press("button", "Get started");
+          await s.wait(700);
+          await s.type("Address", "https://wrong.example.com");
+        },
+      },
+      {
+        name: "Setup: wrong keys, and Set up pressed",
+        on: "setup",
+        before: at("connect"),
+        play: async (s) => {
+          await connect(s, "https://supabase.example.com", "my-service-key", "wrong");
+          await s.press(".setup-go button", "Set up the database");
+        },
+      },
+      {
+        name: "Setup: an address with too much in it",
+        on: "setup",
+        before: at("connect"),
+        play: (s) => connect(s, "supabase.example.com/rest/v1/", "anon-key", ""),
+      },
+      {
+        name: "Setup: set by the server, or saved",
+        says: "The keys come from the environment",
+        on: "setup",
+        before: at("connect", {
+          supabase_url: "https://supabase.example.com",
+          from_env: {
+            supabase_url: false,
+            anon_key: true,
+            service_role_key: true,
+            database_url: false,
+          },
+        }),
+      },
+      {
+        name: "Setup: the saved settings cannot be read",
+        on: "setup",
+        before: at("connect", { unreadable: true }),
+      },
+      { name: "Setup: make the tables", on: "setup", before: at("database") },
+      {
+        name: "Setup: making them",
+        says: "Each sheet says what is done while it is done",
+        on: "setup",
+        before: at("database"),
+        play: (s) => s.press("button", "Set up the database"),
+      },
+      {
+        name: "Setup: a step goes wrong",
+        on: "setup",
+        before: () => (at("database")(), (world.migrate = "fails")),
+        play: (s) => s.press("button", "Set up the database"),
+      },
+      {
+        name: "Setup: by hand, with SQL to paste",
+        on: "setup",
+        before: () => (at("database")(), (world.migrate = "by hand")),
+        play: (s) => s.press("button", "Set up the database"),
+      },
+      { name: "Setup: choose a PIN", on: "setup", before: at("pin") },
+      {
+        name: "Setup: two PINs that differ",
+        on: "setup",
+        before: at("pin"),
+        play: async (s) => {
+          await keys(s, "123456");
+          await s.press(".setup-go button", "Continue");
+          await s.wait(500);
+          await keys(s, "111111");
+          await s.press(".setup-go button", "Set the PIN");
+        },
+      },
+      { name: "Setup: what do you like?", on: "setup", before: at("complete") },
+      {
+        name: "Setup: your feeds",
+        on: "setup",
+        before: at("complete"),
+        play: (s) => s.press(".likes button", /Your feeds/),
+      },
+      {
+        name: "Setup: filling the table",
+        on: "setup",
+        before: at("complete"),
+        play: (s) => s.press("button", "Fill my table"),
+      },
+      {
+        name: "Setup: a source does not answer",
+        on: "setup",
+        before: () => (at("complete")(), (world.library = "one fails")),
+        play: (s) => s.press("button", "Fill my table"),
+      },
+      {
+        name: "Setup: the table is set",
+        on: "setup",
+        before: () => (at("complete")(), history.replaceState(null, "", "/demo/setup?step=done")),
+      },
+      {
+        name: "A PIN that was taken away: a new one",
+        on: "setup",
+        before: at("pin", { pin_reset: true, reset_pin_env: true }),
+      },
+      {
+        name: "After that: one thing is left",
+        on: "setup",
+        before: () => (
+          at("complete", { reset_pin_env: true })(),
+          history.replaceState(null, "", "/demo/setup?step=done")
+        ),
+      },
+    ],
+  ],
+  [
+    "Signing in",
+    [
+      { name: "Sign in", says: `The demo’s PIN is ${DEMO_PIN}`, on: "signin" },
+      { name: "Sign in: a wrong PIN", on: "signin", play: (s) => keys(s, "111111") },
+      {
+        name: "Sign in: too many tries",
+        on: "signin",
+        before: () => (world.wrong = 4),
+        play: (s) => keys(s, "111111"),
+      },
+      {
+        name: "Sign in: the server is not reached",
+        on: "signin",
+        before: () => (world.answers = "no"),
+      },
+    ],
+  ],
+  [
+    "Browse",
+    [
+      { name: "Browse", says: "All as it is on an ordinary day" },
+      {
+        name: "Waiting for it: blank sheets, then dealt",
+        begin: { bare: "unread" },
+      },
+      {
+        name: "New things are dealt on top",
+        play: async (s) => {
+          await s.see(".card");
+          await s.app.deal({ count: 6 });
+        },
+      },
+      {
+        name: "Pulled down, and let go",
+        says: "On a phone a finger does it",
+        play: async (s) => {
+          await s.see(".card");
+          await pull(s, 190);
+        },
+      },
+      {
+        name: "Pulled a little, and it springs back",
+        play: async (s) => {
+          await s.see(".card");
+          await pull(s, 70);
+        },
+      },
+      {
+        name: "The end: more is dealt under it",
+        play: async (s) => {
+          await s.see(".card");
+          await down(s, scroller(), 1e5);
+          await s.app.deal({ count: 6, below: true });
+        },
+      },
+      {
+        name: "Nothing new is ready yet",
+        before: () => {},
+        play: async (s) => {
+          table.deals = "nothing";
+          await s.see(".card");
+          await s.app.deal({ count: 6 });
+        },
+      },
+      {
+        name: "New things were not reached",
+        play: async (s) => {
+          table.deals = "no answer";
+          await s.see(".card");
+          await s.app.deal({ count: 6 });
+        },
+      },
+      {
+        name: "Done: the card folds and sails off",
+        play: async (s) => {
+          await s.see(".card");
+          await s.press(`[aria-label="Done with Blood Falls"]`);
+        },
+      },
+      {
+        name: "Undo: the boat comes back and unfolds",
+        play: async (s) => {
+          await s.see(".card");
+          await s.press(`[aria-label="Done with Blood Falls"]`);
+          await s.wait(2000);
+          await s.press(".toast button", "Undo");
+        },
+      },
+      {
+        name: "Pushed off the table",
+        play: async (s) => {
+          await s.see(".card");
+          await push(s, "Blood Falls", 210);
+        },
+      },
+      {
+        name: "Pushed a little, and it springs back",
+        play: async (s) => {
+          await s.see(".card");
+          await push(s, "Blood Falls", 48, 26);
+        },
+      },
+      {
+        name: "Undo: it slides back",
+        play: async (s) => {
+          await s.see(".card");
+          await push(s, "Blood Falls", 210);
+          await s.wait(1500);
+          await s.press(".toast button", "Undo");
+        },
+      },
+      {
+        name: "A card is held: its menu",
+        play: async (s) => {
+          await s.see(".card");
+          s.app.view.set({ menu: { item: titled(s.app, "SCP-1772").id } });
+        },
+      },
+      {
+        name: "Kept for later",
+        play: async (s) => {
+          await s.see(".card");
+          s.app.later(titled(s.app, "Blood Falls").id);
+        },
+      },
+      {
+        name: "Carry on, with several begun",
+        play: async (s) => {
+          await s.see(".card");
+          for (const [title, place] of [
+            ["Blood Falls", 0.4],
+            ["Quiet Days", 0.7],
+          ] as const) {
+            const { id } = titled(s.app, title);
+            s.app.act({ kind: "open", item: id });
+            s.app.act({ kind: "place", item: id, place });
+          }
+        },
+      },
+      {
+        name: "SCP: by kind and class",
+        play: async (s) => {
+          await s.see(".card");
+          await s.press(".chip", "SCP");
+        },
+      },
+      {
+        name: "You have seen it all",
+        begin: { bare: "empty" },
+      },
+      {
+        name: "You have seen it all, with no signal",
+        begin: { bare: "empty" },
+        play: async (s) => {
+          await s.see(".block");
+          s.app.view.set({ signal: false });
+          s.app.show({ kind: "off" });
+        },
+      },
+      { name: "Nothing is switched on", begin: { bare: "empty", sources: [] } },
+    ],
+  ],
+  [
+    "Reading",
+    [
+      {
+        name: "A card opens",
+        says: "The card grows into the page",
+        play: (s) => openCard(s, "Blood Falls"),
+      },
+      {
+        name: "And closes",
+        play: async (s) => {
+          await openCard(s, "Blood Falls");
+          await s.wait(1500);
+          close();
+        },
+      },
+      {
+        name: "Closed halfway: it turns round",
+        play: async (s) => {
+          await openCard(s, "Blood Falls");
+          await s.wait(170);
+          close();
+        },
+      },
+      {
+        name: "An SCP page",
+        says: "Its class, and parts that open",
+        play: (s) => openCard(s, "SCP-1772"),
+      },
+      {
+        name: "A tale, and its next part",
+        play: async (s) => {
+          await openCard(s, "Introductory Antimemetics");
+          await s.wait(900);
+          await down(s, await s.see(".reader-scroll"), 1e5);
+        },
+      },
+      {
+        name: "On to the next part",
+        play: async (s) => {
+          await openCard(s, "Introductory Antimemetics");
+          await s.wait(1300);
+          await s.press(".another");
+        },
+      },
+      { name: "A story from a feed", play: (s) => openCard(s, "The last lighthouse keeper’s log") },
+      {
+        name: "Its text is on its way, and writes itself in",
+        play: async (s) => {
+          await s.see(".card");
+          await s.app.store.dropTexts([titled(s.app, "The Emu War").id]);
+          await openCard(s, "The Emu War");
+        },
+      },
+      {
+        name: "Its text did not come",
+        play: async (s) => {
+          await s.see(".card");
+          table.text = "never";
+          await s.app.store.dropTexts([titled(s.app, "The Emu War").id]);
+          await openCard(s, "The Emu War");
+        },
+      },
+      {
+        name: "Not on this device, and no signal",
+        play: async (s) => {
+          await s.see(".card");
+          table.text = "not here";
+          s.app.view.set({ signal: false });
+          await s.app.store.dropTexts([titled(s.app, "The Emu War").id]);
+          await openCard(s, "The Emu War");
+        },
+      },
+      {
+        name: "One that was never fetched",
+        says: "Water, until its paper is cut",
+        play: async (s) => {
+          await s.see(".card");
+          openEntry(s.app, {
+            key: "scp:scp-055",
+            kind: "scp",
+            title: "SCP-055",
+            list: null,
+            author: null,
+            class: "Keter",
+            url: "https://example.com/",
+            words: null,
+            item_id: null,
+            state: null,
+            finished_at: null,
+            at: null,
+            minutes: null,
+            blurb: null,
+          });
+        },
+      },
+      {
+        name: "Text size",
+        play: async (s) => {
+          await openCard(s, "Blood Falls");
+          await s.wait(700);
+          await s.press(".reader-top .aa");
+          await s.wait(600);
+          await s.press(".sizes button:last-child");
+          await s.wait(600);
+          await s.press(".sizes button:last-child");
+        },
+      },
+      {
+        name: "Keep it, from inside",
+        play: async (s) => {
+          await openCard(s, "Blood Falls");
+          await s.wait(700);
+          await s.press(`.reader-top [aria-label="Save"]`);
+        },
+      },
+      {
+        name: "Done with it, from inside",
+        play: async (s) => {
+          await openCard(s, "Blood Falls");
+          await s.wait(1300);
+          await s.press(".reader-foot .big");
+        },
+      },
+      {
+        name: "One that is finished",
+        play: async (s) => {
+          await s.see(".card");
+          s.app.act({ kind: "done", item: titled(s.app, "Blood Falls").id });
+          s.app.view.set({ tab: "saved", shelf: "finished" });
+          await s.wait(900);
+          await openCard(s, "Blood Falls");
+        },
+      },
+    ],
+  ],
+  [
+    "Listen",
+    [
+      { name: "Listen: the strips slide in", play: listen },
+      {
+        name: "Waiting for it: blank strips",
+        begin: { bare: "unread" },
+        before: () => {},
+        play: async (s) => s.app.view.set({ tab: "listen" }),
+      },
+      {
+        name: "The archive is on its way",
+        begin: { episodes: "none", listed: false },
+        play: async (s) => s.app.view.set({ tab: "listen" }),
+      },
+      {
+        name: "Your list is empty",
+        begin: { listed: false },
+        play: async (s) => {
+          s.app.view.set({ tab: "listen" });
+          await s.wait(400);
+          await s.press(".listen .chip", /My list/);
+        },
+      },
+      {
+        name: "Nothing is on this phone",
+        play: async (s) => {
+          s.app.shelf.live.set({ all: new Map() });
+          await listen(s);
+          await s.press(".listen .chip", /On this phone/);
+        },
+      },
+      {
+        name: "A download: water fills the strip",
+        says: "And the strip jumps when it is here",
+        play: async (s) => {
+          await listen(s);
+          await s.press(`[aria-label^="Download"]`);
+        },
+      },
+      {
+        name: "Every way a download can be",
+        says: "Waiting, on the server, coming, failed, here, heard",
+        play: async (s) => {
+          await listen(s);
+          const put = (
+            number: number,
+            step: "wanted" | "server" | "coming" | "failed" | "here",
+            part = 0,
+          ) =>
+            [
+              number,
+              {
+                number,
+                step,
+                part,
+                size: 55e6,
+                message: step === "failed" ? "This device has no room for it." : null,
+              },
+            ] as const;
+          s.app.shelf.live.set({
+            all: new Map([
+              put(550, "wanted"),
+              put(513, "server"),
+              put(109, "coming", 0.6),
+              put(487, "failed"),
+              put(218, "here", 1),
+            ]),
+          });
+        },
+      },
+      {
+        name: "An episode is held: its menu",
+        play: async (s) => {
+          await listen(s);
+          s.app.view.set({ menu: { episode: 550 } });
+        },
+      },
+      {
+        name: "By year",
+        play: async (s) => {
+          await listen(s);
+          await s.press(".listen .chip", "By year");
+        },
+      },
+      {
+        name: "Nothing is called that",
+        play: async (s) => {
+          await listen(s);
+          await s.type("Find an episode", "zebra");
+        },
+      },
+    ],
+  ],
+  [
+    "The player",
+    [
+      {
+        name: "It plays, small, above the bar",
+        says: "On a computer it is always along the bottom",
+        play: async (s) => {
+          await listen(s);
+          await s.app.player.play();
+        },
+      },
+      { name: "The player comes up", play: player },
+      {
+        name: "Playing: the paper drifts, and settles",
+        play: async (s) => {
+          await player(s);
+          await s.press(".player .play");
+          await s.wait(5000);
+          await s.press(".player .play");
+        },
+      },
+      {
+        name: "It goes down again",
+        play: async (s) => {
+          await player(s);
+          await s.wait(900);
+          close();
+        },
+      },
+      {
+        name: "Asked to play, and nothing is heard yet",
+        play: async (s) => {
+          await player(s);
+          s.app.player.live.set({ waiting: true });
+        },
+      },
+      {
+        name: "Heard further on another device",
+        play: async (s) => {
+          await player(s);
+          s.app.player.live.set({ ask: { here: 640, there: 1390 } });
+        },
+      },
+      {
+        name: "Not here yet: it is coming",
+        play: async (s) => {
+          await listen(s);
+          await s.app.listenTo(109, false);
+          open(s.app, "player");
+        },
+      },
+      {
+        name: "The sound stopped",
+        play: async (s) => {
+          await player(s);
+          s.app.player.live.set({ trouble: "The sound stopped. Press play to go on." });
+        },
+      },
+      {
+        name: "Not on this device, and no signal",
+        play: async (s) => {
+          await player(s);
+          s.app.view.set({ signal: false });
+          s.app.player.live.set({ trouble: "It is not on this device, and there is no signal." });
+        },
+      },
+      {
+        name: "The sleep timer",
+        play: async (s) => {
+          await player(s);
+          await s.press(`.player-top [aria-label="Sleep timer"]`);
+        },
+      },
+      {
+        name: "The sleep timer is on",
+        play: async (s) => {
+          await player(s);
+          s.app.player.setSleep({ at: Date.now() + 30 * 60000 });
+          await s.wait(300);
+          await s.press(`.player-top [aria-label="Sleep timer is on"]`);
+        },
+      },
+      {
+        name: "An episode with no parts",
+        play: async (s) => {
+          await listen(s);
+          await s.app.listenTo(355, false);
+          open(s.app, "player");
+        },
+      },
+    ],
+  ],
+  [
+    "Saved and search",
+    [
+      {
+        name: "Saved, full",
+        play: async (s) => {
+          await s.see(".card");
+          for (const t of ["Quiet Days", "Toynbee tiles", "SCP-1389"])
+            s.app.later(titled(s.app, t).id);
+          s.app.view.set({ toast: null, tab: "saved", shelf: "later" });
+        },
+      },
+      { name: "Saved: nothing is waiting", play: async (s) => s.app.view.set({ tab: "saved" }) },
+      {
+        name: "Saved: nothing is kept",
+        play: async (s) => s.app.view.set({ tab: "saved", shelf: "kept" }),
+      },
+      {
+        name: "Saved: nothing is finished",
+        play: async (s) => s.app.view.set({ tab: "saved", shelf: "finished" }),
+      },
+      { name: "Search opens", play: async (s) => (await s.see(".card"), open(s.app, "search")) },
+      {
+        name: "Search: found, read and removed",
+        play: async (s) => {
+          await s.see(".card");
+          open(s.app, "search");
+          await s.wait(700);
+          await s.type("Search everything", "antimem");
+        },
+      },
+      {
+        name: "Search: it takes a while",
+        play: async (s) => {
+          await s.see(".card");
+          table.search = "slowly";
+          open(s.app, "search");
+          await s.wait(700);
+          await s.type("Search everything", "zebra");
+        },
+      },
+      {
+        name: "Search: nothing is called that",
+        play: async (s) => {
+          await s.see(".card");
+          open(s.app, "search");
+          await s.wait(700);
+          await s.type("Search everything", "zebra");
+        },
+      },
+      {
+        name: "Search with no signal",
+        play: async (s) => {
+          await s.see(".card");
+          s.app.view.set({ signal: false });
+          open(s.app, "search");
+          await s.wait(700);
+          await s.type("Search everything", "blood");
+        },
+      },
+    ],
+  ],
+  [
+    "Sources and settings",
+    [
+      { name: "Sources", says: "Drag an edge between two colours", play: (s) => sources(s) },
+      {
+        name: "A source that does not answer",
+        begin: {},
+        play: async (s) => {
+          const [first, ...rest] = DEMO_SOURCES();
+          void s.app.store.ingest({
+            seq: 2,
+            more: false,
+            sources: [
+              {
+                ...(first as NonNullable<typeof first>),
+                last_error: "en.wikipedia.org answered 503.",
+              },
+              ...rest,
+            ],
+          });
+          await sources(s);
+          await s.wait(700);
+          await s.press(".sources .row-open", /Unusual Wikipedia/);
+        },
+      },
+      {
+        name: "Adding a feed",
+        play: async (s) => {
+          await sources(s);
+          await s.wait(700);
+          await s.press("button.add");
+          await s.type("Address of a feed or a website", "example.com");
+        },
+      },
+      {
+        name: "The browser may clear what is here",
+        play: async (s) => {
+          s.app.shelf.live.set({ lasting: false });
+          await sources(s, "Looks");
+        },
+      },
+      {
+        name: "What is asked twice",
+        says: "Sign out, and an address that is taken away",
+        play: async (s) => {
+          await sources(s, "This device");
+          await s.press(".group button", "Sign out");
+        },
+      },
+      {
+        name: "An API token, just made",
+        play: async (s) => {
+          await sources(s, "API tokens");
+          await s.type("Name of the token", "Shortcuts");
+          await s.press(".group button", "Make one");
+        },
+      },
+      {
+        name: "Changing the PIN",
+        says: `It is ${DEMO_PIN} now`,
+        play: async (s) => {
+          await sources(s, "PIN");
+          await s.press("button", "Change the PIN");
+        },
+      },
+      {
+        name: "The lock, switched on",
+        play: async (s) => {
+          await sources(s, "Lock");
+          await s.press(`[aria-label="Lock Cascade"]`);
+        },
+      },
+      {
+        name: "The lock, on a device that was signed in before",
+        before: () => note("lock", null),
+        play: async (s) => {
+          await sources(s, "Lock");
+          await s.press(`[aria-label="Lock Cascade"]`);
+        },
+      },
+      {
+        name: "Connection, tested",
+        play: async (s) => {
+          await sources(s, "Connection");
+          await s.press("button", "Test the connection");
+        },
+      },
+      {
+        name: "Connection: the tables are behind",
+        says: "And they have to be updated by hand",
+        before: () => {
+          world.connection = { schema_version: 2 };
+          world.migrate = "by hand";
+        },
+        play: async (s) => {
+          await sources(s, "Connection");
+          await s.press("button", "Update the tables");
+        },
+      },
+      {
+        name: "Connection: Supabase does not answer",
+        before: () => {
+          world.connection = { reachable: false, schema_version: null, reset_pin_env: true };
+        },
+        play: (s) => sources(s, "Connection"),
+      },
+    ],
+  ],
+  [
+    "Signal and notices",
+    [
+      {
+        name: "No signal: the boat drops anchor",
+        play: async (s) => {
+          await s.see(".card");
+          s.app.view.set({ signal: false });
+          s.app.show({ kind: "off" });
+        },
+      },
+      {
+        name: "Back online: what was done is sent",
+        play: async (s) => {
+          await s.see(".card");
+          s.app.view.set({ signal: false });
+          s.app.show({ kind: "off" });
+          await s.wait(2600);
+          s.app.view.set({ signal: true });
+          s.app.show({ kind: "on", sent: 3, fresh: 5 });
+        },
+      },
+      {
+        name: "Back online, with nothing to send",
+        play: async (s) => {
+          await s.see(".card");
+          s.app.show({ kind: "on", sent: 0, fresh: 0 });
+        },
+      },
+      {
+        name: "The server has trouble",
+        play: async (s) => {
+          await s.see(".card");
+          s.app.show({ kind: "trouble", text: "Could not reach Supabase. Try again in a moment." });
+        },
+      },
+      {
+        name: "A word at the bottom",
+        play: async (s) => {
+          await s.see(".card");
+          s.app.say("Kept on this device");
+        },
+      },
+      {
+        name: "This device was signed out",
+        play: async (s) => {
+          await s.see(".card");
+          s.app.view.set({ signedOut: true });
+          await s.see(".signed-out");
+        },
+      },
+    ],
+  ],
+  [
+    "The lock",
+    [
+      { name: "Locked", says: `The demo’s PIN is ${DEMO_PIN}`, before: locked() },
+      {
+        name: "Locked: the right PIN, and it opens",
+        before: locked(),
+        play: async (s) => {
+          await s.wait(700);
+          await keys(s, DEMO_PIN);
+        },
+      },
+      {
+        name: "Locked: a wrong PIN",
+        before: locked(),
+        play: async (s) => {
+          await s.wait(700);
+          await keys(s, "111111");
+        },
+      },
+      {
+        name: "Locked: too many tries",
+        before: locked(() => updateLock({ fails: 4 })),
+        play: async (s) => {
+          await s.wait(700);
+          await keys(s, "111111");
+        },
+      },
+      {
+        name: "Locked: the PIN was changed elsewhere",
+        says: "Six digits and Open; with no signal the old one is asked for",
+        before: locked(() => {
+          updateLock({ stale: true, version: 0 });
+          world.answers = "no";
+        }),
+        play: async (s) => {
+          await s.wait(700);
+          await keys(s, "111111");
+          await s.press(".keys button", "Open");
+        },
+      },
+      {
+        name: "Out of sight: hidden from the open apps",
+        says: "For three seconds",
+        play: async (s) => {
+          await s.see(".card");
+          document.documentElement.dataset.lock = "cover";
+          await s.wait(3000);
+          delete document.documentElement.dataset.lock;
+        },
+      },
+    ],
+  ],
+  [
+    "Day and night",
+    [
+      {
+        name: "Night rises over the page",
+        play: async (s) => {
+          await s.see(".card");
+          s.app.settings({ theme: "day" });
+          await s.wait(700);
+          s.app.settings({ theme: "night" });
+        },
+      },
+      {
+        name: "And day",
+        play: async (s) => {
+          await s.see(".card");
+          s.app.settings({ theme: "night" });
+          await s.wait(700);
+          s.app.settings({ theme: "day" });
+        },
+      },
+      {
+        name: "As the phone",
+        play: async (s) => {
+          await s.see(".card");
+          s.app.settings({ theme: "system" });
+        },
+      },
+    ],
+  ],
+];

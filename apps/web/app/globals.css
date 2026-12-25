@@ -1,18 +1,18 @@
 /* Cut paper. Everything that moves while a page scrolls moves by transform or opacity alone. */
 @font-face {
   font-family: Caprasimo;
-  src: url("/fonts/caprasimo.woff2") format("woff2");
+  src: url("/demo/fonts/caprasimo.woff2") format("woff2");
   font-display: swap;
 }
 @font-face {
   font-family: Newsreader;
-  src: url("/fonts/newsreader.woff2") format("woff2");
+  src: url("/demo/fonts/newsreader.woff2") format("woff2");
   font-weight: 200 800;
   font-display: swap;
 }
 @font-face {
   font-family: Inter;
-  src: url("/fonts/inter.woff2") format("woff2");
+  src: url("/demo/fonts/inter.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
 }
@@ -2194,7 +2194,12 @@ main {
   position: absolute;
   inset: 0;
   z-index: 50;
-  background: #e4eafb;
+  background: light-dark(#e4eafb, #202140);
+  --w1: light-dark(#d3c4ec, #746883);
+  --w2: light-dark(#b9c8f1, #626c88);
+  --w3: light-dark(#8fa8e6, #495a83);
+  --w4: light-dark(#5e79c4, #35477d);
+  --w5: light-dark(#3d3a72, #26254c);
   overflow: hidden;
 }
 .cascade h1 {
@@ -2203,7 +2208,7 @@ main {
   top: calc(max(var(--top), 9px) + 45px);
   font-size: 62px;
   line-height: 64px;
-  color: #25243f;
+  color: var(--ink);
 }
 .cascade p {
   position: absolute;
@@ -2211,7 +2216,7 @@ main {
   top: calc(max(var(--top), 9px) + 117px);
   font-size: 18px;
   font-weight: 600;
-  color: #504f6e;
+  color: var(--soft);
   animation: sayin 0.35s ease-out;
 }
 @keyframes sayin {
@@ -2227,7 +2232,7 @@ main {
   width: 96px;
   height: 96px;
   border-radius: 48px;
-  background: #f5e8b2;
+  background: light-dark(#f5e8b2, #d9d3bd);
   transform: translateY(60px);
   transition: transform 1.6s cubic-bezier(0.2, 0.8, 0.2, 1);
   animation: rise 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -2689,6 +2694,11 @@ main {
   padding: 6px 24px calc(var(--bottom) + 8px);
   display: grid;
   align-content: center;
+}
+.signin-sheet .setup-go {
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
 }
 .pin {
   display: grid;

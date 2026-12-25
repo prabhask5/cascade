@@ -34,7 +34,7 @@ async function drawn(page: Page, name: string): Promise<Buffer> {
     const { pathname } = new URL(route.request().url());
     const file = [
       path.join(import.meta.dirname, pathname.slice(1)),
-      path.join(PUBLIC, pathname.slice(1)),
+      path.join(PUBLIC, "demo", pathname.slice(1)),
     ].find(existsSync);
     const type = TYPES[path.extname(pathname).slice(1) as keyof typeof TYPES];
     return file
@@ -119,7 +119,12 @@ for (const screen of SCREENS)
         }),
       );
     await screen.before?.(page);
-    await page.goto(screen.path ?? "/demo");
+    if (!screen.path)
+      await page
+        .context()
+        .addCookies([{ name: "cr-demo", value: "1", url: info.project.use.baseURL as string }]);
+    // The demo without its notice and its guide.
+    await page.goto(screen.path ?? "/demo?plain");
     await page
       .locator(screen.ready ?? ".card")
       .first()

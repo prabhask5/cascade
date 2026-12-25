@@ -24,8 +24,8 @@ const gzip = (file) => gzipSync(readFileSync(file), { level: 9 }).length;
 /** The file behind a URL of the app: one of Next's own, or one from `public/`. */
 const asset = (src) => {
   const file = decodeURIComponent(src.split("?")[0]);
-  return file.startsWith("/_next/")
-    ? resolve(web, ".next", file.slice("/_next/".length))
+  return file.startsWith("/demo/_next/")
+    ? resolve(web, ".next", file.slice("/demo/_next/".length))
     : resolve(web, "public", file.slice(1));
 };
 
@@ -63,7 +63,7 @@ for (const { route, file } of pages()) {
     ...new Set(
       tags("script")
         .filter((tag) => !/\bnomodule\b/i.test(tag))
-        .map((tag) => /\bsrc="(\/_next\/[^"]+\.js[^"]*)"/.exec(tag)?.[1])
+        .map((tag) => /\bsrc="(\/demo\/_next\/[^"]+\.js[^"]*)"/.exec(tag)?.[1])
         .filter(Boolean),
     ),
   ];
@@ -74,7 +74,7 @@ for (const { route, file } of pages()) {
     .filter(([, marker]) => scripts.some((src) => readFileSync(asset(src)).includes(marker)))
     .map(([name]) => name);
   // The demo carries its samples with it.
-  const limit = route === "/demo" ? budgets.demoJsKb : budgets.initialJsKb;
+  const limit = route === "/demo/app" ? budgets.demoJsKb : budgets.initialJsKb;
   report(
     kb(total) <= limit && early.length === 0,
     route,

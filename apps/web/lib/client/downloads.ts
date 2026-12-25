@@ -49,7 +49,7 @@ export class DownloadShelf {
       this.live.set({ known: true });
       return;
     }
-    this.worker = new Worker("/workers/episodes.js");
+    this.worker = new Worker("/demo/workers/episodes.js");
     this.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => this.hear(data);
     this.send({ do: "list" });
     void navigator.storage.persisted?.().then((lasting) => this.live.set({ lasting }));

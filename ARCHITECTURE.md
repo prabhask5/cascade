@@ -57,6 +57,14 @@ There is one owner and one PIN of 6 to 12 digits, hashed with argon2id, with wai
 
 The lock (`lib/client/lock.ts`, `components/lock.tsx`) is each device's own. When a PIN is right the device makes an argon2id verifier of it, in a worker, and keeps that; a script before the first paint decides whether the page may be seen. `pin_version` tells a device that the PIN was changed elsewhere: with signal the server is asked and a new verifier is made, and without it the old PIN still opens the device.
 
+## The demo
+
+`/demo` is a switch, and the switch is a cookie. While it is there `/demo` is the app itself, and every other page leads to its like under `/demo` (`proxy.ts`). The page asks the server for nothing: `demo-server.ts` stands in for it, `demo.ts` has the stories and episodes, and what the app would remember is kept in memory. So the owner can open it in a browser that is signed in, and nothing of theirs is shown, changed or signed out.
+
+The guide at its edge (`demo-scenes.ts`) plays every screen, state and movement, those of setup and the ones nobody hopes to see included, by pressing the app's own buttons. A test plays all of them to their end.
+
+Whatever a page is made of (scripts, letters, icons, workers) is served under `/demo` too. A sign-in page of the owner's proxy can then stand in front of everything but `/demo` and `/api`. The service worker notices when that sign-in has run out, and lets the next opening go out to it; until then the app opens from the device and syncs through the API.
+
 ## Paper and movement
 
 Every picture is made here from the name of the thing it belongs to: the same name gives the same cut, on any machine. While scrolling, only position, scale and opacity move, and Browse draws only the cards near the screen. Springs are `linear()` curves worked out ahead of time. With Reduce Motion, movements become fades.

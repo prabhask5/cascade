@@ -1,4 +1,4 @@
-// Bundles the workers into public/workers/. They are built with esbuild, outside Next:
+// Bundles the workers into public/demo/workers/. They are built with esbuild, outside Next:
 // WebKit strips the URL fragment that Turbopack's worker bootstrap needs.
 import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -10,7 +10,7 @@ await build({
   entryPoints: Object.fromEntries(
     entries.map((file) => [file.replace(".worker.ts", ""), resolve(web, "workers", file)]),
   ),
-  outdir: resolve(web, "public/workers"),
+  outdir: resolve(web, "public/demo/workers"),
   bundle: true,
   minify: true,
   format: "iife",

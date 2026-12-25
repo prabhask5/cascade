@@ -7,9 +7,9 @@ import { Boat, Water } from "./paper";
 
 const STEPS = ["Opening what is on this phone", "Fetching the new things", "Ready"] as const;
 const FALLS = [
-  [420, "#B9C8F1", 390, 14],
-  [534, "#8FA8E6", 195, 10],
-  [648, "#5E79C4", 390, 7.5],
+  [420, "var(--w2)", 390, 14],
+  [534, "var(--w3)", 195, 10],
+  [648, "var(--w4)", 390, 7.5],
 ] as const;
 
 export function FirstOpen() {
@@ -60,7 +60,7 @@ function Cascade({
         amplitude={16}
         height={900}
         width={2000}
-        fill="#D3C4EC"
+        fill="var(--w1)"
         seconds={26}
         top={316}
       />
@@ -88,7 +88,7 @@ function Cascade({
         amplitude={12}
         height={900}
         width={2000}
-        fill="#3D3A72"
+        fill="var(--w5)"
         seconds={5}
         top={760}
         className="cut"

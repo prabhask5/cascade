@@ -239,7 +239,7 @@ export class Player {
       album: `Episode ${episode.number}`,
       artwork: [
         { src: artUrl(`episode/${episode.number}`, "wide"), type: "image/webp" },
-        { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+        { src: "/demo/icons/icon-512.png", sizes: "512x512", type: "image/png" },
       ],
     });
   }
