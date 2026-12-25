@@ -55,6 +55,8 @@ One clock (`jobs.ts`) checks feeds every twenty minutes, keeps the reserve full 
 
 There is one owner and one PIN of 6 to 12 digits, hashed with argon2id, with waits that grow after wrong ones. Behind it is one Supabase user whose password only the server knows. A browser has a key in an HttpOnly cookie that stays the same while it is signed in, and the page holds an access token in memory; a client is given both tokens. The refresh token behind a browser's key stays on the server, in `/data/sessions.json`: the auth server (GoTrue v2.198.0) ends a whole session when it is shown a token that is two behind, which a phone that lost two answers would do. Only the auth server's own word that a session is over signs anybody out; a limit it has reached, or a gateway that answers for it, does not. Row level security is on for every table, and the API acts as the owner, not as the service role, wherever it can. Keys are in `/data/config.json`; it and the sessions are encrypted with AES-GCM.
 
+The lock (`lib/client/lock.ts`, `components/lock.tsx`) is each device's own. When a PIN is right the device makes an argon2id verifier of it, in a worker, and keeps that; a script before the first paint decides whether the page may be seen. `pin_version` tells a device that the PIN was changed elsewhere: with signal the server is asked and a new verifier is made, and without it the old PIN still opens the device.
+
 ## Paper and movement
 
 Every picture is made here from the name of the thing it belongs to: the same name gives the same cut, on any machine. While scrolling, only position, scale and opacity move, and Browse draws only the cards near the screen. Springs are `linear()` curves worked out ahead of time. With Reduce Motion, movements become fades.

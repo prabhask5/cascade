@@ -1,0 +1,40 @@
+import { useState } from "react";
+
+/** No way in to make the tables: the owner pastes the SQL. */
+export function Manual({ sql }: { sql: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="sql">
+      <p>
+        Your Supabase has no way in for Cascade to make its tables by itself. It takes one paste:
+      </p>
+      <ol>
+        <li>Copy the SQL.</li>
+        <li>Open the SQL editor of your Supabase, paste it and run it.</li>
+        <li>Come back here.</li>
+      </ol>
+      <textarea
+        readOnly
+        value={sql}
+        rows={5}
+        aria-label="SQL to paste"
+        onFocus={(e) => e.target.select()}
+      />
+      <button
+        type="button"
+        className="act"
+        onClick={() =>
+          void navigator.clipboard?.writeText(sql).then(
+            () => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 2500);
+            },
+            () => {},
+          )
+        }
+      >
+        {copied ? "Copied" : "Copy the SQL"}
+      </button>
+    </div>
+  );
+}

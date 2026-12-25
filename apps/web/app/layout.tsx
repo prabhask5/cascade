@@ -5,6 +5,7 @@ import { preload } from "react-dom";
 import "@cascade/ui-tokens/css/tokens.css";
 import "./globals.css";
 import { Pwa } from "@/components/pwa";
+import { LOCK_SCRIPT } from "@/lib/client/lock";
 import { THEME_SCRIPT } from "@/lib/client/theme";
 
 export const metadata: Metadata = {
@@ -34,8 +35,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
-        {/* Before anything is painted: the owner's day or night, if it is not the system's. */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* Before anything is painted: the owner's day or night, if it is not the system's; and
+            whether this device is locked. */}
+        <script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${LOCK_SCRIPT}` }} />
         {children}
         <Pwa />
       </body>

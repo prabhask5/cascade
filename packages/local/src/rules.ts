@@ -95,6 +95,7 @@ export const DEFAULTS: Settings = {
   text_size: 19,
   speed: 1,
   widths: { wiki: 34, scp: 22, tale: 20, feed: 24 },
+  lock_after_s: null,
 };
 export const applyToSettings = (settings: Settings, note: Note): Settings =>
   note.kind === "settings" ? { ...settings, ...note.changes } : settings;

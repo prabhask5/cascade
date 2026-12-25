@@ -38,22 +38,38 @@ const FOOT = [[16, 640, 200, 170]];
 /** @type {[number, number, number, number][]} */
 const ART = [[0, 0, 390, 262]];
 
-/** A server at a step of setup, for its pages. @param {string} stage */
-const at = (stage) => async (/** @type {import("@playwright/test").Page} */ p) => {
-  const env = {
-    supabase_url: false,
-    anon_key: false,
-    service_role_key: false,
-    database_url: false,
+/** A server at a step of setup, for its pages. @param {string} stage @param {object} more */
+const at =
+  (stage, more = {}) =>
+  async (/** @type {import("@playwright/test").Page} */ p) => {
+    const env = {
+      supabase_url: false,
+      anon_key: false,
+      service_role_key: false,
+      database_url: false,
+    };
+    await p.route("**/api/v1/setup/state", (r) =>
+      r.fulfill({
+        json: {
+          stage,
+          unreadable: false,
+          from_env: env,
+          has_database_url: false,
+          supabase_url: null,
+          secret_from: "file",
+          pin: null,
+          pin_version: 0,
+          pin_reset: false,
+          reset_pin_env: false,
+          ...more,
+        },
+      }),
+    );
+    const ok = (/** @type {string} */ id) => ({ id, label: id, ok: true, message: "" });
+    await p.route("**/api/v1/setup/connect", (r) =>
+      r.fulfill({ json: { ok: true, checks: ["url", "auth", "rest"].map(ok), state: null } }),
+    );
   };
-  await p.route("**/api/v1/setup/state", (r) =>
-    r.fulfill({ json: { stage, unreadable: false, from_env: env, pin: null, pin_version: 0 } }),
-  );
-  const ok = (/** @type {string} */ id) => ({ id, label: id, ok: true, message: "" });
-  await p.route("**/api/v1/setup/connect", (r) =>
-    r.fulfill({ json: { ok: true, checks: ["url", "auth", "rest"].map(ok), state: null } }),
-  );
-};
 
 /** @type {Screen[]} */
 export const SCREENS = [
@@ -199,9 +215,10 @@ export const SCREENS = [
   {
     name: "Setup1",
     path: "/setup",
-    ready: ".fields",
+    ready: ".welcome",
     before: at("connect"),
     go: async (p) => {
+      await p.getByRole("button", { name: "Get started" }).click();
       await p.getByLabel("Address").fill("https://supabase.example.com");
       // Keys are not shown as they are typed; the board shows the beginning of one.
       await p
@@ -233,5 +250,54 @@ export const SCREENS = [
           /** @type {HTMLElement} */ (document.querySelectorAll(".likes button")[3])?.click(),
         )
         .then(() => p.evaluate(() => document.querySelector(".feeds")?.remove())),
+  },
+  {
+    name: "SetupWork",
+    // The dots are in the middle of a movement.
+    without: [
+      [300, 360, 80, 50],
+      [300, 452, 80, 50],
+      [300, 544, 80, 50],
+    ],
+    path: "/setup",
+    ready: ".likes",
+    before: async (p) => {
+      await at("complete")(p);
+      const step = (
+        /** @type {string} */ id,
+        /** @type {string} */ state,
+        /** @type {number} */ count,
+      ) => ({
+        id,
+        state,
+        count,
+        message: null,
+      });
+      const library = {
+        steps: [
+          step("wiki", "done", 52679),
+          step("scp", "done", 9990),
+          step("tale", "running", 3200),
+          step("episodes", "running", 412),
+        ],
+        ready: 7,
+        done: false,
+      };
+      await p.route("**/api/v1/auth/session", (r) =>
+        r.fulfill({ json: { access_token: "x", expires_at: 9e9 } }),
+      );
+      for (const path of ["sources", "library"])
+        await p.route(`**/api/v1/setup/${path}`, (r) => r.fulfill({ json: library }));
+    },
+    go: async (p) => {
+      await p.getByRole("button", { name: "Fill my table" }).click();
+      await p.waitForTimeout(2000);
+    },
+  },
+  {
+    name: "SetupDone",
+    path: "/setup?step=done",
+    ready: ".notes",
+    before: at("complete"),
   },
 ];

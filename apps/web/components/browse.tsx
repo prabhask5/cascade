@@ -148,11 +148,14 @@ export function Browse() {
   return (
     <div className="page" ref={scroller} data-pulling={pull.active || undefined}>
       <header className="head">
-        <h1>{filter === "scp" ? "SCP" : "Browse"}</h1>
+        <h1>Browse</h1>
         <HeadButtons />
       </header>
       <div className="stick">
-        {filter === "scp" ? (
+        <Chips label="Show" items={FILTERS} on={filter} pick={pick} />
+      </div>
+      {filter === "scp" && (
+        <div className="second">
           <div className="segments" role="group" aria-label="Kind">
             {PARTS.map(([id, text]) => (
               <button
@@ -165,29 +168,13 @@ export function Browse() {
               </button>
             ))}
           </div>
-        ) : (
-          <Chips label="Show" items={FILTERS} on={filter} pick={pick} />
-        )}
-      </div>
-      {filter === "scp" && (
-        <div className="second">
-          {part === "scp" ? (
+          {part === "scp" && (
             <Chips
               label="Class"
               items={[["", "Any class"] as const, ...classes.map((c) => [c, c] as const)]}
               on={cls ?? ""}
               pick={(c) => app.view.set({ cls: c || null })}
-            >
-              <button type="button" className="chip" onClick={() => pick("all")}>
-                All sources
-              </button>
-            </Chips>
-          ) : (
-            <div className="chips">
-              <button type="button" className="chip" onClick={() => pick("all")}>
-                All sources
-              </button>
-            </div>
+            />
           )}
         </div>
       )}

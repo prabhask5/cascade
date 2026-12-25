@@ -1,10 +1,17 @@
 import { randomBytes } from "node:crypto";
 import type { SetupState } from "@cascade/shared/api";
-import { connect, LATEST_SCHEMA_VERSION, runMigrations, runMigrationsWith } from "@cascade/db";
+import {
+  connect,
+  LATEST_SCHEMA_VERSION,
+  type MigrationProgress,
+  runMigrations,
+  runMigrationsWith,
+} from "@cascade/db";
 import {
   type EffectiveConfig,
   getConfig,
   readStoredConfig,
+  resetPinRequested,
   type StoredConfig,
   updateStoredConfig,
 } from "./config";
@@ -12,7 +19,9 @@ import { DecryptError } from "./crypto";
 import { ApiError } from "./http";
 import { clearLockout } from "./lockout";
 import { hashPin, isValidPin, shapeOf } from "./pin";
-import { adminClient, decodeJwt, statelessClient } from "./supabase";
+import { type Check, passes, probeSupabase } from "./probe";
+import { appSecret } from "./secret";
+import { adminClient, statelessClient } from "./supabase";
 import { normalizeSupabaseUrl } from "./url";
 
 export const OWNER_EMAIL = "owner@cascade.local";
@@ -44,8 +53,14 @@ export function setupState(): SetupState {
         service_role_key: c.fromEnv.serviceRoleKey,
         database_url: c.fromEnv.databaseUrl,
       },
+      has_database_url: Boolean(c.databaseUrl),
+      // Shown back to the owner while they are still setting up, and to nobody after that.
+      supabase_url: c.setupCompletedAt ? null : c.supabaseUrl,
+      secret_from: appSecret().source,
       pin: c.pinHash ? c.pinShape : null,
       pin_version: c.pinVersion,
+      pin_reset: c.setupCompletedAt !== null && c.stage === "pin",
+      reset_pin_env: resetPinRequested(),
     };
   } catch (err) {
     if (!(err instanceof DecryptError)) throw err;
@@ -58,135 +73,18 @@ export function setupState(): SetupState {
         service_role_key: false,
         database_url: false,
       },
+      has_database_url: false,
+      supabase_url: null,
+      secret_from: "file",
       pin: null,
       pin_version: 0,
+      pin_reset: false,
+      reset_pin_env: resetPinRequested(),
     };
   }
 }
 
 // ── the connection ─────────────────────────────────────────────────────────
-export interface Check {
-  id: "url" | "auth" | "rest" | "service" | "postgres";
-  label: string;
-  ok: boolean;
-  message: string;
-}
-
-async function get(
-  url: string,
-  key: string,
-): Promise<{ status: number; body: string } | { error: string }> {
-  try {
-    const res = await fetch(url, {
-      headers: key ? { apikey: key, Authorization: `Bearer ${key}` } : {},
-      signal: AbortSignal.timeout(8000),
-      cache: "no-store",
-    });
-    return { status: res.status, body: (await res.text()).slice(0, 2000) };
-  } catch (err) {
-    const e = err as Error & { cause?: { code?: string } };
-    return { error: e.name === "TimeoutError" ? "timed out" : (e.cause?.code ?? e.message) };
-  }
-}
-
-function roleOf(key: string): string | null {
-  if (key.startsWith("sb_publishable_")) return "anon";
-  if (key.startsWith("sb_secret_")) return "service_role";
-  const role = decodeJwt(key)?.role;
-  return typeof role === "string" ? role : null;
-}
-
-/** Checks a Supabase connection the way the wizard reports it: one plain result per check. */
-async function probeSupabase(input: {
-  url: string;
-  anonKey: string;
-  serviceRoleKey: string;
-}): Promise<Check[]> {
-  const checks: Check[] = [];
-  const url = normalizeSupabaseUrl(input.url);
-  if (!url) {
-    return [
-      {
-        id: "url",
-        label: "Supabase URL",
-        ok: false,
-        message: "That is not an address. It looks like https://database.example.com.",
-      },
-    ];
-  }
-  const health = await get(`${url}/auth/v1/health`, input.anonKey);
-  if ("error" in health) {
-    return [
-      {
-        id: "url",
-        label: "Supabase URL",
-        ok: false,
-        message: `Could not reach ${url} (${health.error}). Check the address, and that this server can reach it.`,
-      },
-    ];
-  }
-  checks.push({ id: "url", label: "Supabase URL", ok: true, message: `Reached ${url}.` });
-  const anonRole = roleOf(input.anonKey);
-  checks.push(
-    health.status === 200 && anonRole === "anon"
-      ? {
-          id: "auth",
-          label: "Anon key",
-          ok: true,
-          message: "The auth service answers to the anon key.",
-        }
-      : {
-          id: "auth",
-          label: "Anon key",
-          ok: false,
-          message:
-            anonRole && anonRole !== "anon"
-              ? `That is the ${anonRole} key. The anon key goes here.`
-              : `The auth service did not accept the anon key (HTTP ${health.status}). Copy it again from your Supabase settings.`,
-        },
-  );
-  const serviceRole = roleOf(input.serviceRoleKey);
-  if (serviceRole !== "service_role") {
-    checks.push({
-      id: "service",
-      label: "Service role key",
-      ok: false,
-      message: serviceRole
-        ? `That is the ${serviceRole} key. The service role key goes here.`
-        : "That does not look like a service role key.",
-    });
-    return checks;
-  }
-  const rest = await get(`${url}/rest/v1/`, input.serviceRoleKey);
-  checks.push(
-    "status" in rest && rest.status === 200
-      ? { id: "rest", label: "Database API", ok: true, message: "The database API answers." }
-      : {
-          id: "rest",
-          label: "Database API",
-          ok: false,
-          message: `The database API did not answer (${"error" in rest ? rest.error : `HTTP ${rest.status}`}).`,
-        },
-  );
-  const users = await get(`${url}/auth/v1/admin/users?per_page=1`, input.serviceRoleKey);
-  checks.push(
-    "status" in users && users.status === 200
-      ? {
-          id: "service",
-          label: "Service role key",
-          ok: true,
-          message: "The service role key is accepted.",
-        }
-      : {
-          id: "service",
-          label: "Service role key",
-          ok: false,
-          message: "The service role key was refused. Copy it again from your Supabase settings.",
-        },
-  );
-  return checks;
-}
-
 /** Checks the connection and, when every check passes, saves it. Values set by the environment are kept. */
 export async function saveConnection(input: {
   supabase_url?: string;
@@ -196,45 +94,65 @@ export async function saveConnection(input: {
   check_only?: boolean;
 }): Promise<{ ok: boolean; checks: Check[] }> {
   const now = getConfig();
+  // What was typed; else what is kept already, so that a field may be left empty to keep it.
+  const typed = now.fromEnv.supabaseUrl ? null : input.supabase_url;
+  // What is kept goes to the Supabase it is of, and to no other address that somebody enters.
+  const same = !typed || normalizeSupabaseUrl(typed) === now.supabaseUrl;
+  const kept = <T>(value: T | null): T | null => (same ? value : null);
   const candidate = {
-    url: now.fromEnv.supabaseUrl
-      ? (now.supabaseUrl ?? "")
-      : (input.supabase_url ?? now.supabaseUrl ?? ""),
+    url: typed || now.supabaseUrl || "",
     anonKey: now.fromEnv.anonKey
       ? (now.supabaseAnonKey ?? "")
-      : (input.anon_key ?? now.supabaseAnonKey ?? ""),
+      : input.anon_key || kept(now.supabaseAnonKey) || "",
     serviceRoleKey: now.fromEnv.serviceRoleKey
       ? (now.supabaseServiceRoleKey ?? "")
-      : (input.service_role_key ?? now.supabaseServiceRoleKey ?? ""),
+      : input.service_role_key || kept(now.supabaseServiceRoleKey) || "",
   };
-  const checks = await probeSupabase(candidate);
   const databaseUrl = now.fromEnv.databaseUrl
     ? now.databaseUrl
-    : input.database_url || now.databaseUrl;
-  if (databaseUrl && !now.fromEnv.databaseUrl && checks.every((check) => check.ok)) {
+    : input.database_url || kept(now.databaseUrl);
+  const { url, checks } = await probeSupabase(candidate);
+  if (databaseUrl && !/^postgres(ql)?:\/\//i.test(databaseUrl))
+    checks.push({
+      id: "postgres",
+      label: "Postgres connection",
+      ok: false,
+      message: "It begins with postgres:// or postgresql://.",
+      hint: "It looks like postgresql://postgres:password@host:5432/postgres.",
+    });
+  else if (databaseUrl && passes(checks)) {
     try {
       const pg = await connect(databaseUrl);
       await pg.end().catch(() => {});
+      checks.push({
+        id: "postgres",
+        label: "Postgres connection",
+        ok: true,
+        message: "Postgres answers.",
+      });
     } catch (err) {
       checks.push({
         id: "postgres",
         label: "Postgres connection",
         ok: false,
         message: `Could not connect to Postgres: ${err instanceof Error ? err.message : "unknown error"}.`,
+        hint: "This server must reach it, by a name or address that is right from where it runs.",
       });
     }
   }
-  const ok = checks.every((check) => check.ok);
+  const ok = passes(checks);
   if (ok && !input.check_only) {
-    const stored = readStoredConfig();
-    const url = normalizeSupabaseUrl(candidate.url);
-    // Another Supabase is another database: its schema has not been seen yet.
-    const moved = stored?.supabaseUrl !== url;
+    // Another Supabase, or another project's keys, is another database: its tables have not been
+    // seen yet.
+    const moved =
+      url !== now.supabaseUrl ||
+      candidate.anonKey !== now.supabaseAnonKey ||
+      candidate.serviceRoleKey !== now.supabaseServiceRoleKey;
     updateStoredConfig({
       supabaseUrl: url,
       supabaseAnonKey: candidate.anonKey,
       supabaseServiceRoleKey: candidate.serviceRoleKey,
-      databaseUrl: now.fromEnv.databaseUrl ? (stored?.databaseUrl ?? null) : (databaseUrl ?? null),
+      ...(now.fromEnv.databaseUrl ? {} : { databaseUrl: databaseUrl ?? null }),
       ...(moved ? { schemaVerified: false } : {}),
     });
   }
@@ -293,7 +211,7 @@ export async function runSql(sql: string): Promise<unknown[] | null> {
 }
 
 /** The applied schema version, read through PostgREST with the service role. Null when the table is missing. */
-async function readSchemaVersion(): Promise<number | null> {
+export async function readSchemaVersion(): Promise<number | null> {
   const c = requireSupabase();
   const res = await fetch(
     `${c.supabaseUrl}/rest/v1/cr_schema_version?select=version&order=version.desc&limit=1`,
@@ -328,7 +246,9 @@ export interface MigrateOutcome {
  * Brings the database up to date: over the Postgres connection string, else through pg-meta.
  * With neither, the owner pastes the SQL, and this checks that they have.
  */
-export async function migrate(): Promise<MigrateOutcome> {
+export async function migrate(
+  onProgress?: (step: MigrationProgress) => void,
+): Promise<MigrateOutcome> {
   const c = requireSupabase();
   const done = (outcome: Omit<MigrateOutcome, "message"> & { error?: string }): MigrateOutcome => {
     // Once setup is finished a failed check never takes the instance out of service: the
@@ -343,7 +263,7 @@ export async function migrate(): Promise<MigrateOutcome> {
     };
   };
   if (c.databaseUrl) {
-    const result = await runMigrations(c.databaseUrl);
+    const result = await runMigrations(c.databaseUrl, onProgress);
     return done({
       ok: result.ok,
       method: "connection",
@@ -357,12 +277,15 @@ export async function migrate(): Promise<MigrateOutcome> {
     () => false,
   );
   if (viaMeta) {
-    const result = await runMigrationsWith(pgMetaQuery, async () =>
-      (
-        (await pgMetaQuery("select version from public.cr_schema_version order by version")) as {
-          version: number;
-        }[]
-      ).map((r) => r.version),
+    const result = await runMigrationsWith(
+      pgMetaQuery,
+      async () =>
+        (
+          (await pgMetaQuery("select version from public.cr_schema_version order by version")) as {
+            version: number;
+          }[]
+        ).map((r) => r.version),
+      onProgress,
     );
     return done({
       ok: result.ok,
@@ -396,6 +319,12 @@ function newPassword(): string {
 }
 
 async function findOwner(): Promise<string | null> {
+  // Asked in one go where there is a way in; else through the list of users, page by page.
+  const rows = await runSql(
+    `select id from auth.users where email = '${OWNER_EMAIL}' limit 1`,
+  ).catch(() => null);
+  const id = (rows?.[0] as { id?: string } | undefined)?.id;
+  if (id) return id;
   const admin = adminClient(requireSupabase());
   for (let page = 1; page <= 50; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });

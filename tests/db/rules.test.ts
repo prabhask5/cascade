@@ -258,6 +258,21 @@ describe.skipIf(!available)("in Postgres", () => {
     }
   });
 
+  it("the lock is off until it is switched on, and can be switched off again", async () => {
+    const after = async () => (await pull(owner)).settings?.lock_after_s;
+    await apply(owner, note({ kind: "settings", changes: { theme: "day" } }));
+    expect(await after()).toBeNull();
+    await apply(owner, note({ kind: "settings", changes: { lock_after_s: 300 } }));
+    expect(await after()).toBe(300);
+    await apply(owner, note({ kind: "settings", changes: { theme: "night" } }));
+    expect(await after()).toBe(300);
+    await apply(owner, note({ kind: "settings", changes: { lock_after_s: null } }));
+    expect(await after()).toBeNull();
+    expect(
+      (await apply(owner, note({ kind: "settings", changes: { lock_after_s: 7 } })))[0]?.status,
+    ).toBe("refused");
+  });
+
   it("begins with the same settings as the device", async () => {
     const { settings } = await pull(owner);
     if (settings) expect(settings).toEqual(DEFAULTS);

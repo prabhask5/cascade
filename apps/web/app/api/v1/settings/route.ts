@@ -11,11 +11,12 @@ const DEFAULTS: Settings = {
   text_size: 19,
   speed: 1,
   widths: { wiki: 34, scp: 22, tale: 20, feed: 24 },
+  lock_after_s: null,
 };
 async function read(caller: Caller): Promise<Settings> {
   const { data, error } = await caller.supabase
     .from("cr_settings")
-    .select("theme, text_size, speed, widths")
+    .select("theme, text_size, speed, widths, lock_after_s")
     .maybeSingle();
   if (error) throw new ApiError("upstream_error", error.message);
   return (data as Settings | null) ?? DEFAULTS;

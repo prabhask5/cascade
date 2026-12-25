@@ -1,7 +1,7 @@
 // The PIN: large keys in reach of the thumb, and with a keyboard you just type (digits, Backspace,
 // Enter). There is no field at all: a browser would fill one with a password it knows, and offer
 // to keep what is typed in it.
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { move } from "@/lib/motion";
 
 const LEAST = 6;
@@ -14,6 +14,7 @@ export function PinPad({
   send,
   length = null,
   sender = null,
+  spare,
   busy = false,
   wrong = 0,
 }: {
@@ -25,6 +26,8 @@ export function PinPad({
   length?: number | null;
   /** The name of the key that sends it. None where a button under the pad does. */
   sender?: string | null;
+  /** What the free place beside the 0 does, when nothing else is there. */
+  spare?: { name: string; label: string; press: () => void } | undefined;
   busy?: boolean;
   /** Counts what was wrong: each time, the dots shake. */
   wrong?: number;
@@ -54,7 +57,8 @@ export function PinPad({
   useEffect(() => {
     latest.current = press;
   });
-  useEffect(() => {
+  // Before the pad is painted: whoever types at once loses no digit.
+  useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.target instanceof Element && e.target.closest("input, textarea, select")) return;
@@ -107,6 +111,16 @@ export function PinPad({
           <button type="button" data-word disabled={busy} onClick={() => press("Enter")}>
             {sender}
           </button>
+        ) : spare ? (
+          <button
+            type="button"
+            data-word
+            aria-label={spare.label}
+            disabled={busy}
+            onClick={spare.press}
+          >
+            {spare.name}
+          </button>
         ) : (
           <span />
         )}
@@ -120,6 +134,10 @@ export function PinPad({
     </div>
   );
 }
+
+/** How long until another PIN is taken. */
+export const waitWords = (seconds: number): string =>
+  `Too many tries. Again in ${seconds > 90 ? `${Math.ceil(seconds / 60)} minutes` : `${seconds} ${seconds === 1 ? "second" : "seconds"}`}.`;
 
 /** The line above the pad: what is asked for, or what was wrong with the last one. */
 export const PinSays = ({ trouble, children }: { trouble: string | null; children: ReactNode }) => (

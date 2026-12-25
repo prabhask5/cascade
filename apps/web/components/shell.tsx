@@ -21,6 +21,7 @@ const PARTS = [
   () => import("./listen"),
   () => import("./menu"),
   () => import("./overlays"),
+  () => import("./lock"),
 ] as const;
 const Reader = lazy(() => PARTS[0]().then((m) => ({ default: m.Reader })));
 const PlayerSheet = lazy(() => PARTS[1]().then((m) => ({ default: m.PlayerSheet })));
@@ -30,6 +31,7 @@ const Listen = lazy(() => PARTS[5]().then((m) => ({ default: m.Listen })));
 const Menu = lazy(() => PARTS[6]().then((m) => ({ default: m.Menu })));
 const Toast = lazy(() => PARTS[7]().then((m) => ({ default: m.Toast })));
 const SignalStrip = lazy(() => PARTS[7]().then((m) => ({ default: m.SignalStrip })));
+const Lock = lazy(() => PARTS[8]().then((m) => ({ default: m.Lock })));
 const FirstOpen = lazy(() => import("./first").then((m) => ({ default: m.FirstOpen })));
 const Search = lazy(() => PARTS[3]().then((m) => ({ default: m.Search })));
 const Sources = lazy(() => PARTS[4]().then((m) => ({ default: m.Sources })));
@@ -42,8 +44,10 @@ const TABS: readonly [Tab, IconName, string][] = [
 
 export function Shell({ make }: { make?: () => App }) {
   const [app] = useState(() => (make ? make() : new App()));
+  const [on, setOn] = useState(false);
   useEffect(() => {
     const stop = followHistory(app);
+    setOn(true);
     void app.start();
     for (const part of PARTS) void part().catch(() => {});
     void fetchEffects().catch(() => {});
@@ -57,6 +61,11 @@ export function Shell({ make }: { make?: () => App }) {
   return (
     <AppContext value={app}>
       <Screen />
+      {on && !app.backend.demo && (
+        <Suspense>
+          <Lock />
+        </Suspense>
+      )}
     </AppContext>
   );
 }
@@ -270,6 +279,7 @@ function useKeys() {
     const key = (e: KeyboardEvent) => {
       const typing = (e.target as Element | null)?.closest?.("input, textarea, [role=slider]");
       const { layers, menu } = app.view.value;
+      if (document.documentElement.dataset.lock) return;
       if (e.key === "Escape" && !menu && layers.length && !e.defaultPrevented) return close();
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "/" && !layers.includes("search")) {
