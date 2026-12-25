@@ -20,7 +20,6 @@ import { ask, forgetSession } from "@/lib/client/api";
 import { keepPin } from "@/lib/client/keep-pin";
 import { useLive } from "@/lib/client/live";
 import { readLock, updateLock } from "@/lib/client/lock";
-import { createPasskey, passkeyAvailable } from "@/lib/client/passkey";
 import { still } from "@/lib/motion";
 import { Icon, Round } from "./paper";
 import { Manual } from "./manual";
@@ -933,13 +932,10 @@ function LockChoice() {
   const app = useApp();
   const after = useStore((s) => s.settings.lock_after_s ?? null);
   const [kept, setKept] = useState(() => readLock() !== null);
-  const [face, setFace] = useState(() => readLock()?.passkey ?? null);
-  const [able, setAble] = useState(false);
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState(0);
   const [trouble, setTrouble] = useState<string | null>(null);
-  useEffect(() => void passkeyAvailable().then(setAble), []);
   const set = (lock_after_s: Settings["lock_after_s"]) => {
     updateLock({ after: lock_after_s });
     app.settings({ lock_after_s });
@@ -1006,21 +1002,6 @@ function LockChoice() {
               wrong={wrong}
             />
           </>
-        )}
-        {after !== null && kept && able && (
-          <div className="switch-line">
-            <span>Open it with Face ID or Touch ID on this device</span>
-            <Switch
-              on={face !== null}
-              label="Face ID or Touch ID"
-              flip={() =>
-                void (face ? Promise.resolve(null) : createPasskey()).then((passkey) => {
-                  updateLock({ passkey });
-                  setFace(passkey);
-                })
-              }
-            />
-          </div>
         )}
       </div>
     </Group>

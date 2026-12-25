@@ -24,7 +24,6 @@ export async function keepPin(pin: string): Promise<boolean> {
       stale: false,
       fails: 0,
       until: 0,
-      passkey: was?.passkey ?? null,
     });
     stampSeen();
     return true;

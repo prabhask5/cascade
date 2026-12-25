@@ -14,7 +14,6 @@ export function PinPad({
   send,
   length = null,
   sender = null,
-  spare,
   busy = false,
   wrong = 0,
 }: {
@@ -26,8 +25,6 @@ export function PinPad({
   length?: number | null;
   /** The name of the key that sends it. None where a button under the pad does. */
   sender?: string | null;
-  /** What the free place beside the 0 does, when nothing else is there. */
-  spare?: { name: string; label: string; press: () => void } | undefined;
   busy?: boolean;
   /** Counts what was wrong: each time, the dots shake. */
   wrong?: number;
@@ -110,16 +107,6 @@ export function PinPad({
         {sender && !length && value.length >= LEAST ? (
           <button type="button" data-word disabled={busy} onClick={() => press("Enter")}>
             {sender}
-          </button>
-        ) : spare ? (
-          <button
-            type="button"
-            data-word
-            aria-label={spare.label}
-            disabled={busy}
-            onClick={spare.press}
-          >
-            {spare.name}
           </button>
         ) : (
           <span />
