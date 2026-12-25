@@ -17,8 +17,6 @@ export interface LockState {
   /** Wrong PINs in a row on this device, and until when it takes no other. */
   fails: number;
   until: number;
-  /** The id of this device's passkey (Face ID, Touch ID), when it has one. */
-  passkey: string | null;
 }
 
 /** Whether it is locked now, given what the device keeps and when it was last in sight. */

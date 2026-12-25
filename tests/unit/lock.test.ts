@@ -22,7 +22,6 @@ const state = (after: number | null): LockState => ({
   stale: false,
   fails: 0,
   until: 0,
-  passkey: null,
 });
 
 /** [the timeout in seconds, minutes since the app was last on screen (null: never), locked?] */

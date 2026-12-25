@@ -38,7 +38,7 @@ Set `RESET_PIN=true`, restart, open the app and choose another. Then take the va
 
 ## The lock
 
-Sources, Lock asks for the PIN again when Cascade was out of sight for as long as you choose. It is off until you switch it on, and then it is on for every device. The device checks the PIN itself, so it opens with no signal, and with Face ID or Touch ID if you allow that on the device. It keeps other people's eyes off the app; what is kept on the device is not encrypted by it.
+Sources, Lock asks for the PIN again when Cascade was out of sight for as long as you choose. It is off until you switch it on, and then it is on for every device. The device checks the PIN itself, so it opens with no signal. It keeps other people's eyes off the app; what is kept on the device is not encrypted by it.
 
 ## The connection
 

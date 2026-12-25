@@ -7,7 +7,6 @@ import { deviceName, installed } from "@/lib/client/device";
 import { useApp, useStore } from "@/lib/client/go";
 import { keepPin } from "@/lib/client/keep-pin";
 import { countFailure, isLocked, readLock, stampSeen, updateLock } from "@/lib/client/lock";
-import { checkPasskey } from "@/lib/client/passkey";
 import { checkVerifier, warm } from "@/lib/client/verifier";
 import { EASE, move, over } from "@/lib/motion";
 import { PinPad, PinSays, waitWords } from "./pin-pad";
@@ -171,10 +170,6 @@ function Asking({
     if (kept && (await checkVerifier(value, kept.verifier))) return open();
     refuse("Not that one.", countFailure());
   };
-  const passkey = state?.passkey;
-  const face = async () => {
-    if (passkey && !busy && (await checkPasskey(passkey))) await open();
-  };
   return (
     <div className="lock" ref={page} role="dialog" aria-modal="true" aria-label="Locked">
       <Ashore sheet={sheet}>
@@ -189,15 +184,6 @@ function Asking({
           send={(value) => void send(value)}
           length={state?.stale ? null : (state?.length ?? null)}
           sender="Open"
-          spare={
-            passkey
-              ? {
-                  name: /iPhone|iPad/.test(navigator.userAgent) ? "Face ID" : "Passkey",
-                  label: "Open with Face ID or Touch ID",
-                  press: () => void face(),
-                }
-              : undefined
-          }
           busy={busy || waiting}
           wrong={wrong}
         />
