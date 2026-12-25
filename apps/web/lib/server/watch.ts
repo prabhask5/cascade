@@ -2,7 +2,7 @@
 // Connection. Numbers only, in memory, from the start of the server. It hangs on `globalThis`
 // because the jobs and the routes are separate bundles, each with modules of its own.
 
-export interface Passed {
+interface Passed {
   at: number;
   ms: number;
   ok: boolean;

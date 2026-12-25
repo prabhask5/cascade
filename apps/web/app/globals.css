@@ -3284,7 +3284,7 @@ main {
 }
 
 @media (min-width: 900px) {
-  .panel > .watched {
+  .panel > .page.watched {
     padding-right: 48px;
     gap: 16px;
     grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
@@ -3434,6 +3434,10 @@ main {
   .panel .chips {
     max-width: 720px;
   }
+  .stick.tall {
+    padding-top: 18px;
+    gap: 16px;
+  }
   .panel .hint {
     max-width: 720px;
   }
@@ -3510,7 +3514,7 @@ main {
     top: 0;
     height: auto;
     aspect-ratio: 9 / 7;
-    margin-top: calc(152px - 35.8%);
+    margin-top: calc(109px - 25.7%);
     object-position: 50% 50% !important;
     transform: none;
     transform-origin: 0 0;

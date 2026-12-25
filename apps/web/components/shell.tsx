@@ -2,7 +2,15 @@
 // The app on the screen: three tabs that stay as they were left, and layers over them.
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { App, type Layer, type Tab } from "@/lib/client/app";
-import { AppContext, close, followHistory, open, useApp, useStore, useView } from "@/lib/client/go";
+import {
+  AppContext,
+  closeAll,
+  followHistory,
+  open,
+  useApp,
+  useStore,
+  useView,
+} from "@/lib/client/go";
 import { useLive } from "@/lib/client/live";
 import { fetchEffects } from "@/lib/client/effects-later";
 import { EASE, move } from "@/lib/motion";
@@ -202,11 +210,10 @@ function TabPage({ id, on }: { id: Tab; on: boolean }) {
 }
 
 const go = (app: App, tab: Tab) => {
-  const { length } = app.view.value.layers;
-  if (length) {
+  if (app.view.value.layers.length) {
     // From whatever lies over the tabs: away with it, and to the tab.
     app.view.set({ tab });
-    return close(length);
+    return closeAll(app);
   }
   if (app.view.value.tab === tab) {
     // Touched again: back to the top.
@@ -250,10 +257,7 @@ function SideBar() {
   const tab = useView((v) => v.tab);
   const layers = useView((v) => v.layers);
   const at = layers.includes("search") ? "search" : layers.includes("sources") ? "sources" : tab;
-  const panel = (layer: Layer) => {
-    if (layers.length) close(layers.length, () => open(app, layer));
-    else open(app, layer);
-  };
+  const panel = (layer: Layer) => closeAll(app, () => open(app, layer));
   const item = (id: string, icon: IconName, name: string, act: () => void) => (
     <button key={id} type="button" aria-current={at === id ? "page" : undefined} onClick={act}>
       <Icon name={icon} />

@@ -104,8 +104,9 @@ export async function importAll(
     const states = page.map((p) => ({
       item_id: ids.get(p.key) as string,
       user_id,
-      state: p.state,
-      kept: p.kept,
+      // From before saving was one thing: for later, and kept.
+      state: p.kept && (p.state === "table" || p.state === "open") ? "later" : p.state,
+      kept: p.kept || p.state === "later",
       place: p.place,
       dealt: p.dealt,
       at: p.at,

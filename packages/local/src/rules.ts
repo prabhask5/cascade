@@ -26,17 +26,16 @@ export function applyToItem(item: Item, note: Note): Item {
         : { ...item, state: "finished", place: 1, at: note.at, finished_at: note.at };
     // Saved: out of Browse, and here until it is taken out, also when it is finished.
     case "keep": {
+      // That it is read says nothing about whether it is saved; anything else later than this does.
+      if (item.state !== "finished" && when(item.at) > when(note.at)) return item;
+      const begun = item.place > 0 ? "open" : "table";
       const state =
-        when(item.at) > when(note.at)
-          ? item.state
+        item.state === "finished"
+          ? "finished"
           : note.kept
-            ? item.state === "finished"
-              ? "finished"
-              : "later"
+            ? "later"
             : item.state === "later"
-              ? item.place > 0
-                ? "open"
-                : "table"
+              ? begun
               : item.state;
       if (state === item.state)
         return item.kept === note.kept ? item : { ...item, kept: note.kept };

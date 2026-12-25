@@ -63,6 +63,8 @@ describe.skipIf(!available)("in Postgres", () => {
     const ids: string[] = [];
     for (let i = 0; i < n; i++) ids.push(await insertItem(admin, owner, over));
     await admin("select public.cr_deal($1, $2)", [owner, ids]);
+    // The database's clock counts finer than a note does.
+    await new Promise((r) => setTimeout(r, 2));
     return ids;
   };
 
@@ -95,7 +97,27 @@ describe.skipIf(!available)("in Postgres", () => {
       ).map((r) => r.status),
     ).toEqual(["applied", "refused", "applied"]);
     expect((await apply(owner, place))[0]?.status).toBe("replayed");
-    expect(await stateOf(id)).toMatchObject({ kept: true, state: "table" });
+    expect(await stateOf(id)).toMatchObject({ kept: true, state: "later" });
+  });
+
+  it("saving takes a story out of Browse, and it stays saved when it is read", async () => {
+    const [id] = (await dealt()) as [string];
+    const saved = { kind: "keep", item: id, kept: true } as const;
+    await apply(owner, note({ kind: "place", item: id, place: 0.4 }), note(saved));
+    expect(await stateOf(id)).toMatchObject({ kept: true, state: "later" });
+    // Taken out, it is where it was: begun.
+    await apply(owner, note({ ...saved, kept: false }));
+    expect(await stateOf(id)).toMatchObject({ kept: false, state: "open" });
+    await apply(owner, note(saved), note({ kind: "done", item: id }));
+    expect(await stateOf(id)).toMatchObject({ kept: true, state: "finished" });
+    await apply(owner, note({ ...saved, kept: false }));
+    expect(await stateOf(id)).toMatchObject({ kept: false, state: "finished" });
+    // As older devices still say it.
+    const [other] = (await dealt()) as [string];
+    await apply(owner, note({ kind: "later", item: other }));
+    expect(await stateOf(other)).toMatchObject({ kept: true, state: "later" });
+    await apply(owner, note({ kind: "remove", item: other }));
+    expect(await stateOf(other)).toMatchObject({ kept: false, state: "removed" });
   });
 
   it("a clock that is years ahead does not win for ever", async () => {

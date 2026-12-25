@@ -37,7 +37,7 @@ Every row carries a number that only grows. Keep the `seq` of each answer and as
 | `finished` | Finished, and search |
 | `removed`  | Only search          |
 
-`dealt` is the order in Browse, highest first. `kept` marks a story that stays in Saved even when finished.
+`dealt` is the order in Browse, highest first. `kept` says that a story is saved: it is out of Browse, and stays in Saved until it is taken out, also when it is finished. So Saved shows every story with `kept`, and Finished every one that is `finished`.
 
 Texts are fetched apart: `POST /items/bodies` with up to 60 ids. Ask one at a time at `/items/{id}` for those in `missing`; the server may have to fetch them from the source. The HTML is clean, with a small set of tags, and pictures as `/api/v1/pictures/{hash}`. The cut-paper art of a card is at `/api/v1/art/{art}/card.webp` and `/api/v1/art/{art}/wide.webp`.
 
@@ -57,7 +57,7 @@ POST /api/v1/notes
 - `at` is when it happened, not when it is sent. Between two devices the later one wins, whatever order they arrive in; a finished story is not opened again by an older note.
 - Up to 100 in a request, in order. `refused` means it will never be accepted: drop it.
 
-Kinds: `open`, `place` (0 to 1), `later`, `keep`, `remove`, `done`, `undo` for stories; `listen`, `heard`, `list` for episodes; `settings`.
+Kinds: `open`, `place` (0 to 1), `later`, `keep`, `remove`, `done`, `undo` for stories. `keep` saves a story, or with `"kept": false` takes it out of Saved, back to where it was; `later` is an older name for saving it. For the rest: `listen`, `heard`, `list` for episodes; `settings`.
 
 `packages/local/src/rules.ts` holds the same rules for a device, so that the screen can change before the server has answered. A test runs both over the same random notes and compares them.
 

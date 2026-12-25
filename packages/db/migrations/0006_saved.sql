@@ -45,14 +45,13 @@ begin
       return;
     end if;
     if kind = 'keep' then
-      wanted := s.state;
-      if s.at <= moment then
-        if coalesce((note ->> 'kept')::boolean, true) then
-          if s.state <> 'finished' then wanted := 'later'; end if;
-        elsif s.state = 'later' then
-          wanted := case when s.place > 0 then 'open' else 'table' end;
-        end if;
-      end if;
+      -- That it is read says nothing about whether it is saved; anything else later than this does.
+      if s.state <> 'finished' and s.at > moment then return; end if;
+      wanted := case
+        when s.state = 'finished' then 'finished'
+        when coalesce((note ->> 'kept')::boolean, true) then 'later'
+        when s.state = 'later' then case when s.place > 0 then 'open' else 'table' end
+        else s.state end;
       update public.cr_states
          set kept = coalesce((note ->> 'kept')::boolean, true),
              state = wanted,

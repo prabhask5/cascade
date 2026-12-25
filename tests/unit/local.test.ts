@@ -1,5 +1,6 @@
 // The device's half: what the owner does is on the device at once and is never lost, whatever
 // the network does in the middle of it.
+import { listen } from "@cascade/local/realtime";
 import { IDBFactory } from "fake-indexeddb";
 import { backoff, type NewNote, Store, Sync, type Transport, TransportError } from "@cascade/local";
 import type { Changes, Item, Note, NoteResult } from "@cascade/shared/api";
@@ -218,4 +219,55 @@ it("a session that is over is said, not tried again for ever", async () => {
   expect(await engine.kick()).toBe(false);
   expect(onAuth).toHaveBeenCalledOnce();
   expect(later).not.toHaveBeenCalled();
+});
+
+describe("changes that are told live", () => {
+  it("says when it is connected, what is told, and when it is not any more", async () => {
+    const sockets: FakeSocket[] = [];
+    class FakeSocket {
+      static readonly OPEN = 1;
+      readyState = 1;
+      onopen: (() => void) | null = null;
+      onmessage: ((m: { data: string }) => void) | null = null;
+      onclose: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      sent: { event: string }[] = [];
+      constructor() {
+        sockets.push(this);
+      }
+      send(text: string) {
+        this.sent.push(JSON.parse(text) as { event: string });
+      }
+      close() {
+        this.onclose?.();
+      }
+      says(event: string, payload: object) {
+        this.onmessage?.({ data: JSON.stringify({ event, payload }) });
+      }
+    }
+    const said: unknown[] = [];
+    const access = {
+      url: "http://x",
+      anonKey: "a",
+      token: "t",
+      expiresAt: Date.now() / 1000 + 3600,
+    };
+    const stop = listen(
+      () => Promise.resolve(access),
+      () => said.push("asked"),
+      { on: (on) => said.push(on), heard: (table, row) => said.push([table, row.state]) },
+      FakeSocket as unknown as typeof WebSocket,
+    );
+    await vi.waitFor(() => expect(sockets).toHaveLength(1));
+    const [socket] = sockets as [FakeSocket];
+    socket.onopen?.();
+    expect(socket.sent.map((m) => m.event)).toEqual(["phx_join"]);
+    socket.says("system", { status: "ok" });
+    socket.says("postgres_changes", {
+      data: { table: "cr_states", type: "UPDATE", record: { state: "finished" } },
+    });
+    socket.close();
+    expect(said).toEqual([true, "asked", ["cr_states", "finished"], "asked", false]);
+    stop();
+  });
 });

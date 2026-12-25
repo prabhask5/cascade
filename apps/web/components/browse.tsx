@@ -344,7 +344,7 @@ function CarryOn() {
   const row = useRef<HTMLElement>(null);
   const latest = list[0]?.key;
   // What was read last stands first, in sight, wherever the row had been left.
-  useLayoutEffect(() => row.current?.scrollTo(0, 0), [latest]);
+  useLayoutEffect(() => void row.current?.scrollTo(0, 0), [latest]);
   if (!list.length) return null;
   return (
     <section

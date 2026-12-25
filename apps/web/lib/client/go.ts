@@ -37,12 +37,21 @@ export function open(app: App, layer: Layer): void {
 /** One step back at a time: a second touch while a layer is leaving must not leave the app. */
 let leavingNow = false;
 let after: (() => void) | undefined;
-/** Takes the top layer away, as Back does; or several, and does something when they are gone. */
-export function close(count?: unknown, then?: () => void): void {
+/** Takes the top layer away, as Back does. */
+export function close(): void {
   if (leavingNow) return;
   leavingNow = true;
-  after = then;
-  history.go(typeof count === "number" ? -count : -1);
+  history.back();
+}
+/** Takes away whatever is open, once what is leaving has left; then does something. */
+export function closeAll(app: App, then?: () => void): void {
+  const { length } = app.view.value.layers;
+  if (leavingNow) after = () => closeAll(app, then);
+  else if (length) {
+    leavingNow = true;
+    after = then;
+    history.go(-length);
+  } else then?.();
 }
 
 /** Follows the browser's history. */
@@ -54,14 +63,17 @@ export function followHistory(app: App): () => void {
     const next = ((event.state as { crLayers?: Layer[] } | null)?.crLayers ?? []) as Layer[];
     const now = app.view.value.layers;
     const gone = now.filter((l) => !next.includes(l));
+    // The browser's own Back as well: until it is gone, a touch elsewhere must wait.
+    leavingNow = gone.length > 0;
     // A browser that slides the page away itself has shown the movement already.
     if (!(event as { hasUAVisualTransition?: boolean }).hasUAVisualTransition)
       for (const layer of [...gone].reverse()) await leaving.get(layer)?.();
     // A layer opened forward again has lost what it showed: it stays closed.
     app.view.set({ layers: app.view.value.layers.filter((l) => next.includes(l)) });
     leavingNow = false;
-    after?.();
+    const then = after;
     after = undefined;
+    then?.();
   };
   const listener = (event: PopStateEvent) => void moved(event);
   addEventListener("popstate", listener);
