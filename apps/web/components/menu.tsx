@@ -1,9 +1,10 @@
 // The sheet that rises when a card or an episode is held, with what can be done with it.
 import { type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
+import type { App } from "@/lib/client/app";
 import { effects } from "@/lib/client/effects-later";
-import { close as back, useApp, useStore, useView } from "@/lib/client/go";
+import { useApp, useStore, useView } from "@/lib/client/go";
 import { EASE, move, ms, over } from "@/lib/motion";
-import { cardOf, soon, useFinish } from "./card";
+import { cardOf, isSaved, soon, useFinish } from "./card";
 import { Edge, Icon, type IconName } from "./paper";
 
 interface Choice {
@@ -112,7 +113,6 @@ export function Menu() {
   const app = useApp();
   const finish = useFinish();
   const menu = useView((v) => v.menu);
-  const inReader = useView((v) => v.layers.at(-1) === "reader");
   const close = useCallback(() => app.view.set({ menu: null }), [app]);
   const id = menu && "item" in menu ? menu.item : null;
   const item =
@@ -121,70 +121,67 @@ export function Menu() {
   if (!menu) return null;
   if ("episode" in menu) return <EpisodeMenu number={menu.episode} close={close} />;
   if (!item) return null;
-  const { state, kept } = item;
   const list: Choice[] = [];
-  if (inReader)
-    list.push({
-      icon: "save",
-      label: kept ? "No longer keep it" : "Keep it",
-      says: kept ? "Goes from Saved, Kept" : "Stays in Saved, Kept, also when it is done",
-      colour: "but",
-      act: () => app.keepIt(item.id, !kept),
-    });
-  if (state === "finished" || state === "removed")
+  const over = item.state === "finished";
+  if (over || item.state === "removed")
     list.push({
       icon: "undo",
       label: "Put it back",
       says: "On the table again, on top",
-      colour: "peri",
+      colour: "lil",
       act: () => app.putBack(item.id),
     });
-  else {
-    if (state !== "later")
-      list.push({
-        icon: "save",
-        label: "Keep for later",
-        says: "Moves to Saved",
-        colour: "peri",
-        act: () => app.later(item.id),
-      });
-    else
-      list.push({
-        icon: "undo",
-        label: "Back on the table",
-        says: "Moves to Browse",
-        colour: "peri",
-        act: () => app.putBack(item.id),
-      });
-    if (!inReader)
-      list.push({
+  list.push(
+    isSaved(item)
+      ? {
+          icon: "save",
+          label: "Take it out of Saved",
+          says: over ? "It is still in Finished" : "Goes back to Browse",
+          colour: "peri",
+          act: () => app.save(item.id, false),
+        }
+      : {
+          icon: "save",
+          label: "Save it",
+          says: "Stays in Saved until you take it out",
+          colour: "peri",
+          act: () => app.save(item.id),
+        },
+  );
+  if (item.state === "table" || item.state === "open" || item.state === "later")
+    list.push(
+      {
         icon: "check",
         label: "Done with it",
-        says: "Never comes back",
+        says: isSaved(item) ? "Goes to Finished, and stays here" : "Goes to Finished",
         colour: "pis",
         act: () => finish(item.id),
-      });
-    list.push({
-      icon: "x",
-      label: "Remove from Browse",
-      says: "Only search finds it after this",
-      colour: "apr",
-      act: () => {
-        if (inReader) back();
-        setTimeout(
-          () => {
-            void effects()?.flyOff(cardOf(item.id), 1);
-            app.remove(item.id, () => soon(() => effects()?.slideBack(cardOf(item.id), 1)));
-          },
-          inReader ? ms("open") + 60 : 0,
-        );
       },
-    });
-  }
+      {
+        icon: "x",
+        label: isSaved(item) ? "Remove it" : "Remove from Browse",
+        says: "Only search finds it after this",
+        colour: "apr",
+        act: () => {
+          void effects()?.flyOff(cardOf(item.id), 1);
+          app.remove(item.id, () => soon(() => effects()?.slideBack(cardOf(item.id), 1)));
+        },
+      },
+    );
   return (
     <Sheet title={item.title} close={close}>
       <Choices list={list} close={close} />
     </Sheet>
+  );
+}
+
+/** On My list, at the end of it; or off it. */
+export function listed(app: App, number: number, on: boolean): void {
+  const orders = [...app.store.snapshot.listens.values()].map((l) => l.list_order ?? 0);
+  app.act(
+    on
+      ? { kind: "list", number, on, order: Math.max(0, ...orders) + 1 }
+      : { kind: "list", number, on },
   );
 }
 
@@ -247,17 +244,7 @@ function EpisodeMenu({ number, close }: { number: number; close: () => void }) {
     label: mine ? "Take off My list" : "Put on My list",
     says: mine ? "It stays in the archive" : "At the end of it",
     colour: "lil",
-    act: () => {
-      const last = Math.max(
-        0,
-        ...[...app.store.snapshot.listens.values()].map((l) => l.list_order ?? 0),
-      );
-      app.act(
-        mine
-          ? { kind: "list", number, on: false }
-          : { kind: "list", number, on: true, order: last + 1 },
-      );
-    },
+    act: () => listed(app, number, !mine),
   });
   return (
     <Sheet title={episode.title} close={close}>

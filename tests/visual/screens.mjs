@@ -6,8 +6,11 @@
 
 const card = (/** @type {import("@playwright/test").Page} */ p, /** @type {string} */ title) =>
   p.locator(".card, .carry-card").filter({ hasText: title }).first().locator("button").first();
-const tab = (/** @type {import("@playwright/test").Page} */ p, /** @type {string} */ name) =>
-  p.locator(".bar").getByRole("button", { name }).click();
+const tab = (
+  /** @type {import("@playwright/test").Page} */ p,
+  /** @type {string} */ name,
+  bar = ".bar",
+) => p.locator(bar).getByRole("button", { name }).click();
 const playing = (/** @type {import("@playwright/test").Page} */ p) =>
   p.evaluate(() => /** @type {any} */ (window).cascade.player.live.set({ playing: true }));
 const heard = async (/** @type {import("@playwright/test").Page} */ p) => {
@@ -36,7 +39,19 @@ const alone = (/** @type {import("@playwright/test").Page} */ p) =>
 /** @type {[number, number, number, number][]} */
 const FOOT = [[16, 640, 200, 170]];
 /** @type {[number, number, number, number][]} */
-const ART = [[0, 0, 390, 262]];
+const ART = [[0, 0, 390, 250]];
+/** The waves drift; and what the river shows is drawn by the app to the pixel, by the board in steps. */
+/** @type {[number, number, number, number][]} */
+const DESK_ART = [[228, 24, 1024, 230]];
+/** The episode of the board is on this device, and the fourth of a long list. */
+const mine = (/** @type {import("@playwright/test").Page} */ p) =>
+  says(p, {
+    "45 MB, plays with no signal": "51 MB, plays with no signal",
+    "Not on My list": "On My list",
+    "7 are": "Number 4 of 136",
+    "Put on": "Take off",
+    "On this computer": p.viewportSize()?.width === 390 ? "On this phone" : "On this computer",
+  });
 
 /** A server at a step of setup, for its pages. @param {string} stage @param {object} more */
 const at =
@@ -100,16 +115,19 @@ export const SCREENS = [
       await p.evaluate(() => {
         const { store } = /** @type {any} */ (window).cascade;
         const all = [...store.snapshot.items.values()];
-        for (const t of [
-          "Why old maps drew the sea in stripes",
-          "Quiet Days",
-          "Dancing plague of 1518",
-        ])
-          store.act({ kind: "later", item: all.find((i) => i.title === t).id });
+        const of = (/** @type {string} */ t) => all.find((i) => i.title === t).id;
+        const save = (/** @type {string} */ t) =>
+          store.act({ kind: "keep", item: of(t), kept: true });
+        // One after another: the latest stands first.
+        save("Blood Falls");
+        save("Quiet Days");
+        save("Toynbee tiles");
+        store.act({ kind: "done", item: of("Toynbee tiles") });
+        save("SCP-1389");
       });
       await tab(p, "Saved");
       await p.waitForTimeout(200);
-      await says(p, { "Later 3": "Later 5", "Kept 0": "Kept 12", "Finished 0": "Finished 208" });
+      await says(p, { "Finished 1": "Finished 12" });
     },
   },
   {
@@ -137,6 +155,8 @@ export const SCREENS = [
       await heard(p);
       await p.waitForTimeout(500);
       await p.locator(".mini button").first().click();
+      await p.waitForTimeout(1500);
+      await mine(p);
     },
   },
   {
@@ -162,6 +182,8 @@ export const SCREENS = [
       await heard(p);
       await p.waitForTimeout(500);
       await p.locator(".mini button").first().click();
+      await p.waitForTimeout(1500);
+      await mine(p);
     },
   },
   {
@@ -198,18 +220,59 @@ export const SCREENS = [
       await p.locator(".card").filter({ hasText: "The Emu War" }).hover();
     },
   },
-  // Text size, and the source under the text, which the board leaves out.
+  // The demo has read nothing yet, and leaves the words after the end to the source.
   {
     name: "DeskRead",
     width: 1280,
     height: 860,
-    without: [
-      [352, 44, 44, 44],
-      [600, 436, 600, 90],
-    ],
+    without: [[350, 660, 240, 70]],
     go: async (p) => {
       await playing(p);
       await card(p, "Blood Falls").click();
+    },
+  },
+  {
+    name: "DeskPlayer",
+    width: 1280,
+    height: 860,
+    without: DESK_ART,
+    go: async (p) => {
+      await playing(p);
+      await tab(p, "Listen", ".side");
+      await p.waitForTimeout(500);
+      await p.locator(".desk-name").click();
+      await p.waitForTimeout(1700);
+      await mine(p);
+    },
+  },
+  {
+    name: "DeskSearch",
+    width: 1280,
+    height: 860,
+    go: async (p) => {
+      await playing(p);
+      await tab(p, "Search", ".side");
+      await p.getByRole("searchbox", { name: "Search everything" }).fill("antimem");
+      await p.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur());
+    },
+  },
+  // The boats are on their way, and the numbers go on.
+  {
+    name: "DeskConnection",
+    width: 1280,
+    height: 860,
+    without: [
+      [232, 96, 1000, 214],
+      [232, 376, 230, 24],
+      [252, 630, 580, 122],
+      [1060, 490, 180, 250],
+      [208, 740, 1072, 120],
+    ],
+    go: async (p) => {
+      await tab(p, "Sources", ".side");
+      await p.waitForTimeout(500);
+      await p.locator(".onward").click();
+      await p.waitForTimeout(700);
     },
   },
   {

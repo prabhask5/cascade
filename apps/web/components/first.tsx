@@ -5,7 +5,7 @@ import { useView } from "@/lib/client/go";
 import { move } from "@/lib/motion";
 import { Boat, Water } from "./paper";
 
-const STEPS = ["Opening what is on this phone", "Fetching the new things", "Ready"] as const;
+const STEPS = ["Opening what is here", "Fetching the new things", "Ready"] as const;
 const FALLS = [
   [420, "var(--w2)", 390, 14],
   [534, "var(--w3)", 195, 10],

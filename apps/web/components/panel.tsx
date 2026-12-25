@@ -1,7 +1,8 @@
-import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import type { Layer } from "@/lib/client/app";
-import { onLeave } from "@/lib/client/go";
+import { close, onLeave } from "@/lib/client/go";
 import { EASE, move, ms, over } from "@/lib/motion";
+import { Icon, Round } from "./paper";
 import { isWide } from "./table";
 
 /** A page that slides over the tabs, and away again. */
@@ -41,3 +42,14 @@ export function usePanel(layer: Layer): RefObject<HTMLDivElement | null> {
   );
   return ref;
 }
+
+/** Its name, and on a phone the way back: it is a page, not something that was opened over one. */
+export const PanelHead = ({ title, children }: { title: string; children?: ReactNode }) => (
+  <header className="head">
+    <Round label="Back" className="head-back" onClick={close}>
+      <Icon name="back" size={24} width={2.1} />
+    </Round>
+    <h1>{title}</h1>
+    {children}
+  </header>
+);

@@ -15,10 +15,10 @@ import { close, onLeave, useApp, useStore, useView } from "@/lib/client/go";
 import { COLOUR, cut } from "@/lib/client/masonry";
 import { EASE, move, ms, over, still } from "@/lib/motion";
 import { effects } from "@/lib/client/effects-later";
-import { cardOf, soon } from "./card";
+import { cardOf, isSaved, soon } from "./card";
 import { Edge, Icon, MiniRiver, Round, Water } from "./paper";
 import { openEntry, takeOrigin } from "./reader-open";
-import { isWide } from "./table";
+import { isWide, under } from "./table";
 
 /** Each kind's own page: how high its picture and its sheet are, its cut, its tint, its name's size. */
 const LOOKS = {
@@ -100,6 +100,9 @@ export function Reader() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app, tries]);
 
+  /** Keeps the place; true when its card went elsewhere with that. */
+  const keep = useRef<() => boolean>(() => false);
+
   // ── growing from the card, and shrinking back ────────────────────────────
   const growing = useRef<Animation[]>([]);
   useLayoutEffect(() => {
@@ -133,8 +136,11 @@ export function Reader() {
           await over(first);
           return;
         }
+        // Where it is read to decides where its card is: in Carry on, once it is begun.
+        if (keep.current()) await new Promise(requestAnimationFrame);
         // Measured as it stands, not as it was held back behind the page.
-        for (const a of document.querySelector(".stage")?.getAnimations() ?? []) a.cancel();
+        for (const held of document.querySelectorAll(".stage, .panel, main"))
+          for (const a of held.getAnimations()) a.cancel();
         const now = app.view.value.reading?.id;
         const card = now ? cardOf(now) : null;
         const box = card?.getBoundingClientRect() ?? null;
@@ -186,12 +192,14 @@ export function Reader() {
     const save = () => {
       const now = app.view.value.reading?.id;
       const at = read();
-      if (now && at > BEGUN && at > saved) {
-        saved = at;
-        begin();
-        app.act({ kind: "place", item: now, place: Math.round(at * 1000) / 1000 }, 5000);
-      }
+      if (!now || at <= BEGUN || at <= saved) return false;
+      saved = at;
+      const moves = app.item(now)?.state === "table";
+      begin();
+      app.act({ kind: "place", item: now, place: Math.round(at * 1000) / 1000 }, 5000);
+      return moves;
     };
+    keep.current = save;
     const moved = () => {
       frame ||= requestAnimationFrame(() => {
         frame = 0;
@@ -209,6 +217,7 @@ export function Reader() {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
       save();
+      keep.current = () => false;
     };
   }, [app, html, begin]);
 
@@ -231,6 +240,8 @@ export function Reader() {
   const title = item?.title ?? entry?.title ?? "";
   const minutes = item?.minutes ?? entry?.minutes ?? null;
   const over_ = item?.state === "finished";
+  const saved = item !== null && isSaved(item);
+  const wide = isWide();
   const left =
     minutes === null
       ? ""
@@ -243,7 +254,7 @@ export function Reader() {
     const now = item.id;
     close();
     await new Promise((resolve) => setTimeout(resolve, still() ? 200 : ms("open") + 40));
-    void effects()?.foldAway(cardOf(now));
+    if (!saved) void effects()?.foldAway(cardOf(now));
     app.done(now, () => soon(() => void effects()?.unfold(cardOf(now))));
   };
 
@@ -270,7 +281,11 @@ export function Reader() {
               className="art"
               src={artUrl(item.art, "wide")}
               alt=""
-              style={{ objectPosition: cut(item).position }}
+              // The card's own picture stands in until this one is here: it is the same paper.
+              style={{
+                objectPosition: cut(item).position,
+                backgroundImage: `url("${artUrl(item.art, "card")}")`,
+              }}
             />
           ) : (
             <>
@@ -303,9 +318,10 @@ export function Reader() {
               />
             </>
           )}
+          <Ribbon on={saved} />
         </div>
         <div className="reader-sheet">
-          <Edge seed={look.seed} parts={2} fill="var(--tint)" />
+          <Edge seed={look.seed} parts={wide ? 3 : 2} height={wide ? 56 : 34} fill="var(--tint)" />
           <article className="reader-page">
             {kind !== "scp" && (
               <p className="from">
@@ -330,7 +346,7 @@ export function Reader() {
               <Trouble
                 message={trouble}
                 signal={signal}
-                later={item && item.state !== "later" ? () => app.later(item.id) : null}
+                save={item && !isSaved(item) ? () => app.save(item.id) : null}
                 again={() => setTries((n) => n + 1)}
               />
             ) : html ? (
@@ -356,23 +372,26 @@ export function Reader() {
         </div>
       </div>
       <div className="reader-top">
-        <Round label="Back" onClick={close}>
+        <Round label="Back" size={wide ? 48 : 44} onClick={close}>
           <Icon name="back" />
         </Round>
         <div>
           <Round
             label="Text size"
+            size={wide ? 48 : 44}
             aria-expanded={sizing}
             onClick={() => setSizing((s) => !s)}
             className="aa"
           >
             <span>Aa</span>
           </Round>
-          {item && !over_ && (
+          {item && (
             <Round
-              label={item.kept ? "Kept" : "Save"}
-              aria-pressed={item.kept || item.state === "later"}
-              onClick={() => app.view.set({ menu: { item: item.id } })}
+              label={saved ? "Take it out of Saved" : "Save it"}
+              size={wide ? 48 : 44}
+              className="bookmark"
+              aria-pressed={saved}
+              onClick={() => app.save(item.id, !saved)}
             >
               <Icon name="save" />
             </Round>
@@ -381,11 +400,11 @@ export function Reader() {
         {sizing && <Sizes done={() => setSizing(false)} />}
       </div>
       <div className="reader-foot">
-        <Edge seed={8} height={24} fill="var(--deep)" />
+        <Edge seed={8} height={wide ? 22 : 24} parts={wide ? 4 : 3} fill="var(--foot)" />
         <div>
           <div className="reader-left">
             <MiniRiver
-              width={84}
+              width={wide ? 120 : 84}
               done={over_ ? 1 : place}
               label={`${Math.round(place * 100)} percent read`}
             />
@@ -421,6 +440,15 @@ const size = (title: string, most: number) =>
       : title.length > 12 && most > 44
         ? 44
         : most;
+
+/** Hangs over the picture while it is saved; the paper of the text goes over it. */
+const Ribbon = ({ on }: { on: boolean }) => (
+  <div className="ribbon" data-on={on || undefined} aria-hidden>
+    <svg width="24" height="96" viewBox="0 0 24 96">
+      <path d="M2 0H22V88L12 78L2 88Z" />
+    </svg>
+  </div>
+);
 
 const Prose = memo(function Prose({
   html,
@@ -501,12 +529,12 @@ function NextPart({ next }: { next: CatalogueEntry | null }) {
 function Trouble({
   message,
   signal,
-  later,
+  save,
   again,
 }: {
   message: string;
   signal: boolean;
-  later: (() => void) | null;
+  save: (() => void) | null;
   again: () => void;
 }) {
   return (
@@ -518,9 +546,9 @@ function Trouble({
           Try again
         </button>
       ) : (
-        later && (
-          <button type="button" className="act" onClick={later}>
-            Keep it for later
+        save && (
+          <button type="button" className="act" onClick={save}>
+            Save it
           </button>
         )
       )}
@@ -560,7 +588,7 @@ function grow(
   const list: (Animation | null)[] = [];
   const opts = {
     duration: ms("open"),
-    easing: isWide() ? EASE.calm : "cubic-bezier(0.3, 1.08, 0.3, 1)",
+    easing: "cubic-bezier(0.3, 1.08, 0.3, 1)",
     fill: "both" as FillMode,
     calm: [{ opacity: 0 }, { opacity: 1 }],
   };
@@ -574,7 +602,9 @@ function grow(
       : frames;
   const calm = back ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }];
   const whole = el.getBoundingClientRect();
-  const stage = document.querySelector(".stage");
+  const wide = isWide();
+  // Beside a menu only the table steps back; on a phone everything does.
+  const behind = wide ? under() : document.querySelector(".stage");
   if (!box || still()) {
     list.push(
       move(el, order([{ transform: `translateY(${whole.height}px)` }, { transform: "none" }]), {
@@ -597,7 +627,7 @@ function grow(
     const cutAt = Math.max(0, whole.height - (low - box.top) / s);
     const cutTop = Math.max(0, (high - box.top) / s);
     const r = 20 / s;
-    const radius = isWide() ? "28px" : "0px";
+    const radius = wide ? "28px" : "0px";
     list.push(
       move(
         el,
@@ -635,8 +665,36 @@ function grow(
           { ...opts, easing: "linear", calm: [{}, {}] },
         ),
       );
+    const picture = wide ? el.querySelector<HTMLElement>(".reader-picture") : null;
+    const art = picture?.querySelector<HTMLImageElement>(":scope > .art");
+    const drawn = copy?.querySelector<HTMLImageElement>(".art");
+    if (art && drawn) {
+      const onCard = asOnCard(art, drawn, box.width, s);
+      list.push(
+        move(art, order([{ transform: onCard }, { transform: "none" }]), {
+          ...opts,
+          calm: [{}, {}],
+        }),
+      );
+      drawn.style.visibility = "hidden";
+    }
+    // Read on, the picture is out of sight above: it comes back behind the text that leaves.
+    const read = back && picture ? (el.querySelector(".reader-scroll")?.scrollTop ?? 0) : 0;
+    if (picture && read)
+      list.push(
+        move(
+          picture,
+          [
+            { transform: `translateY(${read > picture.offsetHeight ? read : 0}px)` },
+            { transform: `translateY(${read}px)` },
+          ],
+          { ...opts, calm: [{}, {}] },
+        ),
+      );
     if (copy) {
-      copy.className = "card reader-copy";
+      if (!copy.classList.contains("carry-card")) copy.classList.add("card");
+      copy.classList.add("reader-copy");
+      if (picture && drawn) copy.classList.add("pictured");
       copy.removeAttribute("data-item");
       copy.inert = true;
       Object.assign(copy.style, {
@@ -689,21 +747,44 @@ function grow(
       );
     }
   }
-  const under = { ...opts, calm: [{}, {}], fill: (back ? "backwards" : "forwards") as FillMode };
-  // A wide window has the page beside the menu, on clear ground; a phone sees the table step back.
-  if (!isWide())
-    list.push(move(stage, order([{ transform: "none" }, { transform: "scale(0.94)" }]), under));
+  const below = { ...opts, calm: [{}, {}], fill: (back ? "backwards" : "forwards") as FillMode };
+  list.push(
+    move(
+      behind,
+      order([{ transform: "none" }, { transform: `scale(${wide ? 0.965 : 0.94})` }]),
+      below,
+    ),
+  );
   list.push(
     move(document.querySelector(".scrim"), order([{ opacity: 0 }, { opacity: 1 }]), {
-      ...under,
+      ...below,
       calm,
     }),
   );
   const playing = list.filter((a): a is Animation => a !== null);
   if (back) {
     // What held the page behind back is over: it stands where it always did.
-    for (const target of [stage, document.querySelector(".scrim")])
+    for (const target of [behind, document.querySelector(".scrim")])
       for (const a of target?.getAnimations() ?? []) if (!playing.includes(a)) a.cancel();
   }
   return playing;
+}
+
+/** Puts the page's picture where the card's is: both are the same paper, cut differently. */
+function asOnCard(
+  art: HTMLImageElement,
+  drawn: HTMLImageElement,
+  width: number,
+  scale: number,
+): string {
+  const [across, down] = [art.naturalWidth || 900, art.naturalHeight || 700];
+  const height = Number.parseFloat(drawn.style.height) || (width * down) / across;
+  const [px = 50, py = 50] = drawn.style.objectPosition.split(" ").map(Number.parseFloat);
+  const card = Math.max(width / across, height / down);
+  const page = Math.max(art.offsetWidth / across, art.offsetHeight / down);
+  const f = card / (page * scale);
+  const x = ((width - card * across) * px) / 100 / scale;
+  const y = ((height - card * down) * py) / 100 / scale;
+  const [ox, oy] = [(art.offsetWidth - page * across) / 2, (art.offsetHeight - page * down) / 2];
+  return `translate(${x - f * ox}px, ${y - art.offsetTop - f * oy}px) scale(${f})`;
 }

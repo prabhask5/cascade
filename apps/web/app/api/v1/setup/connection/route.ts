@@ -1,6 +1,6 @@
 import { LATEST_SCHEMA_VERSION } from "@cascade/db";
 import type { Connection } from "@cascade/shared/api";
-import { authenticate } from "@/lib/server/auth";
+import { authenticateOwner } from "@/lib/server/auth";
 import { requireConfig, resetPinRequested } from "@/lib/server/config";
 import { api, json } from "@/lib/server/http";
 import { appSecret } from "@/lib/server/secret";
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /** Where everything is kept, and whether the tables are the newest. Never the keys. */
 export const GET = api(async (req) => {
-  await authenticate(req);
+  await authenticateOwner(req);
   const c = requireConfig();
   let schema: number | null = null;
   let reachable = true;

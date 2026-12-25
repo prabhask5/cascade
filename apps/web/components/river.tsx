@@ -35,6 +35,11 @@ export const Skip = ({ seconds, forward }: { seconds: number; forward?: boolean 
 export function LargeRiver({
   width = LARGE.width,
   height = LARGE.height,
+  swing = LARGE.swing,
+  inset = LARGE.inset,
+  line = 20,
+  heard = 5,
+  knob = 12,
   lengths,
   second,
   duration,
@@ -43,13 +48,19 @@ export function LargeRiver({
 }: {
   width?: number;
   height?: number;
+  swing?: number;
+  inset?: number;
+  /** How thick the river is, the line of what was heard, and the knob on it. */
+  line?: number;
+  heard?: number;
+  knob?: number;
   lengths: readonly number[];
   second: number;
   duration: number;
   onSeek: (part: number, last: boolean) => void;
   label: string;
 }) {
-  const r: River = { ...LARGE, width, height };
+  const r: River = { ...LARGE, width, height, swing, inset };
   const t = duration ? Math.max(0.012, Math.min(0.988, second / duration)) : 0.012;
   const [x, y] = point(r, t);
   const at = (event: React.PointerEvent<SVGSVGElement>) =>
@@ -95,17 +106,17 @@ export function LargeRiver({
         onSeek(Math.max(0, Math.min(1, (second + step) / duration)), true);
       }}
     >
-      {cutParts(lengths.length ? lengths : [1]).map(([from, to], i) => (
+      {cutParts(lengths.length ? lengths : [1], (0.31 * line) / width).map(([from, to], i) => (
         <path
           key={i}
           d={stretch(r, from, to, 0, 60)}
           stroke={`var(--${lengths.length ? ACT_COLOURS[i % ACT_COLOURS.length] : "but"})`}
-          strokeWidth="20"
+          strokeWidth={line}
         />
       ))}
-      <path d={stretch(r, 0.012, t, 0, 90)} stroke="var(--ink)" strokeWidth="5" />
-      <circle cx={x} cy={y} r="12" fill="var(--ink)" />
-      <circle cx={x} cy={y} r="4.5" fill="var(--ground)" />
+      <path d={stretch(r, 0.012, t, 0, 90)} stroke="var(--ink)" strokeWidth={heard} />
+      <circle cx={x} cy={y} r={knob} fill="var(--ink)" />
+      <circle cx={x} cy={y} r={knob * 0.38} fill="var(--ground)" />
     </svg>
   );
 }

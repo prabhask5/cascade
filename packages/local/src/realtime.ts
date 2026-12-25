@@ -9,11 +9,14 @@ export interface Access {
   expiresAt: number;
 }
 
+type Row = Record<string, unknown>;
 export const ASK_EVERY = 30_000;
 
 export function listen(
   access: () => Promise<Access | null>,
   onChange: () => void,
+  /** Whether it is connected, and each change as it is told: for whoever watches the connection. */
+  watch: { on?: (connected: boolean) => void; heard?: (table: string, row: Row) => void } = {},
   Socket: typeof WebSocket = WebSocket,
 ): () => void {
   let socket: WebSocket | undefined;
@@ -52,8 +55,11 @@ export function listen(
     ws.onmessage = (message) => {
       const { event, payload } = JSON.parse(String(message.data)) as {
         event: string;
-        payload?: { status?: string };
+        payload?: { status?: string; data?: { table?: string; record?: Row } };
       };
+      if (event === "postgres_changes")
+        watch.heard?.(payload?.data?.table ?? "", payload?.data?.record ?? {});
+      if (event === "system") watch.on?.(payload?.status === "ok");
       // A change; or the subscription is in place, which takes a few seconds in which one may have gone by.
       if (event === "postgres_changes" || (event === "system" && payload?.status === "ok"))
         onChange();
@@ -65,7 +71,10 @@ export function listen(
       )
         ws.close();
     };
-    ws.onclose = retry;
+    ws.onclose = () => {
+      watch.on?.(false);
+      retry();
+    };
     ws.onerror = () => ws.close();
     // A token lasts an hour; the channel is joined again with a new one before that.
     clearTimeout(renew);

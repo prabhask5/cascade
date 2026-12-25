@@ -125,6 +125,38 @@ export const connectionSchema = z.object({
   version: z.string(),
 });
 export type Connection = z.infer<typeof connectionSchema>;
+const passedSchema = z.object({ at: z.number(), ms: z.number(), ok: z.boolean() });
+export const trafficSchema = z.object({
+  /** The server's clock, in milliseconds. */
+  now: z.number(),
+  since: z.number(),
+  supabase: z.object({
+    answers: z.boolean(),
+    requests: z.number().int(),
+    failed: z.number().int(),
+    sent: z.number().int(),
+    received: z.number().int(),
+    recent: z.array(passedSchema),
+    /** The last thing that went wrong, and when it was well again. */
+    trouble: z
+      .object({ at: z.number(), message: z.string(), over: z.number().nullable() })
+      .nullable(),
+  }),
+  jobs: z.array(
+    z.object({
+      name: z.enum(["feeds", "library", "tidy"]),
+      at: z.number(),
+      next: z.number(),
+      ok: z.boolean(),
+    }),
+  ),
+  /** How many listen at `/live`. */
+  listening: z.number().int(),
+  /** Devices that are signed in, and how many of them know of the last change. */
+  devices: z.object({ signed_in: z.number().int(), in_step: z.number().int() }).nullable(),
+  tables: z.object({ version: z.number().int().nullable(), latest: z.number().int() }),
+});
+export type Traffic = z.infer<typeof trafficSchema>;
 const pin = z.string().min(1).max(200);
 export const createPinRequestSchema = z.object({ pin, confirm: pin });
 export const setupSourcesRequestSchema = z.object({
@@ -533,7 +565,7 @@ export interface Route {
   path: string;
   summary: string;
   /** open: anyone. setup: anyone until setup is finished, then the owner. */
-  auth: "open" | "setup" | "cookie" | "owner";
+  auth: "open" | "setup" | "browser" | "session" | "cookie" | "owner";
   query?: z.ZodType;
   request?: z.ZodType;
   response?: z.ZodType;
@@ -591,8 +623,16 @@ export const ROUTES: readonly Route[] = [
     method: "GET",
     path: "/setup/connection",
     summary: "Where everything is kept, and whether the tables are the newest. Never the keys.",
-    auth: "owner",
+    auth: "session",
     response: connectionSchema,
+  },
+  {
+    method: "GET",
+    path: "/connection",
+    summary:
+      "What passes between this server and Supabase: how long answers take, what failed, when the server's own jobs ran. Asks Supabase once to find out.",
+    auth: "owner",
+    response: trafficSchema,
   },
   {
     method: "GET",
@@ -613,7 +653,7 @@ export const ROUTES: readonly Route[] = [
     method: "POST",
     path: "/setup/sources",
     summary: "Choose what to be dealt, and start filling the library.",
-    auth: "owner",
+    auth: "session",
     request: setupSourcesRequestSchema,
     response: libraryStateSchema,
   },
@@ -621,7 +661,7 @@ export const ROUTES: readonly Route[] = [
     method: "GET",
     path: "/setup/library",
     summary: "How far the library is filled.",
-    auth: "owner",
+    auth: "session",
     response: libraryStateSchema,
   },
   {
@@ -637,7 +677,7 @@ export const ROUTES: readonly Route[] = [
     method: "POST",
     path: "/auth/pin/change",
     summary: "Choose another PIN.",
-    auth: "owner",
+    auth: "session",
     request: changePinRequestSchema,
     response: ok,
   },
@@ -645,7 +685,7 @@ export const ROUTES: readonly Route[] = [
     method: "GET",
     path: "/auth/session",
     summary: "The browser's session, renewed when it is about to end.",
-    auth: "cookie",
+    auth: "browser",
     response: sessionSchema,
   },
   {
@@ -660,14 +700,14 @@ export const ROUTES: readonly Route[] = [
     method: "POST",
     path: "/auth/logout",
     summary: "Sign this device out.",
-    auth: "owner",
+    auth: "session",
     response: ok,
   },
   {
     method: "POST",
     path: "/auth/logout-everywhere",
     summary: "Sign every device out.",
-    auth: "owner",
+    auth: "session",
     response: ok,
   },
   {
@@ -728,6 +768,14 @@ export const ROUTES: readonly Route[] = [
     auth: "owner",
     query: syncQuerySchema,
     response: changesSchema,
+  },
+  {
+    method: "GET",
+    path: "/live",
+    summary:
+      'Hear that something changed, as it happens: `event: ready` once the server listens, then `event: change`, each with the newest number of `/sync` as `{ "seq": 123 }`. A line `: beat` every 20 seconds. Pull with `/sync` when the number is newer than yours.',
+    auth: "cookie",
+    type: "text/event-stream",
   },
   {
     method: "POST",
@@ -905,7 +953,7 @@ export const ROUTES: readonly Route[] = [
     method: "POST",
     path: "/tokens",
     summary: "Make an API token. The answer is the only time it is shown.",
-    auth: "owner",
+    auth: "session",
     request: createTokenRequestSchema,
     response: tokenSchema.extend({ token: z.string() }),
     status: 201,
@@ -914,7 +962,7 @@ export const ROUTES: readonly Route[] = [
     method: "DELETE",
     path: "/tokens/{id}",
     summary: "Revoke an API token.",
-    auth: "owner",
+    auth: "session",
     response: ok,
   },
   {
@@ -992,6 +1040,8 @@ export function openApiDocument(version: string): Record<string, unknown> {
       summary: route.summary,
       ...(parameters.length ? { parameters } : {}),
       ...(route.auth === "owner" ? { security: [{ bearer: [] }] } : {}),
+      ...(route.auth === "session" ? { security: [{ session: [] }] } : {}),
+      ...(route.auth === "browser" ? { security: [{ cookie: [] }] } : {}),
       ...(route.auth === "cookie" ? { security: [{ bearer: [] }, { cookie: [] }] } : {}),
       ...(route.request ? { requestBody: { required: true, content: json(route.request) } } : {}),
       responses: {
@@ -1013,7 +1063,16 @@ export function openApiDocument(version: string): Record<string, unknown> {
     components: {
       schemas: { Error: z.toJSONSchema(errorSchema) },
       securitySchemes: {
-        bearer: { type: "http", scheme: "bearer" },
+        bearer: {
+          type: "http",
+          scheme: "bearer",
+          description: "An API token made in Sources, or a session's access token.",
+        },
+        session: {
+          type: "http",
+          scheme: "bearer",
+          description: "A session's access token only. An API token is answered 403.",
+        },
         cookie: { type: "apiKey", in: "cookie", name: "cr-auth" },
       },
     },

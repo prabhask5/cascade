@@ -18,11 +18,12 @@ import { DownloadShelf, fileAddress } from "./downloads";
 import { Live } from "./live";
 import { Player } from "./player";
 import { applyTheme } from "./theme";
+import { log, watch } from "./watch";
 
 export type Tab = "browse" | "listen" | "saved";
-export type Layer = "reader" | "search" | "sources" | "player";
+export type Layer = "reader" | "search" | "sources" | "connection" | "player";
 export type Filter = "all" | "wiki" | "scp" | "tale" | "feed";
-export type Shelf = "later" | "kept" | "finished";
+export type Shelf = "saved" | "finished";
 export type Undo = () => void;
 
 export interface View {
@@ -86,7 +87,7 @@ export class App {
     filter: "all",
     part: "scp",
     cls: null,
-    shelf: "later",
+    shelf: "saved",
     reading: null,
     menu: null,
     toast: null,
@@ -199,7 +200,15 @@ export class App {
         };
       };
       this.stops.push(
-        listen(access, () => document.visibilityState === "visible" && void this.sync.kick()),
+        listen(access, () => document.visibilityState === "visible" && void this.sync.kick(), {
+          on: (on) => (watch.live = { ...watch.live, on }),
+          heard: (table, { state, kept, device }) => {
+            const at = Date.now();
+            watch.live = { on: true, heard: watch.live.heard + 1, last: at };
+            const path = `${table} ${kept && state === "later" ? "saved" : (state ?? "")} ${device ?? ""}`;
+            log({ at, method: "LIVE", path, status: null, ms: 0 });
+          },
+        }),
       );
     });
     await this.arrive();
@@ -371,15 +380,17 @@ export class App {
       then?.();
     });
   }
-  later(id: string): void {
+  /** Into Saved, or out of it: back to Browse, or, when it is read, it stays in Finished. */
+  save(id: string, kept = true): void {
     const item = this.item(id);
     if (!item) return;
-    this.act({ kind: "later", item: id });
-    this.say("Kept for later", this.back(item));
-  }
-  keepIt(id: string, kept: boolean): void {
     this.act({ kind: "keep", item: id, kept });
-    this.say(kept ? "Kept. It is under Saved." : "No longer kept");
+    this.say(
+      kept
+        ? "Saved. It stays until you take it out."
+        : `Out of Saved, ${item.state === "finished" ? "still in Finished" : "back in Browse"}`,
+      this.back(item),
+    );
   }
   /** Back on the table, from Finished or from a search. */
   putBack(id: string): void {

@@ -31,7 +31,7 @@ One rule decides most of the rest: **the screen never waits for the network.** W
 
 ## Browse never repeats
 
-A story is in one state: `table`, `open`, `later`, `finished` or `removed`. The server keeps a reserve of stories it has already fetched and cleaned, and `cr_deal` moves some to the table by the widths of the four kinds. An entry that has ever had an item is never picked again. Nothing leaves the table by itself.
+A story is in one state: `table`, `open`, `later`, `finished` or `removed`. The server keeps a reserve of stories it has already fetched and cleaned, and `cr_deal` moves some to the table by the widths of the four kinds. An entry that has ever had an item is never picked again. Nothing leaves the table by itself. `kept` says that a story is saved: it is out of Browse then (`later`), and stays in Saved when it is finished.
 
 ## Sync
 
@@ -56,6 +56,20 @@ One clock (`jobs.ts`) checks feeds every twenty minutes, keeps the reserve full 
 There is one owner and one PIN of 6 to 12 digits, hashed with argon2id, with waits that grow after wrong ones. Behind it is one Supabase user whose password only the server knows. A browser has a key in an HttpOnly cookie that stays the same while it is signed in, and the page holds an access token in memory; a client is given both tokens. The refresh token behind a browser's key stays on the server, in `/data/sessions.json`: the auth server (GoTrue v2.198.0) ends a whole session when it is shown a token that is two behind, which a phone that lost two answers would do. Only the auth server's own word that a session is over signs anybody out; a limit it has reached, or a gateway that answers for it, does not. Row level security is on for every table, and the API acts as the owner, not as the service role, wherever it can. Keys are in `/data/config.json`; it and the sessions are encrypted with AES-GCM.
 
 The lock (`lib/client/lock.ts`, `components/lock.tsx`) is each device's own. When a PIN is right the device makes an argon2id verifier of it, in a worker, and keeps that; a script before the first paint decides whether the page may be seen. `pin_version` tells a device that the PIN was changed elsewhere: with signal the server is asked and a new verifier is made, and without it the old PIN still opens the device.
+
+## Hearing of changes
+
+The web app listens to Supabase itself. A phone has only this server's address and a token, so it listens at `/live` (`lib/server/live.ts`), a stream of server-sent events that say "something changed, up to this number" and never what. However many listen, the server has one subscription to Supabase, from the first to the last of them. What a request to this server changes is told at once. Realtime tells of the rest, and `cr_newest` is read every three seconds for what it missed or has no word for. All three only lead to one question, whether there is a newer number, so nothing is told twice.
+
+An API token never opens what would let whoever finds it get further: `authenticateOwner` guards the PIN, the Supabase connection and the tokens.
+
+## The connection
+
+Both sides count what passes, in memory and nowhere else. The device counts in the one function that asks the server (`lib/client/watch.ts`), and the server in the `fetch` its Supabase clients use (`lib/server/watch.ts`). `/connection` gives the server's side, and asks Supabase once to find out how it is now. The page asks every three seconds, only while it is on the screen.
+
+## What unfolds
+
+A card grows into the page of its story, and the bar at the bottom unfolds into the player. Nothing is drawn twice for it: the picture on the page is the card's own, moved from where it was, and the title and the river of the player begin where the bar has them. Only position, scale and opacity move, plus the outline of what grows, so the browser plays it apart from the page. Closed halfway, it turns round.
 
 ## The demo
 

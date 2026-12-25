@@ -7,6 +7,7 @@ import { DEMO_PIN, world } from "@/lib/client/demo-server";
 import { note } from "@/lib/client/device";
 import { close, open } from "@/lib/client/go";
 import { updateLock } from "@/lib/client/lock";
+import { log, watch } from "@/lib/client/watch";
 import { openEntry } from "./reader-open";
 
 /** What a scene can do. Each stops by itself when another scene begins. */
@@ -36,6 +37,20 @@ const cardOf = (title: string) =>
   [...document.querySelectorAll<HTMLElement>(".tab[data-on] .card")].find(
     (c) => c.querySelector(".card-title")?.textContent === title,
   ) as HTMLElement;
+const connection = async (s: Stage) => {
+  await s.see(".card");
+  open(s.app, "sources");
+  await s.wait(100);
+  open(s.app, "connection");
+  await s.see(".watched");
+};
+/** Four stories in Saved, one of them read. */
+const shelve = async (s: Stage) => {
+  for (const t of ["Blood Falls", "Quiet Days", "Toynbee tiles", "SCP-1389"])
+    s.app.act({ kind: "keep", item: titled(s.app, t).id, kept: true });
+  s.app.act({ kind: "done", item: titled(s.app, "Toynbee tiles").id });
+  s.app.view.set({ toast: null, tab: "saved", shelf: "saved" });
+};
 const openCard = async (s: Stage, title: string) => {
   await s.see(".card");
   cardOf(title).querySelector<HTMLElement>(".card-open")?.click();
@@ -403,10 +418,10 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
         },
       },
       {
-        name: "Kept for later",
+        name: "Saved, from its menu: it leaves Browse",
         play: async (s) => {
           await s.see(".card");
-          s.app.later(titled(s.app, "Blood Falls").id);
+          s.app.save(titled(s.app, "Blood Falls").id);
         },
       },
       {
@@ -555,11 +570,33 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
         },
       },
       {
-        name: "Keep it, from inside",
+        name: "Saved with one touch",
+        says: "A ribbon drops over the picture",
+        play: async (s) => {
+          await openCard(s, "Blood Falls");
+          await s.wait(900);
+          await s.press(".bookmark");
+        },
+      },
+      {
+        name: "And taken out again",
         play: async (s) => {
           await openCard(s, "Blood Falls");
           await s.wait(700);
-          await s.press(`.reader-top [aria-label="Save"]`);
+          await s.press(".bookmark");
+          await s.wait(1500);
+          await s.press(".bookmark");
+        },
+      },
+      {
+        name: "Read on, and closed from there",
+        says: "The picture comes back behind the text that leaves",
+        play: async (s) => {
+          await openCard(s, "Blood Falls");
+          await s.wait(900);
+          await down(s, await s.see(".reader-scroll"), 1e5);
+          await s.wait(500);
+          close();
         },
       },
       {
@@ -607,11 +644,21 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
         },
       },
       {
-        name: "Nothing is on this phone",
+        name: "A download is removed",
+        says: "The water runs out of the strip",
+        play: async (s) => {
+          await listen(s);
+          await s.press(`[aria-label="Remove the download of Three Miles"]`);
+          await s.wait(1100);
+          await s.press(".episode-act .yes");
+        },
+      },
+      {
+        name: "Nothing is downloaded",
         play: async (s) => {
           s.app.shelf.live.set({ all: new Map() });
           await listen(s);
-          await s.press(".listen .chip", /On this phone/);
+          await s.press(".listen .chip", /^On this/);
         },
       },
       {
@@ -775,16 +822,28 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
         name: "Saved, full",
         play: async (s) => {
           await s.see(".card");
-          for (const t of ["Quiet Days", "Toynbee tiles", "SCP-1389"])
-            s.app.later(titled(s.app, t).id);
-          s.app.view.set({ toast: null, tab: "saved", shelf: "later" });
+          await shelve(s);
         },
       },
-      { name: "Saved: nothing is waiting", play: async (s) => s.app.view.set({ tab: "saved" }) },
       {
-        name: "Saved: nothing is kept",
-        play: async (s) => s.app.view.set({ tab: "saved", shelf: "kept" }),
+        name: "Saved: one is read, and stays",
+        play: async (s) => {
+          await s.see(".card");
+          await shelve(s);
+          await s.wait(1300);
+          await s.press(`.tab[data-on] [aria-label="Done with Quiet Days"]`);
+        },
       },
+      {
+        name: "Saved: a card is held",
+        play: async (s) => {
+          await s.see(".card");
+          await shelve(s);
+          await s.wait(1100);
+          s.app.view.set({ menu: { item: titled(s.app, "SCP-1389").id } });
+        },
+      },
+      { name: "Saved: nothing is there", play: async (s) => s.app.view.set({ tab: "saved" }) },
       {
         name: "Saved: nothing is finished",
         play: async (s) => s.app.view.set({ tab: "saved", shelf: "finished" }),
@@ -910,11 +969,39 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
           await s.press(`[aria-label="Lock Cascade"]`);
         },
       },
+      { name: "The way to Connection", play: (s) => sources(s, "Connection") },
+      {
+        name: "Connection, watched",
+        says: "A boat goes over with each question",
+        play: connection,
+      },
+      {
+        name: "Connection: between the server and Supabase",
+        play: async (s) => {
+          await connection(s);
+          await s.wait(900);
+          await s.press(".segments.two button:last-child");
+        },
+      },
+      {
+        name: "Connection: a story changed on another device",
+        play: async (s) => {
+          await connection(s);
+          for (const path of ["cr_states saved ", "cr_listens  iPhone"]) {
+            await s.wait(1600);
+            const at = Date.now();
+            watch.live = { on: true, heard: watch.live.heard + 1, last: at };
+            log({ at, method: "LIVE", path, status: null, ms: 0 });
+          }
+        },
+      },
       {
         name: "Connection, tested",
         play: async (s) => {
-          await sources(s, "Connection");
+          await connection(s);
           await s.press("button", "Test the connection");
+          await s.wait(900);
+          await down(s, await s.see(".watched"), 1e5);
         },
       },
       {
@@ -925,16 +1012,28 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
           world.migrate = "by hand";
         },
         play: async (s) => {
-          await sources(s, "Connection");
+          await connection(s);
           await s.press("button", "Update the tables");
+          await s.wait(2300);
+          await down(s, await s.see(".watched"), 1e5);
         },
       },
       {
         name: "Connection: Supabase does not answer",
         before: () => {
           world.connection = { reachable: false, schema_version: null, reset_pin_env: true };
+          world.traffic = "no answer";
         },
-        play: (s) => sources(s, "Connection"),
+        play: connection,
+      },
+      {
+        name: "Connection: the server is not reached",
+        play: async (s) => {
+          await connection(s);
+          await s.wait(1800);
+          world.answers = "no";
+          s.app.view.set({ signal: false });
+        },
       },
     ],
   ],

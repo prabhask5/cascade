@@ -189,11 +189,6 @@ img {
 .art {
   filter: var(--art);
 }
-.card [src$="b-wiki.webp"],
-.reader-picture [src$="b-wiki.webp"] {
-  transform: scale(1.14);
-  transform-origin: 0 100%;
-}
 .edge {
   display: block;
   width: 100%;
@@ -430,6 +425,13 @@ main {
   display: flex;
   gap: 8px;
 }
+.panel .head {
+  justify-content: flex-start;
+  gap: 6px;
+}
+.head-back {
+  margin-left: -8px;
+}
 .stick {
   position: sticky;
   top: 0;
@@ -608,6 +610,34 @@ main {
   line-height: 18px;
   color: var(--soft);
   margin-top: 5px;
+}
+/* Saved: a ribbon hangs out of it. */
+.card[data-saved]::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 0;
+  width: 18px;
+  height: 40px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 40'%3E%3Cpath d='M1 0H17V36L9 29L1 36Z' fill='%23e58c86'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 2px 2px rgba(37, 36, 63, 0.25));
+  pointer-events: none;
+}
+.card-read {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--pis);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
+  animation: popin 0.4s var(--lively);
 }
 .card-done,
 .card-x {
@@ -884,6 +914,7 @@ main {
 
 /* ── the reader ── */
 .reader {
+  --foot: var(--deep);
   position: absolute;
   inset: 0;
   background: var(--tint);
@@ -914,16 +945,40 @@ main {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  background: 50% / cover;
+}
+.ribbon {
+  position: absolute;
+  right: 26px;
+  top: calc(max(var(--top), 9px) + 51px);
+  width: 24px;
+  height: 104px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ribbon svg {
+  fill: #e58c86;
+  filter: drop-shadow(0 3px 3px rgba(37, 36, 63, 0.25));
+  transform: translateY(-104px);
+  transition: transform 0.26s cubic-bezier(0.5, 0, 0.2, 1);
+}
+.ribbon[data-on] svg {
+  transform: none;
+  transition: transform 0.6s var(--lively);
 }
 .reader-sheet {
   position: relative;
   margin-top: calc(var(--sheet-top) - var(--picture));
   min-height: calc(100% - var(--sheet-top));
-  filter: drop-shadow(0 -4px 8px var(--shade));
   display: flex;
   flex-direction: column;
 }
+/* Only the edge casts it: the shadow of a sheet as long as a book is slow to draw. */
+.reader-sheet > .edge {
+  filter: drop-shadow(0 -4px 8px var(--shade));
+}
 .reader-page {
+  position: relative;
   flex: 1;
   background: var(--tint);
   padding: 2px 24px calc(140px + var(--bottom));
@@ -981,9 +1036,12 @@ main {
   font-size: 17px;
   font-weight: 700;
 }
-.reader-top [aria-pressed="true"] {
-  background: var(--deep);
-  color: var(--on-deep);
+.bookmark svg {
+  fill: transparent;
+  transition: fill 0.18s;
+}
+.bookmark[aria-pressed="true"] svg {
+  fill: currentColor;
 }
 .sizes {
   position: absolute;
@@ -1022,7 +1080,7 @@ main {
   filter: drop-shadow(0 -3px 7px var(--shade));
 }
 .reader-foot > div {
-  background: var(--deep);
+  background: var(--foot);
   color: var(--on-deep);
   padding: 4px 20px calc(max(var(--bottom) - 2px, 12px));
   height: calc(61px + max(var(--bottom) - 2px, 12px));
@@ -1055,9 +1113,19 @@ main {
   pointer-events: none;
   overflow: hidden;
 }
+.card.reader-copy::after,
 .reader-copy .card-done,
+.reader-copy .card-read,
 .reader-copy .card-x {
   display: none;
+}
+/* Its picture is the page's own by now: only its words are still on it. */
+.pictured {
+  background: none;
+}
+.pictured .card-text {
+  background: var(--sheet);
+  height: 100%;
 }
 .bones-text {
   padding-top: 8px;
@@ -1313,7 +1381,7 @@ main {
   border-radius: 16px;
   background: var(--colour);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 48px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   padding-right: 8px;
@@ -1389,8 +1457,23 @@ main {
 }
 .episode-act {
   position: relative;
+  min-width: 48px;
   display: flex;
+  align-items: center;
   justify-content: center;
+}
+.episode-act .yes,
+.episode-act .no {
+  height: 44px;
+  margin-left: 6px;
+  padding: 0 15px;
+  border-radius: 14px;
+  background: var(--sheet);
+  font-weight: 700;
+  animation: popin 0.3s var(--lively);
+}
+.episode-act .yes {
+  background: var(--apr);
 }
 .tick {
   display: flex;
@@ -1492,10 +1575,21 @@ main {
 .player {
   position: absolute;
   inset: 0;
-  background: var(--ground);
   overflow: hidden;
   z-index: 2;
-  --sheet-top: calc(max(var(--top), 9px) + 189px);
+  will-change: transform;
+  --sheet-top: calc(max(var(--top), 9px) + 169px);
+}
+.player-shade {
+  display: none;
+}
+.player-frame,
+.player-rise {
+  position: absolute;
+  inset: 0;
+}
+.player-rise {
+  background: var(--ground);
 }
 .player-art {
   position: absolute;
@@ -1506,8 +1600,42 @@ main {
   overflow: hidden;
   background: #fbf0c6;
 }
+.swell {
+  position: absolute;
+  inset: 0;
+}
 .player-art .cut {
   filter: drop-shadow(0 -5px 5px rgba(37, 36, 63, 0.17));
+}
+/* The small player's own face, while it unfolds. */
+.player-cover {
+  position: absolute;
+  inset: 0;
+  background: var(--deep);
+  color: var(--on-deep);
+  --ink: var(--on-deep);
+  z-index: 3;
+}
+.player-cover > :first-child {
+  position: absolute;
+  left: 34px;
+  right: 88px;
+  top: 0;
+  height: 64px;
+  text-align: left;
+}
+.player-cover strong {
+  margin-top: -3px;
+  display: block;
+  font: 400 16px/20px var(--font-name);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.player-cover > :last-child {
+  position: absolute;
+  right: 24px;
+  top: 8px;
 }
 .player-pull {
   position: absolute;
@@ -1543,7 +1671,7 @@ main {
 .pill {
   height: 44px;
   padding: 0 15px;
-  border-radius: 22px;
+  border-radius: 24px;
   font-weight: 700;
 }
 .player-sheet {
@@ -1552,31 +1680,31 @@ main {
   right: 0;
   top: var(--sheet-top);
   bottom: 0;
-  filter: drop-shadow(0 -4px 8px var(--shade));
   display: flex;
   flex-direction: column;
 }
+.player-sheet > .edge {
+  flex: none;
+  filter: drop-shadow(0 -4px 8px var(--shade));
+}
 .player-sheet > div {
+  position: relative;
   flex: 1;
   min-height: 0;
   background: var(--ground);
-  padding: 2px 24px calc(var(--bottom) + 8px);
-  display: flex;
-  flex-direction: column;
+  padding: 2px 24px calc(max(var(--bottom), 12px) + 124px);
   overflow: hidden auto;
+  overscroll-behavior: contain;
   scrollbar-width: none;
 }
 .player-sheet h1 {
-  font-size: 29px;
-  line-height: 33px;
-}
-.aired {
-  font-weight: 500;
+  font-size: 31px;
+  line-height: 35px;
 }
 .river {
   display: block;
-  margin-top: 8px;
-  width: 100%;
+  margin: 6px -4px 0;
+  width: calc(100% + 8px);
   height: auto;
   touch-action: none;
   cursor: pointer;
@@ -1626,32 +1754,91 @@ main {
   font-weight: 700;
   font-size: 16px;
 }
-.acts > button > span:not(.act-heard) {
+.acts > button > :not(.act-heard) {
   position: relative;
 }
 .acts > button > span:last-child {
   flex: none;
   font-variant-numeric: tabular-nums;
 }
+.about-it {
+  margin-top: 22px;
+  display: grid;
+  gap: 14px;
+}
+.about-it h2 {
+  font-size: 22px;
+  line-height: 28px;
+  margin-bottom: 6px;
+}
 .summary {
-  font: 400 17px/25px var(--font-read);
+  font: 400 18px/27px var(--font-read);
+  text-wrap: pretty;
+}
+.about-it ul {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.about-it li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 58px;
+  border-radius: 16px;
+  background: var(--sheet);
+  padding: 6px 8px 6px 16px;
+  font-size: 15px;
+  line-height: 19px;
+  font-weight: 600;
+}
+.about-it small {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.about-it li button {
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--ground);
+  font-size: 14px;
+  font-weight: 600;
+}
+.player-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  --ink: var(--on-deep);
+  color: var(--on-deep);
+}
+.player-foot .edge {
+  filter: drop-shadow(0 -4px 8px var(--shade));
+}
+.player-foot > div {
+  position: relative;
+  background: var(--deep);
+  padding: 0 24px max(var(--bottom) - 4px, 12px);
+  height: calc(88px + max(var(--bottom) - 4px, 12px));
 }
 .controls {
-  margin: 0;
-  padding-top: 14px;
+  height: 88px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 30px;
-  flex: none;
 }
 .play {
   position: relative;
   width: 76px;
   height: 76px;
   border-radius: 26px;
-  background: var(--deep);
-  color: var(--on-deep);
+  background: #f5e8b2;
+  color: #25243f;
   transition:
     border-radius 0.35s var(--lively),
     scale var(--ms-press);
@@ -1804,9 +1991,9 @@ main {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 6px 8px 6px 18px;
-  font-size: 16px;
+  gap: 8px;
+  padding: 6px 6px 6px 16px;
+  font-size: 15px;
   font-weight: 600;
   pointer-events: auto;
   box-shadow: var(--card-shadow);
@@ -1816,8 +2003,8 @@ main {
 }
 .toast button {
   height: 44px;
-  padding: 0 16px;
-  border-radius: 14px;
+  padding: 0 14px;
+  border-radius: 13px;
   background: color-mix(in srgb, var(--on-deep) 18%, transparent);
   font-weight: 700;
 }
@@ -2770,14 +2957,403 @@ main {
 }
 
 /* ── a wide window ── */
+/* ── the connection, watched ── */
+.onward {
+  width: 100%;
+  min-height: 72px;
+  border-radius: 16px;
+  background: var(--peri);
+  padding: 10px 12px 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+}
+.onward strong {
+  display: block;
+  font: 400 18px/23px var(--font-name);
+}
+.onward small {
+  display: block;
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 500;
+  color: var(--soft);
+}
+.onward svg {
+  flex: none;
+  transform: scaleX(-1);
+}
+.watched {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "head" "shores" "tiles" "times" "log" "wrong" "held" "kept";
+}
+.watched .head {
+  grid-area: head;
+  margin-bottom: 2px;
+}
+.watched .head h1 {
+  font-size: 34px;
+}
+.head-says {
+  display: none;
+}
+.shores {
+  grid-area: shores;
+  position: relative;
+  height: 168px;
+  border-radius: 24px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--peri) 30%, var(--sheet));
+  box-shadow: var(--card-shadow);
+}
+.shores .water {
+  top: auto !important;
+  bottom: -64px;
+}
+.shores .near {
+  bottom: -30px;
+}
+.isle {
+  position: absolute;
+  bottom: 38px;
+  width: 25%;
+  filter: drop-shadow(0 -3px 5px var(--shade));
+}
+.shore {
+  position: absolute;
+  width: 25%;
+  bottom: 12px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+}
+.strait {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12.5%;
+}
+.strait > strong {
+  position: absolute;
+  left: -14px;
+  right: -14px;
+  bottom: 118px;
+  text-align: center;
+  white-space: nowrap;
+  font: 400 17px/28px var(--font-name);
+}
+.strait > div {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  bottom: 47px;
+}
+.tiles {
+  grid-area: tiles;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.tiles > div {
+  border-radius: 20px;
+  padding: 14px 16px 15px;
+  min-width: 0;
+}
+.tiles p {
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 500;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.tiles p:first-child {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.tiles i {
+  width: 9px;
+  height: 9px;
+  border-radius: 5px;
+  background: #5b9a63;
+  transition: background-color 0.4s;
+}
+.tiles i[data-state="wait"] {
+  background: #c4962d;
+}
+.tiles i[data-state="bad"] {
+  background: #d9705f;
+}
+.tiles strong {
+  display: block;
+  margin: 3px 0 1px;
+  font: 400 23px/28px var(--font-name);
+}
+.watch {
+  border-radius: 22px;
+  background: var(--sheet);
+  padding: 18px 20px 20px;
+  min-width: 0;
+  box-shadow: var(--card-shadow);
+}
+.watch > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.watch h2 {
+  font-size: 21px;
+  line-height: 27px;
+}
+.watch header span {
+  display: none;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--soft);
+}
+.segments.two {
+  height: 48px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--peri) 40%, var(--ground));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 14px;
+}
+.segments.two button {
+  border-radius: 11px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.segments.two [aria-pressed="true"] {
+  background: light-dark(var(--sheet), color-mix(in srgb, var(--peri) 75%, var(--sheet)));
+}
+.bars {
+  display: flex;
+  height: 84px;
+}
+.bars > i {
+  flex: 1;
+  overflow: hidden;
+  margin: 0 min(1.7px, 0.4%);
+}
+.bars i i {
+  display: block;
+  height: calc(100% + 6px);
+  border-radius: 5px;
+  background: var(--deep);
+  transition:
+    transform 0.4s var(--lively),
+    opacity 0.3s;
+}
+.bars [data-failed] {
+  background: #d9705f;
+}
+.sums {
+  margin: 14px 0 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.sums dt {
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 500;
+  color: var(--soft);
+}
+.sums dd {
+  margin: 0;
+  min-height: 26px;
+  font: 400 20px/26px var(--font-name);
+  white-space: nowrap;
+}
+.log {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.log li {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--peri) 16%, var(--sheet));
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  animation: arrive 0.45s var(--lively);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+.log li[data-failed] {
+  background: var(--apr);
+}
+.log li > * {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.log strong {
+  font-weight: 600;
+}
+.log span:not(:last-child) {
+  color: var(--soft);
+}
+.went-wrong {
+  grid-area: wrong;
+  border-radius: 16px;
+  background: var(--apr);
+  padding: 12px 16px;
+  font-size: 15px;
+  line-height: 21px;
+}
+.went-wrong strong {
+  display: block;
+}
+.held {
+  margin: 0;
+}
+.held > div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+  line-height: 34px;
+}
+.held > div + div {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.held dt,
+.watch .about {
+  color: var(--soft);
+}
+.held dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.watch .about {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.kept {
+  display: grid;
+  gap: 8px;
+}
+.kept li {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--but) 45%, var(--sheet));
+  padding: 10px 14px;
+}
+.kept strong {
+  display: block;
+  font-size: 15px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.kept span {
+  display: block;
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--soft);
+}
+.watch .lines li {
+  background: color-mix(in srgb, var(--peri) 16%, var(--sheet));
+}
+.watch .buttons {
+  margin-top: 14px;
+}
+.act.quiet {
+  background: light-dark(color-mix(in srgb, var(--peri) 40%, var(--ground)), var(--peri));
+  color: var(--ink);
+}
+
 @media (min-width: 900px) {
+  .panel > .page.watched {
+    padding-right: 48px;
+    gap: 16px;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    grid-template-areas:
+      "head head"
+      "shores shores"
+      "tiles tiles"
+      "times held"
+      "log log"
+      "wrong wrong"
+      "kept kept";
+  }
+  .watched > * {
+    max-width: 1000px;
+  }
+  .watched .head {
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 0;
+  }
+  .watched .head h1 {
+    font-size: 42px;
+  }
+  .head-says {
+    display: block;
+    font-weight: 600;
+  }
+  .shores {
+    height: 214px;
+  }
+  .shore {
+    font-size: 14px;
+  }
+  .strait > strong {
+    left: 0;
+    right: 0;
+    bottom: 101px;
+    font-size: 22px;
+  }
+  .strait > div {
+    left: 0;
+  }
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .watch header span {
+    display: block;
+  }
+  .bars {
+    height: 104px;
+  }
+  .log li {
+    grid-template-columns: 76px 52px minmax(0, 1fr) 44px 64px;
+  }
+  .log span:last-child {
+    text-align: right;
+  }
+  .kept {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   :root {
     --bar: 24px;
     --side: 208px;
   }
   .bar,
   .mini,
-  main .head-buttons {
+  main .head-buttons,
+  .panel .head-back {
     display: none;
   }
   main {
@@ -2858,6 +3434,10 @@ main {
   .panel .chips {
     max-width: 720px;
   }
+  .stick.tall {
+    padding-top: 18px;
+    gap: 16px;
+  }
   .panel .hint {
     max-width: 720px;
   }
@@ -2918,88 +3498,69 @@ main {
   .app[data-player] .reader {
     bottom: 124px;
   }
+  /* The card, grown: its picture on top, over the whole width, and going away with the text. */
+  .reader {
+    --picture: 270px !important;
+    --sheet-top: 218px !important;
+    --foot: var(--tint);
+    --reading-wide: calc(var(--reading) + 3px);
+  }
   .reader-picture {
+    position: relative;
+  }
+  .reader-picture > .art {
     position: absolute;
     left: 0;
     top: 0;
-    bottom: 0;
-    width: 330px;
     height: auto;
-  }
-  .reader-picture .art {
-    object-position: 45% 50% !important;
-    transform: none !important;
-  }
-  .aa {
-    order: 3;
-  }
-  .prose h2 {
-    font-size: 27px;
-    line-height: 30px;
-    margin-top: 24px;
-  }
-  .reader-scroll {
-    display: block;
-  }
-  .reader-sheet {
-    position: absolute;
-    inset: 0 0 auto 300px;
-    margin: 0;
-    min-height: 100%;
-    filter: none;
-  }
-  .reader-sheet > .edge {
-    display: none;
+    aspect-ratio: 9 / 7;
+    margin-top: calc(109px - 25.7%);
+    object-position: 50% 50% !important;
+    transform: none;
+    transform-origin: 0 0;
   }
   .reader-page {
-    border-radius: 28px 0 0 28px;
-    box-shadow: -6px 0 16px var(--shade);
-    padding: 52px 72px 110px;
+    padding: 18px max(40px, calc(50% - 388px)) 200px;
   }
   .reader-page > * {
-    margin-left: 0;
+    max-width: none;
   }
   .reader-page h1 {
-    --name: 56px;
-    font-size: 56px;
-    line-height: 60px;
+    font-size: 60px;
+    line-height: 64px;
   }
-  .reader {
-    --reading-wide: calc(var(--reading) + 1px);
+  .prose h2 {
+    font-size: 29px;
+    line-height: 34px;
+    margin: 30px 0 8px;
   }
   .prose {
     font-size: var(--reading-wide);
-    line-height: calc(var(--reading-wide) * 1.55);
+    line-height: calc(var(--reading-wide) * 1.545);
+  }
+  .prose p {
+    margin-bottom: 20px;
   }
   .reader-top {
     left: 20px;
-    right: auto;
+    right: 20px;
     top: 20px;
-    gap: 8px;
   }
-  .sizes {
-    left: 0;
-    right: auto;
-  }
-  .reader-foot {
-    left: auto;
-    right: 24px;
-    bottom: 24px;
-    filter: none;
-  }
-  .reader-foot .edge,
-  .reader-left {
-    display: none;
+  .ribbon {
+    right: 32px;
+    top: 68px;
   }
   .reader-foot > div {
-    background: none;
-    padding: 0;
-    height: auto;
+    color: var(--ink);
+    padding: 2px max(40px, calc(50% - 388px)) 0;
+    height: 70px;
+  }
+  .reader-left {
+    --ink: inherit;
+    gap: 12px;
   }
   .reader-foot .big {
-    height: 54px;
     padding: 0 28px;
-    border-radius: 27px;
     background: var(--deep);
     color: var(--on-deep);
     font-size: 19px;
@@ -3065,21 +3626,159 @@ main {
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
+  /* The bar, unfolded: as wide as it, and up to the top. The menu stays in reach. */
   .player {
-    left: auto;
-    right: 28px;
-    top: 24px;
-    bottom: 124px;
-    width: 440px;
-    inset: 24px 28px 124px auto;
+    inset: 24px 28px 24px 228px;
+    overflow: visible;
+    will-change: auto;
+    --sheet-top: 178px;
+  }
+  .player-shade {
+    display: block;
+    position: absolute;
+    inset: 0;
     border-radius: 28px;
-    box-shadow:
-      var(--card-shadow),
-      0 0 0 1px var(--line);
-    --sheet-top: 170px;
+    box-shadow: var(--card-shadow);
+  }
+  .player-frame {
+    overflow: hidden;
+    border-radius: 28px;
+  }
+  .player-rise {
+    will-change: transform;
+    border-radius: 28px;
+    overflow: hidden;
   }
   .app[data-top="player"] .desk-strip {
     z-index: 1;
+  }
+  .player-top {
+    left: 20px;
+    right: 20px;
+    top: 20px;
+  }
+  .pill {
+    height: 48px;
+  }
+  .player-sheet > div {
+    padding: 0 40px 130px;
+  }
+  .player h1 {
+    font-size: 46px;
+    line-height: 52px;
+    margin-top: -6px;
+  }
+  .player-sheet .from {
+    font-size: 16px;
+    line-height: 22px;
+    margin: 2px 0 -2px;
+  }
+  .player .river {
+    margin: 0 -6px 6px;
+    width: calc(100% + 12px);
+  }
+  .player .acts {
+    display: flex;
+    gap: 8px;
+  }
+  .player .acts[data-many] {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  }
+  .player .acts > button {
+    flex: 1 1 0;
+    min-width: 96px;
+    height: 108px;
+    border-radius: 18px;
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    font-size: 14px;
+    line-height: 19px;
+    font-weight: 600;
+  }
+  .player .acts > button > span:not(.act-heard) {
+    color: var(--soft);
+  }
+  .player .acts strong {
+    font: 400 16px/20px var(--font-name);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+  .player .acts [data-on] strong {
+    font-size: 21px;
+    line-height: 25px;
+  }
+  .about-it {
+    margin-top: 24px;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 40px;
+  }
+  .about-it ul:only-child {
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .player-foot > div {
+    height: 84px;
+    padding: 0 40px;
+    border-radius: 28px 28px 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  /* It reaches down behind the round corners of the bar. */
+  .player-foot .edge {
+    border-bottom: 30px solid var(--deep);
+    box-sizing: content-box;
+    margin-bottom: -30px;
+  }
+  .player-foot .controls {
+    position: absolute;
+    left: 50%;
+    bottom: 6px;
+    height: 84px;
+    width: 264px;
+    margin-left: -132px;
+    gap: 22px;
+  }
+  .player-foot .play {
+    width: 72px;
+    height: 72px;
+  }
+  .player-foot .play span {
+    left: 20px;
+    top: 20px;
+  }
+  .time {
+    font-size: 16px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  /* What the bar showed, on its way to its place on the sheet. */
+  .player-lift {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transition: color 0.06s;
+  }
+  .player-lift[data-dark] {
+    --ink: var(--on-deep);
+    --ground: var(--deep);
+    color: var(--on-deep);
+  }
+  .player-lift .river {
+    margin: 0;
+  }
+  .player-old {
+    position: absolute;
+    inset: 0;
+    color: var(--on-deep);
   }
   .lower {
     left: auto;
@@ -3089,6 +3788,14 @@ main {
   }
   .app[data-player] .lower {
     bottom: 124px;
+  }
+  .app[data-top="player"] .lower {
+    bottom: 142px;
+    right: 48px;
+  }
+  /* Over the foot of the page, not on its button. */
+  .app[data-top="reader"] .lower {
+    transform: translateY(-86px);
   }
   .sheet {
     left: auto;

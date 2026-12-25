@@ -1,10 +1,12 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { requireConfig } from "./config";
+import { watched } from "./watch";
 
 export type Db = SupabaseClient;
 
 const OPTIONS = {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  global: { fetch: watched },
 };
 
 let admin: { key: string; client: Db } | null = null;
@@ -34,7 +36,7 @@ export function tokenClient(
 ): Db {
   return createClient(config.supabaseUrl, config.supabaseAnonKey, {
     ...OPTIONS,
-    global: { headers: { Authorization: `Bearer ${token}` } },
+    global: { fetch: watched, headers: { Authorization: `Bearer ${token}` } },
   });
 }
 

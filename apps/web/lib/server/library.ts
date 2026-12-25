@@ -124,35 +124,27 @@ const parts = {
       if (rows.length > 50) await sweep([kind], null, began);
       return rows.length;
     }),
-  /** Every year the first time; after that only this one and, in January, the last. */
+  /** Every year the first time; after that only what is new. */
   episodes: async (): Promise<number | null> => {
-    if (!due("episodes", 6 * 36e5)) return null;
-    const user_id = requireConfig().ownerUserId;
-    const now = new Date();
-    const whole = marks()["archive"] === undefined;
-    const from = whole
-      ? FIRST_YEAR
-      : now.getUTCMonth() < 1
-        ? now.getUTCFullYear() - 1
-        : now.getUTCFullYear();
+    const thisYear = new Date().getUTCFullYear();
+    const have = marks();
+    const missing = Array.from(
+      { length: thisYear - FIRST_YEAR },
+      (_, i) => thisYear - 1 - i,
+    ).filter((year) => !have[`year-${year}`] && have["archive"] === undefined);
+    const fresh = due("episodes", 6 * 36e5);
+    if (!fresh && !missing.length) return null;
     let count = 0;
     let missed = 0;
-    for (let year = now.getUTCFullYear(); year >= from; year--) {
-      // A year that is over, and that is here, is not asked for again.
-      if (whole && year < now.getUTCFullYear() - 1 && marks()[`year-${year}`]) continue;
+    // The front page has what was aired last, which is not on its year's page yet. The show's site
+    // answers only so many questions: each one that has its answer is not asked again.
+    for (const year of [...(fresh ? [null, thisYear] : []), ...missing]) {
       try {
         const rows = await fetchArchive(year);
-        if (rows.length) {
-          const { error } = await adminClient()
-            .from("cr_episodes")
-            .upsert(
-              rows.map((r) => ({ ...r, user_id })),
-              { onConflict: "user_id,number" },
-            );
-          if (error) throw new Error(error.message);
-        }
+        await storeEpisodes(rows);
         count += rows.length;
-        if (rows.length) mark(`year-${year}`);
+        if (rows.length && year !== null) mark(`year-${year}`);
+        if (rows.length && year === thisYear) mark("episodes");
         say("episodes", { count });
       } catch (error) {
         // One year that did not answer does not lose the others; it is asked for again next time.
@@ -160,13 +152,35 @@ const parts = {
         if (++missed > 3 || (error instanceof RemoteError && error.status === 429)) throw error;
       }
     }
-    if (count > 0) {
-      mark("episodes");
-      if (whole && missed === 0) mark("archive");
-    }
     return count;
   },
 };
+
+/** One that is aired again is listed on that day; it is known by the day it was heard first. */
+async function storeEpisodes(rows: Awaited<ReturnType<typeof fetchArchive>>): Promise<void> {
+  if (!rows.length) return;
+  const user_id = requireConfig().ownerUserId;
+  const table = () => adminClient().from("cr_episodes");
+  const known = check(
+    await table()
+      .select("number, aired")
+      .eq("user_id", user_id)
+      .in(
+        "number",
+        rows.map((r) => r.number),
+      ),
+    "read the episodes",
+  ) as { number: number; aired: string | null }[];
+  const first = new Map(known.map((k) => [k.number, k.aired]));
+  const { error } = await table().upsert(
+    rows.map((r) => {
+      const was = first.get(r.number);
+      return { ...r, aired: was && (!r.aired || was < r.aired) ? was : r.aired, user_id };
+    }),
+    { onConflict: "user_id,number" },
+  );
+  if (error) throw new Error(error.message);
+}
 
 // ── the reserve ────────────────────────────────────────────────────────────
 async function sources(): Promise<Source[]> {

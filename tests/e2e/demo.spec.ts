@@ -3,7 +3,7 @@
 // front of the server has to let through.
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { accessible, away, card, expect, tab, test } from "./support/app.ts";
+import { accessible, away, card, expect, tab, test, search } from "./support/app.ts";
 
 // WebKit and Chromium ask through a service worker when there is one; the demo has none.
 test.use({ serviceWorkers: "block" });
@@ -34,8 +34,7 @@ const SCREENS: Record<string, (p: Page) => Promise<unknown>> = {
   Listen: (p) => tab(p, "Listen"),
   Saved: (p) => tab(p, "Saved"),
   Search: async (p) => {
-    await p.keyboard.press("/");
-    await p.getByRole("searchbox", { name: "Search everything" }).fill("antimem");
+    await search(p, "antimem");
   },
   Sources: (p) =>
     p
@@ -126,9 +125,95 @@ for (const part of [0, 1, 2, 3])
     }
   });
 
+test("a download is removed where it is, and asked about first", async ({ page }) => {
+  await tab(page, "Listen");
+  const row = page.locator(".episode").filter({ hasText: "Three Miles" });
+  await row.getByRole("button", { name: "Remove the download of Three Miles" }).click();
+  await row.getByRole("button", { name: "Keep" }).click();
+  await expect(row.getByRole("button", { name: "Play Three Miles" })).toBeVisible();
+  await row.getByRole("button", { name: "Remove the download of Three Miles" }).click();
+  await row.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(row.getByRole("button", { name: "Download Three Miles" })).toBeVisible();
+  await expect(row).toContainText(/Not on this (phone|computer)/);
+});
+
+test("the player unfolds from what is playing, and choosing from the menu folds it", async ({
+  page,
+}) => {
+  const wide = (page.viewportSize()?.width ?? 0) >= 900;
+  await tab(page, "Listen");
+  await page
+    .locator(wide ? ".desk-name" : ".mini > button")
+    .first()
+    .click();
+  const player = page.getByRole("dialog", { name: /^Playing/ });
+  await expect(player.getByText("About it")).toBeVisible();
+  // What was only there for the movement is gone.
+  await expect(page.locator(".player-lift, .player-cover")).toHaveCount(0);
+  await expect(player.locator("h1")).toBeVisible();
+  await player.getByRole("button", { name: "Put on" }).click();
+  await expect(player.getByText(/^Number 8 of 8/)).toBeVisible();
+  await player.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(player.getByText(/^Not on this/)).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  if (wide) {
+    await page.locator(".side").getByRole("button", { name: "Browse" }).click();
+    await expect(player).toHaveCount(0);
+    await expect(card(page, "The Emu War")).toBeVisible();
+    // From what is open to Search: one touch, and Back leads to the tab.
+    await card(page, "The Emu War").locator(".card-open").click();
+    await page.locator(".side").getByRole("button", { name: "Search" }).click();
+    await expect(page.locator(".reader")).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Search" })).toBeVisible();
+    // While something is leaving by Back, a touch on the menu does not leave the app as well.
+    await page.locator(".panel .field").waitFor();
+    await page.goBack();
+    await card(page, "The Emu War").locator(".card-open").click();
+    await expect(page.locator(".reader-copy")).toHaveCount(0);
+    await page.goBack({ waitUntil: "commit" });
+    await page.locator(".side").getByRole("button", { name: "Saved" }).click();
+    await expect(page.locator(".reader")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Saved", exact: true })).toBeVisible();
+  } else {
+    await player.getByRole("button", { name: "Fold it down" }).click();
+    await expect(player).toHaveCount(0);
+  }
+});
+
+test("on a computer, the text has the whole sheet once the picture has gone by", async ({
+  page,
+}) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 900, "a phone has it so by itself");
+  await card(page, "Blood Falls").locator(".card-open").click();
+  const [picture, text] = [page.locator(".reader-picture"), page.locator(".reader-page")];
+  // Until it is all there: it grows out of its card.
+  await expect
+    .poll(async () => (await picture.boundingBox())!.width - (await text.boundingBox())!.width)
+    .toBe(0);
+  await expect.poll(async () => (await picture.boundingBox())!.width).toBeGreaterThan(900);
+  await expect(page.locator(".reader-copy")).toHaveCount(0);
+  const [a, b] = [(await picture.boundingBox())!, (await text.boundingBox())!];
+  expect(a.y).toBeLessThan(b.y);
+  await page.locator(".reader-scroll").evaluate((el) => el.scrollTo(0, 1e5));
+  expect((await picture.boundingBox())!.y).toBeLessThan(a.y);
+});
+
+test("Search and Sources are pages: a phone has the way back, a computer its menu", async ({
+  page,
+}) => {
+  const wide = (page.viewportSize()?.width ?? 0) >= 900;
+  await page
+    .getByRole("button", { name: /^Search/ })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { name: "Search" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(wide ? 0 : 1);
+  await expect(page.getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
+});
+
 test("back closes one thing at a time", async ({ page }) => {
-  await page.keyboard.press("/");
-  await page.getByRole("searchbox", { name: "Search everything" }).fill("antimem");
+  await search(page, "antimem");
   await page.locator(".row-open").first().click();
   await expect(page.locator(".reader")).toBeVisible();
   await page.goBack();
@@ -167,7 +252,7 @@ test("text size, speed and night are changed and shown at once", async ({ page }
   await card(page, "Blood Falls").locator(".card-open").click();
   await page.getByRole("button", { name: "Text size" }).click();
   await page.getByRole("button", { name: "Larger" }).click();
-  await expect(page.locator(".prose")).toHaveCSS("font-size", /2[12]px/);
+  await expect(page.locator(".prose")).toHaveCSS("font-size", /2[14]px/);
   await page.goBack();
   await page
     .getByRole("button", { name: /^Sources/ })

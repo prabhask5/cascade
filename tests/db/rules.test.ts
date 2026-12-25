@@ -63,6 +63,8 @@ describe.skipIf(!available)("in Postgres", () => {
     const ids: string[] = [];
     for (let i = 0; i < n; i++) ids.push(await insertItem(admin, owner, over));
     await admin("select public.cr_deal($1, $2)", [owner, ids]);
+    // The database's clock counts finer than a note does.
+    await new Promise((r) => setTimeout(r, 2));
     return ids;
   };
 
@@ -95,7 +97,27 @@ describe.skipIf(!available)("in Postgres", () => {
       ).map((r) => r.status),
     ).toEqual(["applied", "refused", "applied"]);
     expect((await apply(owner, place))[0]?.status).toBe("replayed");
-    expect(await stateOf(id)).toMatchObject({ kept: true, state: "table" });
+    expect(await stateOf(id)).toMatchObject({ kept: true, state: "later" });
+  });
+
+  it("saving takes a story out of Browse, and it stays saved when it is read", async () => {
+    const [id] = (await dealt()) as [string];
+    const saved = { kind: "keep", item: id, kept: true } as const;
+    await apply(owner, note({ kind: "place", item: id, place: 0.4 }), note(saved));
+    expect(await stateOf(id)).toMatchObject({ kept: true, state: "later" });
+    // Taken out, it is where it was: begun.
+    await apply(owner, note({ ...saved, kept: false }));
+    expect(await stateOf(id)).toMatchObject({ kept: false, state: "open" });
+    await apply(owner, note(saved), note({ kind: "done", item: id }));
+    expect(await stateOf(id)).toMatchObject({ kept: true, state: "finished" });
+    await apply(owner, note({ ...saved, kept: false }));
+    expect(await stateOf(id)).toMatchObject({ kept: false, state: "finished" });
+    // As older devices still say it.
+    const [other] = (await dealt()) as [string];
+    await apply(owner, note({ kind: "later", item: other }));
+    expect(await stateOf(other)).toMatchObject({ kept: true, state: "later" });
+    await apply(owner, note({ kind: "remove", item: other }));
+    expect(await stateOf(other)).toMatchObject({ kept: false, state: "removed" });
   });
 
   it("a clock that is years ahead does not win for ever", async () => {
@@ -104,6 +126,23 @@ describe.skipIf(!available)("in Postgres", () => {
     await new Promise((r) => setTimeout(r, 20));
     await apply(owner, note({ kind: "remove", item: id, at: "2040-01-01T00:00:00Z" }));
     expect((await stateOf(id))?.state).toBe("removed");
+  });
+
+  it("knows the newest number a pull would give, and not what waits in the reserve", async () => {
+    const newest = async () =>
+      Number((await admin<{ n: string }>("select public.cr_newest($1) as n", [owner]))[0]?.n);
+    const pulled = async () => (await pull(owner)).seq;
+    await dealt(2);
+    expect(await newest()).toBe(await pulled());
+    const was = await newest();
+    await insertItem(admin, owner);
+    expect(await newest()).toBe(was);
+    await admin(
+      "insert into public.cr_episodes (user_id, number, title, url) values ($1, 7, 'x', 'x') on conflict (user_id, number) do update set title = 'y'",
+      [owner],
+    );
+    expect(await newest()).toBeGreaterThan(was);
+    expect(await newest()).toBe(await pulled());
   });
 
   it("nothing is dealt twice; new things land on top, and under it when asked", async () => {

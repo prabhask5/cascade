@@ -49,7 +49,7 @@ Sources, Lock asks for the PIN again when Cascade was out of sight for as long a
 
 ## The connection
 
-Sources, Connection says where everything is kept and whether the tables are the newest, and tries the connection. If your Supabase has no way in for Cascade to update its tables, the SQL to paste is there after an update.
+Sources, Connection shows what goes over the connection as it happens: between your device and the server, and between the server and Supabase. How long answers take, what failed and whether it was well again, whether changes are told live, what still waits to be sent, and whether every device knows of the last change. It says where everything is kept and whether the tables are the newest, and tries the connection when you ask. "Copy a report" puts all of it on the clipboard, with no keys in it, for whoever helps you. If your Supabase has no way in for Cascade to update its tables, the SQL to paste is there after an update.
 
 ## Taking it away
 

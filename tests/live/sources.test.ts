@@ -27,6 +27,8 @@ describe("the SCP data", () => {
   it("lists pages with their class, and gives the text of one", async () => {
     const rows = await fetchIndex("scp");
     expect(rows.length).toBeGreaterThan(8000);
+    const tales = await fetchIndex("tale");
+    expect(tales.filter((r) => /SCP Foundation$/.test(r.title)).length).toBeLessThan(5);
     const page = rows.find((r) => r.title === "SCP-055") ?? rows[0]!;
     expect(rows.filter((r) => r.class).length).toBeGreaterThan(rows.length * 0.8);
     await ensureFile(page.file!);
@@ -47,6 +49,12 @@ describe("the SCP data", () => {
 });
 
 describe("This American Life", () => {
+  it("has what was aired last on the front page of its archive", async () => {
+    const [front, year] = [await fetchArchive(null), await fetchArchive(new Date().getFullYear())];
+    const newest = (l: { number: number }[]) => Math.max(...l.map((e) => e.number));
+    expect(newest(front)).toBeGreaterThanOrEqual(newest(year));
+    expect(front.find((e) => e.number === newest(front))?.aired).toMatch(/^\d{4}-/);
+  });
   it("lists a year, and gives an episode's parts and its download", async () => {
     const year = await fetchArchive(2015);
     expect(year.length).toBeGreaterThan(20);

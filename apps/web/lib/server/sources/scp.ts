@@ -69,6 +69,9 @@ const seriesOf = (hubs: string[] | undefined): string | null => {
   return words.map((w) => (w[0]?.toUpperCase() ?? "") + w.slice(1)).join(" ") || null;
 };
 
+/** The data has the title of the web page: "Alma Mater - SCP Foundation". */
+const named = (title: string) => squash(title).replace(/(\S)\s+[-–—]\s+SCP Foundation$/, "$1");
+
 /** What an index lists, as rows of the catalogue. */
 export function rowsOf(kind: ScpKind, index: Record<string, Listed>): CatalogueRow[] {
   const dir = PARTS.find((p) => p.kind === kind)?.dir as string;
@@ -83,7 +86,7 @@ export function rowsOf(kind: ScpKind, index: Record<string, Listed>): CatalogueR
           ? new Date(a.created_at).toISOString()
           : null,
       title:
-        squash(kind === "scp" ? (a.scp ?? a.title ?? a.link) : (a.title ?? a.link)) ||
+        named((kind === "scp" ? (a.scp ?? a.title ?? a.link) : (a.title ?? a.link)) as string) ||
         (a.link as string),
       author: squash(a.creator) || null,
       class: kind === "scp" ? className(a.tags) : null,

@@ -1,6 +1,23 @@
+import type { Item } from "@cascade/shared/api";
 import type { Page } from "@playwright/test";
-import { card, expect, holds, kick, PIN, setUp, signIn, site, tab, test } from "./support/app.ts";
+import {
+  card,
+  expect,
+  holds,
+  kick,
+  PIN,
+  setUp,
+  signIn,
+  site,
+  tab,
+  test,
+  search,
+} from "./support/app.ts";
 
+interface App {
+  store: { snapshot: { items: Map<string, Item> }; act: (note: object) => Promise<void> };
+  sync: { kick: () => Promise<boolean> };
+}
 test.describe.configure({ mode: "serial" });
 test.beforeAll(async ({ request }) => {
   test.setTimeout(150_000);
@@ -80,23 +97,84 @@ test("a card is removed by pushing it, or from its menu, and only search finds i
   await card(page, second).locator(".card-open").click({ button: "right" });
   await page
     .getByRole("dialog", { name: second })
-    .getByRole("button", { name: /Keep for later/ })
+    .getByRole("button", { name: /Save it/ })
     .click();
   await expect(card(page, second)).toHaveCount(0);
   await tab(page, "Saved");
   await expect(card(page, second)).toBeVisible();
 
   await tab(page, "Browse");
-  await page.keyboard.press("/");
-  await page.getByRole("searchbox", { name: "Search everything" }).fill(title);
+  await search(page, title);
   const row = page
     .locator(".rows li")
     .filter({ hasText: title })
     .filter({ hasText: "removed" })
     .first();
   await row.getByRole("button", { name: "Put back" }).click();
-  await page.getByRole("button", { name: "Close" }).click();
+  // Back, as a browser does it: on a computer the page has no button for it.
+  await page.goBack();
   await expect(card(page, title)).toBeVisible();
+});
+
+test("one touch saves a story: out of Browse, in Saved, and there until it is taken out", async ({
+  page,
+}) => {
+  const title = await first(page);
+  await card(page, title).locator(".card-open").click();
+  const reader = page.getByRole("dialog", { name: title });
+  await reader.getByRole("button", { name: "Save it" }).click();
+  await expect(page.getByText("Saved. It stays until you take it out.")).toBeVisible();
+  await expect(reader.getByRole("button", { name: "Take it out of Saved" })).toBeVisible();
+  await page.goBack();
+  await expect(card(page, title)).toHaveCount(0);
+
+  await tab(page, "Saved");
+  await card(page, title)
+    .getByRole("button", { name: `Done with ${title}` })
+    .click();
+  await expect(card(page, title)).toContainText("Read");
+  await page.getByRole("button", { name: /^Finished/ }).click();
+  await expect(card(page, title)).toBeVisible();
+  await page.getByRole("button", { name: /^Saved \d/ }).click();
+  await card(page, title).locator(".card-open").click({ button: "right" });
+  await page.getByRole("button", { name: /Take it out of Saved/ }).click();
+  await expect(card(page, title)).toHaveCount(0);
+  await kick(page);
+  const there = (await holds(page)).items.find((x) => x.title === title);
+  expect(there).toMatchObject({ kept: false, state: "finished" });
+});
+
+test("the connection is watched from both sides", async ({ page }) => {
+  await page
+    .getByRole("button", { name: /^Sources/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: /What goes over it/ }).click();
+  const watched = page.getByRole("dialog", { name: "Connection" });
+  await expect(watched.locator(".strait strong").nth(1)).toHaveText(/^\d+ ms$/);
+  await expect(watched.locator(".tiles")).toContainText("Reachable");
+  await expect(watched.locator(".tiles")).toContainText(/\d in step/);
+  await expect(watched.locator(".tiles")).toContainText("Clocks agree");
+  await expect(watched.locator(".log li").first()).toBeVisible();
+  // What is done on this device goes over. Where changes are told live, it is told back.
+  const live = (await watched.locator(".tiles").innerText()).includes("Connected");
+  await page.evaluate(() => {
+    const { store, sync } = (window as unknown as { cascade: App }).cascade;
+    const item = [...store.snapshot.items.values()].find((i) => i.state === "table");
+    void store.act({ kind: "keep", item: item?.id as string, kept: true });
+    void sync.kick();
+  });
+  await expect(watched.locator(".log")).toContainText("1 thing you did");
+  if (live)
+    await expect(watched.locator(".log")).toContainText("A story was saved", { timeout: 15_000 });
+  await watched
+    .getByRole("button", { name: "The server to Supabase" })
+    .or(watched.getByRole("button", { name: "To Supabase" }))
+    .first()
+    .click();
+  await expect(watched.locator(".bars")).toHaveAttribute("aria-label", /The last [1-9]/);
+  await watched.getByRole("button", { name: "Test the connection" }).click();
+  await expect(watched.locator(".lines li").first()).toBeVisible({ timeout: 20_000 });
 });
 
 test("more is dealt under the table when it is asked for, and nothing moves away", async ({
@@ -186,7 +264,7 @@ test("an episode: downloaded, played, its place kept, heard", async ({ page, bro
     await expect(row).toContainText("keeps nothing here", { timeout: 45_000 });
     return;
   }
-  await expect(row).toContainText(/on this phone/i, { timeout: 45_000 });
+  await expect(row).toContainText(/on this (phone|computer)/i, { timeout: 45_000 });
   await row.locator(".episode-open").click();
   const player = page.getByRole("dialog", { name: "Playing Three Miles" });
   await expect(player.locator(".acts button")).not.toHaveCount(0);
@@ -195,7 +273,7 @@ test("an episode: downloaded, played, its place kept, heard", async ({ page, bro
   if (browserName === "firefox") {
     // It has no pretended speaker: on a machine without one it says that the sound stopped.
     await expect(pause.or(player.getByText("The sound stopped."))).toBeVisible();
-    await expect(player.getByText("Not on this phone.")).toHaveCount(0);
+    await expect(player.getByText(/^Not on this (phone|computer)/)).toHaveCount(0);
     return;
   }
   await expect(pause).toBeVisible();
@@ -260,7 +338,8 @@ test("My list is taken as numbers, in their order", async ({ page }) => {
     .getByRole("button", { name: "Add" })
     .click();
   await expect(page.getByText("2 on My list. Not in the archive: 99999")).toBeVisible();
-  await page.getByRole("button", { name: "Close" }).click();
+  // Back, as a browser does it: on a computer the page has no button for it.
+  await page.goBack();
   await tab(page, "Listen");
   await page.getByRole("button", { name: /^My list/ }).click();
   await expect(page.locator(".episode .number").first()).toHaveText("513");

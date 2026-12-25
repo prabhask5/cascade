@@ -1,9 +1,13 @@
 // What rises from the bottom for a moment: the toast with its Undo, and the strip that says
 // there is no signal, or that it is back.
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { useApp, useStore, useView } from "@/lib/client/go";
+import { home } from "@/lib/client/device";
+import { close, open, useApp, useStore, useView } from "@/lib/client/go";
 import { move, ms } from "@/lib/motion";
+import { Block } from "./browse";
 import { Boat, Icon, Water } from "./paper";
+
+export { Mini } from "./mini";
 
 export function Toast() {
   const toast = useView((v) => v.toast);
@@ -142,3 +146,67 @@ const online = (sent: number, fresh: number) =>
       : fresh
         ? `${fresh} new ${fresh === 1 ? "one" : "ones"} here.`
         : "Everything is up to date.";
+
+/** Nothing is switched on. */
+export function NoSources() {
+  return (
+    <div className="no-sources">
+      <Block
+        colour="aqua"
+        title="What do you like?"
+        text="Nothing is switched on yet, so there is nothing to put on the table."
+        act="Choose"
+        onAct={() => location.assign(home("setup"))}
+      >
+        <Boat scale={1.1} style={{ position: "absolute", left: "60%", top: 18 }} />
+      </Block>
+    </div>
+  );
+}
+
+/** The session is over. What is on the device can still be read. */
+export function SignedOut() {
+  const app = useApp();
+  return (
+    <div className="signed-out" role="alertdialog" aria-label="Signed out">
+      <span>
+        This device was signed out. What you did here is kept, and is sent when you are back in.
+      </span>
+      <button type="button" className="act" onClick={() => location.assign(home("signin"))}>
+        Sign in
+      </button>
+      <button type="button" className="act" onClick={() => app.view.set({ signedOut: false })}>
+        Later
+      </button>
+    </div>
+  );
+}
+
+/** What the keys do, wherever one is. */
+export function Keys() {
+  const app = useApp();
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const typing = (e.target as Element | null)?.closest?.("input, textarea, [role=slider]");
+      const { layers, menu } = app.view.value;
+      if (document.documentElement.dataset.lock) return;
+      if (e.key === "Escape" && !menu && layers.length && !e.defaultPrevented) return close();
+      if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "/" && !layers.includes("search")) {
+        e.preventDefault();
+        open(app, "search");
+      } else if (
+        e.key === " " &&
+        app.player.live.value.episode &&
+        !(e.target as Element | null)?.closest?.("button, a, summary")
+      ) {
+        if (layers.at(-1) === "reader") return;
+        e.preventDefault();
+        app.player.toggle();
+      }
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [app]);
+  return null;
+}

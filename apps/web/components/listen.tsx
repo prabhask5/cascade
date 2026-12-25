@@ -1,11 +1,12 @@
 // Listen: the whole archive of This American Life, as strips. A strip fills with water while
 // its episode comes, and with a shade as far as it is heard.
 import type { Episode, Listen as Heard } from "@cascade/shared/api";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Download } from "@/lib/client/downloads";
 import { open, useApp, useStore } from "@/lib/client/go";
 import { useLive } from "@/lib/client/live";
-import { move, ms, EASE } from "@/lib/motion";
+import { place } from "@/lib/client/place";
+import { EASE, move, ms, over } from "@/lib/motion";
 import { Block } from "./browse";
 import { Boat, Chips, Edge, Icon, Pause, Play, Round } from "./paper";
 
@@ -154,7 +155,7 @@ export function Listen() {
               label="Which episodes"
               items={[
                 ["mine", `My list ${mine}`],
-                ["here", `On this phone ${here}`],
+                ["here", `On this ${place()} ${here}`],
                 ["unheard", "Not heard"],
                 ["year", "By year"],
               ]}
@@ -259,7 +260,7 @@ function None({
   return (
     <Block
       colour="but"
-      title={which === "here" ? "Nothing is on this phone" : "Your list is empty"}
+      title={which === "here" ? `Nothing is on this ${place()}` : "Your list is empty"}
       text={
         which === "here"
           ? "Download an episode, and it plays with no signal."
@@ -308,22 +309,46 @@ const Strip = memo(function Strip({
     : begun && listen
       ? listen.second / (listen.duration ?? (minutes ?? 60) * 60)
       : 0;
-  const says =
-    step === "failed"
-      ? (download?.message ?? "It could not be fetched")
-      : step === "wanted"
-        ? "Waiting for signal"
-        : step === "server"
-          ? "The server is getting it"
-          : step === "coming"
-            ? `Downloading, ${Math.round((download?.part ?? 0) * 100)}%`
-            : heard
-              ? "Heard"
-              : begun && listen
-                ? `${minutesLeft(episode, listen)} min left${step === "here" ? "" : ", not on this phone"}`
-                : step === "here"
-                  ? `${minutes ? `${minutes} min, on` : "On"} this phone`
-                  : "Not on this phone";
+  // Asked where the button was; and then the water runs out of the strip, as it once came in.
+  const [asked, setAsked] = useState(false);
+  const water = useRef<HTMLSpanElement>(null);
+  const [leaving, setLeaving] = useState(false);
+  useLayoutEffect(() => {
+    if (!leaving) return;
+    let live = true;
+    void over(
+      move(water.current, [{ transform: "none" }, { transform: "translateX(-100%)" }], {
+        duration: 900,
+        easing: EASE.inOut,
+        fill: "forwards",
+        calm: [{ opacity: 1 }, { opacity: 0 }],
+      }),
+    ).then(() => {
+      if (!live) return;
+      setLeaving(false);
+      app.shelf.drop(number);
+    });
+    return () => void (live = false);
+  }, [leaving, app, number]);
+  const says = leaving
+    ? "Letting it go"
+    : asked
+      ? "Remove it?"
+      : step === "failed"
+        ? (download?.message ?? "It could not be fetched")
+        : step === "wanted"
+          ? "Waiting for signal"
+          : step === "server"
+            ? "The server is getting it"
+            : step === "coming"
+              ? `Downloading, ${Math.round((download?.part ?? 0) * 100)}%`
+              : heard
+                ? "Heard"
+                : begun && listen
+                  ? `${minutesLeft(episode, listen)} min left${step === "here" ? "" : `, not on this ${place()}`}`
+                  : step === "here"
+                    ? `${minutes ? `${minutes} min, on` : "On"} this ${place()}`
+                    : `Not on this ${place()}`;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const spent = useRef(false);
   const menu = () => {
@@ -346,7 +371,7 @@ const Strip = memo(function Strip({
     <div
       ref={box}
       className="episode"
-      data-coming={coming || undefined}
+      data-coming={coming || leaving || undefined}
       style={{ "--colour": `var(--${colour})` } as React.CSSProperties}
       onPointerDown={() => {
         spent.current = false;
@@ -361,6 +386,11 @@ const Strip = memo(function Strip({
       }}
     >
       {part > 0 && <span className="heard" style={{ transform: `scaleX(${part})` }} />}
+      {leaving && (
+        <span className="tide" ref={water}>
+          <Tide />
+        </span>
+      )}
       {coming && (
         <span
           className="tide"
@@ -368,13 +398,7 @@ const Strip = memo(function Strip({
             transform: `translateX(${((step === "coming" ? (download?.part ?? 0) : 0) * 100 - 100).toFixed(2)}%)`,
           }}
         >
-          <svg viewBox="0 0 430 92" preserveAspectRatio="xMaxYMid slice" aria-hidden>
-            <path
-              d="M-60 0 H392 C404 14 384 26 396 42 C408 58 398 68 420 74 C430 78 428 86 430 92 H-60Z"
-              fill="var(--colour)"
-            />
-          </svg>
-          <Boat scale={0.72} />
+          <Tide />
         </span>
       )}
       <button
@@ -393,37 +417,92 @@ const Strip = memo(function Strip({
         </span>
       </button>
       <span className="episode-act">
-        {heard ? (
-          <span className="tick">
-            <Icon name="check" size={22} width={2.4} />
-          </span>
-        ) : step === "here" ? (
-          <Round
-            label={`${playing ? "Pause" : "Play"} ${title}`}
-            size={48}
-            className="pop"
-            onClick={() => (playing ? app.player.pause() : void app.listenTo(number))}
-          >
-            {playing ? <Pause size={22} /> : <Play size={22} />}
-          </Round>
-        ) : coming ? (
-          <Ring
-            part={step === "coming" ? (download?.part ?? 0) : 0}
-            stop={() => app.view.set({ menu: { episode: number } })}
-          />
+        {asked ? (
+          <>
+            <button
+              type="button"
+              className="yes"
+              onClick={() => (setAsked(false), setLeaving(true))}
+            >
+              Remove
+            </button>
+            <button type="button" className="no" onClick={() => setAsked(false)}>
+              Keep
+            </button>
+          </>
         ) : (
-          <Round
-            label={`Download ${title}`}
-            bg="var(--sheet)"
-            onClick={() => app.shelf.get(number)}
-          >
-            <Icon name="dl" />
-          </Round>
+          <>
+            {step === "here" && !leaving && (
+              <Round
+                label={`Remove the download of ${title}`}
+                size={48}
+                onClick={() => setAsked(true)}
+              >
+                <Bin />
+              </Round>
+            )}
+            {heard ? (
+              <span className="tick">
+                <Icon name="check" size={22} width={2.4} />
+              </span>
+            ) : leaving ? null : step === "here" ? (
+              <Round
+                label={`${playing ? "Pause" : "Play"} ${title}`}
+                size={48}
+                className="pop"
+                onClick={() => (playing ? app.player.pause() : void app.listenTo(number))}
+              >
+                {playing ? <Pause size={22} /> : <Play size={22} />}
+              </Round>
+            ) : coming ? (
+              <Ring
+                part={step === "coming" ? (download?.part ?? 0) : 0}
+                stop={() => app.view.set({ menu: { episode: number } })}
+              />
+            ) : (
+              <Round
+                label={`Download ${title}`}
+                bg="var(--sheet)"
+                onClick={() => app.shelf.get(number)}
+              >
+                <Icon name="dl" />
+              </Round>
+            )}
+          </>
         )}
       </span>
     </div>
   );
 });
+
+const Bin = () => (
+  <svg
+    width="21"
+    height="21"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+  >
+    <path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7M10.5 10.5V16M13.5 10.5V16" />
+  </svg>
+);
+
+/** The water in a strip, with the boat at its bow. */
+const Tide = () => (
+  <>
+    <svg viewBox="0 0 430 92" preserveAspectRatio="xMaxYMid slice" aria-hidden>
+      <path
+        d="M-60 0 H392 C404 14 384 26 396 42 C408 58 398 68 420 74 C430 78 428 86 430 92 H-60Z"
+        fill="var(--colour)"
+      />
+    </svg>
+    <Boat scale={0.72} />
+  </>
+);
 
 const Ring = ({ part, stop }: { part: number; stop: () => void }) => (
   <Round label={`${Math.round(part * 100)} percent. Stop?`} size={48} onClick={stop}>

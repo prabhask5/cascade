@@ -1,11 +1,11 @@
 import { setupSourcesRequestSchema } from "@cascade/shared/api";
-import { authenticate } from "@/lib/server/auth";
+import { authenticateOwner } from "@/lib/server/auth";
 import { addFeed, addOpml, checkFeeds, seedSources } from "@/lib/server/feeds";
 import { api, body, json } from "@/lib/server/http";
 import { expect, fill, libraryState } from "@/lib/server/library";
 
 export const POST = api(async (req) => {
-  await authenticate(req);
+  await authenticateOwner(req);
   const chosen = await body(req, setupSourcesRequestSchema, 6_000_000);
   await seedSources(chosen);
   expect([
