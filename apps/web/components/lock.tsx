@@ -131,7 +131,8 @@ function Asking({
       fill: "forwards",
       calm: [{}, {}],
     });
-    await over(
+    // Whatever becomes of the movement, the way is open.
+    const fade = over(
       move(page.current, [{ opacity: 1 }, { opacity: 0 }], {
         duration: 300,
         delay: 140,
@@ -139,6 +140,7 @@ function Asking({
         fill: "both",
       }),
     );
+    await Promise.race([fade, new Promise((resolve) => setTimeout(resolve, 900))]);
     gone();
   };
   const send = async (value: string) => {

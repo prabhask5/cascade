@@ -25,6 +25,11 @@ const settings = async (page: Page) => {
     .click();
   await page.getByRole("switch", { name: "Lock Cascade" }).scrollIntoViewIfNeeded();
 };
+/** Typed as soon as the pad is there. */
+const type = async (page: Page, pin: string) => {
+  await expect(locked(page).locator(".pin[data-ready]")).toBeVisible();
+  await page.keyboard.type(pin);
+};
 const locked = (page: Page) => page.getByRole("dialog", { name: "Locked" });
 
 test("off, until it is switched on; then only the PIN opens it, and what was open is still there", async ({
@@ -53,10 +58,10 @@ test("off, until it is switched on; then only the PIN opens it, and what was ope
   await expect(page.getByRole("button", { name: "Search" })).toHaveCount(0);
   await expect(page.locator("input:visible")).toHaveCount(0);
   await page.keyboard.press("/");
-  await page.keyboard.type("111111");
+  await type(page, "111111");
   await expect(page.getByText("Not that one.")).toBeVisible();
   await expect(page.locator(".dots [data-on]")).toHaveCount(0);
-  await page.keyboard.type(PIN);
+  await type(page, PIN);
   await expect(locked(page)).toHaveCount(0);
   await expect(page.locator(".card").first()).toBeVisible();
   await expect(page.getByRole("searchbox")).toHaveCount(0);
@@ -86,7 +91,7 @@ test("off, until it is switched on; then only the PIN opens it, and what was ope
   await hide(true);
   await hide(false);
   await expect(locked(page)).toBeVisible();
-  await page.keyboard.type(PIN);
+  await type(page, PIN);
   await expect(locked(page)).toHaveCount(0);
   // Where it was left.
   await expect(page.getByRole("dialog", { name: "Sources and settings" })).toBeVisible();
@@ -100,7 +105,7 @@ test("wrong again and again: it waits, also after it was closed", async ({ page 
   await comeBack(page);
   await expect(locked(page)).toBeVisible();
   for (let i = 1; i <= 5; i++) {
-    await page.keyboard.type("111111");
+    await type(page, "111111");
     await expect
       .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("cr-lock") ?? "{}").fails))
       .toBe(i);
@@ -109,7 +114,7 @@ test("wrong again and again: it waits, also after it was closed", async ({ page 
   await expect(page.getByText(/Too many tries. Again in \d+ seconds/)).toBeVisible();
   await page.reload();
   await expect(page.getByText(/Too many tries. Again in \d+ seconds/)).toBeVisible();
-  await page.keyboard.type(PIN);
+  await type(page, PIN);
   await expect(page.locator(".dots [data-on]")).toHaveCount(0);
   await expect(locked(page)).toBeVisible();
 });
@@ -142,7 +147,7 @@ test("a PIN that was changed on another device: the new one opens it, and is lea
   if (browserName === "chromium") {
     // No signal: the PIN that this device knows still opens it.
     await context.setOffline(true);
-    await page.keyboard.type(PIN);
+    await type(page, PIN);
     await page.keyboard.press("Enter");
     await expect(locked(page)).toHaveCount(0);
     await context.setOffline(false);
@@ -152,7 +157,7 @@ test("a PIN that was changed on another device: the new one opens it, and is lea
   }
   await page.reload();
   await expect(locked(page)).toBeVisible();
-  await page.keyboard.type(other);
+  await type(page, other);
   await page.keyboard.press("Enter");
   await expect(locked(page)).toHaveCount(0);
   await expect.poll(stale).toBe(false);
@@ -173,7 +178,7 @@ test("underground: locked and opened with no signal at all", async ({
   await context.setOffline(true);
   await page.reload();
   await expect(locked(page)).toBeVisible();
-  await page.keyboard.type(PIN);
+  await type(page, PIN);
   await expect(locked(page)).toHaveCount(0);
   await expect(page.locator(".card").first()).toBeVisible();
 });
