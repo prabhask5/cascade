@@ -193,51 +193,55 @@ test("going back keeps what was entered, and the keys go to no other address", a
   expect(JSON.stringify(elsewhere)).not.toContain("key works");
 });
 
-test("a database that cannot be reached by itself: the SQL is pasted, and looked for", async ({
-  page,
-}) => {
-  await asNew();
-  const state = {
-    stage: "database",
-    unreadable: false,
-    from_env: {
-      supabase_url: false,
-      anon_key: false,
-      service_role_key: false,
-      database_url: false,
-    },
-    has_database_url: false,
-    supabase_url: SUPABASE.url,
-    secret_from: "file",
-    pin: null,
-    pin_version: 0,
-    pin_reset: false,
-    reset_pin_env: false,
-  };
-  let run = false;
-  await page.route("**/setup/state", (r) => r.fulfill({ json: state }));
-  await page.route("**/setup/migrate", (r) =>
-    r.fulfill({
-      contentType: "application/x-ndjson",
-      body: `${JSON.stringify({ type: "plan", steps: [{ version: 1, name: "core" }] })}\n${JSON.stringify(
-        {
-          type: "result",
-          ok: run,
-          method: "manual",
-          applied: [],
-          schema_version: run ? 1 : 0,
-          latest_version: 1,
-          message: "Cascade’s tables were not found.",
-          state: run ? { ...state, stage: "pin" } : state,
-        },
-      )}\n`,
-    }),
-  );
-  await page.goto("/setup");
-  await page.getByRole("button", { name: "Set up the database" }).click();
-  await expect(page.getByLabel("SQL to paste")).toHaveValue(/create table/);
-  await expect(page.getByText("Cascade’s tables were not found.")).toBeVisible();
-  run = true;
-  await page.getByRole("button", { name: "I have run it" }).click();
-  await expect(page.getByRole("heading", { name: "Choose a PIN" })).toBeVisible();
+test.describe("with a pretend server", () => {
+  // WebKit asks through the service worker, where a test cannot answer in the server's place.
+  test.use({ serviceWorkers: "block" });
+  test("a database that cannot be reached by itself: the SQL is pasted, and looked for", async ({
+    page,
+  }) => {
+    await asNew();
+    const state = {
+      stage: "database",
+      unreadable: false,
+      from_env: {
+        supabase_url: false,
+        anon_key: false,
+        service_role_key: false,
+        database_url: false,
+      },
+      has_database_url: false,
+      supabase_url: SUPABASE.url,
+      secret_from: "file",
+      pin: null,
+      pin_version: 0,
+      pin_reset: false,
+      reset_pin_env: false,
+    };
+    let run = false;
+    await page.route("**/setup/state", (r) => r.fulfill({ json: state }));
+    await page.route("**/setup/migrate", (r) =>
+      r.fulfill({
+        contentType: "application/x-ndjson",
+        body: `${JSON.stringify({ type: "plan", steps: [{ version: 1, name: "core" }] })}\n${JSON.stringify(
+          {
+            type: "result",
+            ok: run,
+            method: "manual",
+            applied: [],
+            schema_version: run ? 1 : 0,
+            latest_version: 1,
+            message: "Cascade’s tables were not found.",
+            state: run ? { ...state, stage: "pin" } : state,
+          },
+        )}\n`,
+      }),
+    );
+    await page.goto("/setup");
+    await page.getByRole("button", { name: "Set up the database" }).click();
+    await expect(page.getByLabel("SQL to paste")).toHaveValue(/create table/);
+    await expect(page.getByText("Cascade’s tables were not found.")).toBeVisible();
+    run = true;
+    await page.getByRole("button", { name: "I have run it" }).click();
+    await expect(page.getByRole("heading", { name: "Choose a PIN" })).toBeVisible();
+  });
 });
