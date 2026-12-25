@@ -1,14 +1,29 @@
 // Sources and settings: how much of each, what is on, what this device holds, and the rest of
 // what the app can be told.
 import { GROUPS, megabytes, moveEdge, type Widths } from "@cascade/shared";
-import type { ApiToken, Device, Export, OpmlResponse, Settings, Source } from "@cascade/shared/api";
+import type {
+  ApiToken,
+  ConnectResponse,
+  Connection as Connected,
+  Device,
+  Export,
+  MigrateResponse,
+  OpmlResponse,
+  Settings,
+  Source,
+} from "@cascade/shared/api";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { forgetDevice } from "@/lib/client/app";
-import { installed, note } from "@/lib/client/device";
+import { deviceName, installed } from "@/lib/client/device";
 import { close, useApp, useStore, useView } from "@/lib/client/go";
+import { ask, forgetSession } from "@/lib/client/api";
+import { keepPin } from "@/lib/client/keep-pin";
 import { useLive } from "@/lib/client/live";
+import { readLock, updateLock } from "@/lib/client/lock";
+import { createPasskey, passkeyAvailable } from "@/lib/client/passkey";
 import { still } from "@/lib/motion";
 import { Icon, Round } from "./paper";
+import { Manual } from "./manual";
 import { usePanel } from "./panel";
 import { PinPad, PinSays } from "./pin-pad";
 
@@ -611,6 +626,8 @@ function Rest({ run, busy }: { run: Run; busy: string | null }) {
       <Devices run={run} />
       <Tokens run={run} />
       <Pin />
+      {!app.backend.demo && <LockChoice />}
+      {!app.backend.demo && <Connection run={run} busy={busy} />}
       <Group title="This device">
         <div className="buttons">
           <Sure
@@ -863,7 +880,7 @@ function Pin() {
         pin: value,
         confirm: value,
       });
-      note("pin-length", value.length);
+      await keepPin(value);
       go("no");
       app.say("The PIN is changed. Other devices ask for it again.");
     } catch (error) {
@@ -904,3 +921,207 @@ function Pin() {
     </Group>
   );
 }
+
+// ── the lock ───────────────────────────────────────────────────────────────
+const AFTER = [
+  [0, "At once"],
+  [60, "1 min"],
+  [300, "5 min"],
+  [3600, "1 hour"],
+] as const;
+function LockChoice() {
+  const app = useApp();
+  const after = useStore((s) => s.settings.lock_after_s ?? null);
+  const [kept, setKept] = useState(() => readLock() !== null);
+  const [face, setFace] = useState(() => readLock()?.passkey ?? null);
+  const [able, setAble] = useState(false);
+  const [pin, setPin] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [wrong, setWrong] = useState(0);
+  const [trouble, setTrouble] = useState<string | null>(null);
+  useEffect(() => void passkeyAvailable().then(setAble), []);
+  const set = (lock_after_s: Settings["lock_after_s"]) => {
+    updateLock({ after: lock_after_s });
+    app.settings({ lock_after_s });
+  };
+  const send = async (value: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await ask("POST", "/auth/pin", {
+        pin: value,
+        device: { name: deviceName(), kind: installed() ? "pwa" : "web" },
+      });
+      forgetSession();
+      if (!(await keepPin(value)))
+        throw new Error("This browser keeps nothing, so it cannot lock.");
+      updateLock({ after });
+      setKept(true);
+    } catch (error) {
+      setTrouble((error as Error).message);
+      setWrong((n) => n + 1);
+    }
+    setPin("");
+    setBusy(false);
+  };
+  return (
+    <Group title="Lock">
+      <div className="lock-choice">
+        <div className="switch-line">
+          <span>
+            Ask for the PIN when Cascade was out of sight for a while. It opens with no signal too.
+          </span>
+          <Switch
+            on={after !== null}
+            label="Lock Cascade"
+            flip={() => set(after === null ? 300 : null)}
+          />
+        </div>
+        {after !== null && (
+          <div className="segments three" role="group" aria-label="Lock after">
+            {AFTER.map(([seconds, text]) => (
+              <button
+                key={seconds}
+                type="button"
+                aria-pressed={after === seconds}
+                onClick={() => set(seconds)}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+        )}
+        {after !== null && !kept && (
+          <>
+            <PinSays trouble={trouble}>
+              Enter your PIN once, so that this device can check it by itself.
+            </PinSays>
+            <PinPad
+              label="Your PIN"
+              value={pin}
+              change={(value) => (setPin(value), setTrouble(null))}
+              send={(value) => void send(value)}
+              sender="Lock"
+              busy={busy}
+              wrong={wrong}
+            />
+          </>
+        )}
+        {after !== null && kept && able && (
+          <div className="switch-line">
+            <span>Open it with Face ID or Touch ID on this device</span>
+            <Switch
+              on={face !== null}
+              label="Face ID or Touch ID"
+              flip={() =>
+                void (face ? Promise.resolve(null) : createPasskey()).then((passkey) => {
+                  updateLock({ passkey });
+                  setFace(passkey);
+                })
+              }
+            />
+          </div>
+        )}
+      </div>
+    </Group>
+  );
+}
+
+// ── the connection ─────────────────────────────────────────────────────────
+function Connection({ run, busy }: { run: Run; busy: string | null }) {
+  const { backend } = useApp();
+  const [now, setNow] = useState<Connected | null>(null);
+  const [checks, setChecks] = useState<ConnectResponse["checks"] | null>(null);
+  const [sql, setSql] = useState<string | null>(null);
+  const look = useCallback(
+    () => void backend.call<Connected>("GET", "/setup/connection").then(setNow, () => {}),
+    [backend],
+  );
+  useEffect(look, [look]);
+  if (!now) return null;
+  const behind = now.reachable && (now.schema_version ?? 0) < now.latest_version;
+  const update = () =>
+    void run(
+      "migrate",
+      async () => {
+        const answer = await backend.call<MigrateResponse>("POST", "/setup/migrate");
+        if (!answer.ok && answer.method === "manual")
+          setSql(await backend.call<string>("GET", "/setup/sql"));
+        if (!answer.ok) throw new Error(answer.message);
+        setSql(null);
+        return answer;
+      },
+      (a) => (a.applied.length ? "The tables are up to date now" : "The tables were up to date"),
+    ).then(look);
+  return (
+    <Group title="Connection">
+      <ul className="lines facts">
+        <Fact
+          name={now.supabase_url}
+          says={now.reachable ? "Supabase answers" : "Supabase does not answer"}
+        />
+        <Fact
+          name={behind ? "The tables are behind" : "The tables are up to date"}
+          says={
+            now.schema_version === null
+              ? "Their version is not known"
+              : `Version ${now.schema_version} of ${now.latest_version}. ${
+                  now.has_database_url ? "Updated straight in Postgres" : "Updated through Supabase"
+                }`
+          }
+        />
+        <Fact
+          name={now.secret_from === "env" ? "Key in the environment" : "Key in the data folder"}
+          says="Encrypts what the server keeps"
+        />
+        {now.reset_pin_env && (
+          <Fact name="RESET_PIN is still set" says="Take it away: the next start clears your PIN" />
+        )}
+        {checks?.map((c) => (
+          <Fact
+            key={c.id}
+            name={c.label}
+            says={c.hint ? `${c.message} ${c.hint}` : c.message}
+            ok={c.ok}
+          />
+        ))}
+      </ul>
+      {sql && <Manual sql={sql} />}
+      <div className="buttons">
+        <button
+          type="button"
+          className="act"
+          disabled={busy !== null}
+          onClick={() =>
+            void run("test", async () =>
+              setChecks(
+                (
+                  await backend.call<ConnectResponse>("POST", "/setup/connect", {
+                    check_only: true,
+                  })
+                ).checks,
+              ),
+            ).then(look)
+          }
+        >
+          {busy === "test" ? "Trying" : "Test the connection"}
+        </button>
+        {(behind || sql) && (
+          <button type="button" className="act" disabled={busy !== null} onClick={update}>
+            {busy === "migrate" ? "Working" : sql ? "I have run it" : "Update the tables"}
+          </button>
+        )}
+      </div>
+      <p className="about">Cascade {now.version}</p>
+    </Group>
+  );
+}
+const Fact = ({ name, says, ok }: { name: string; says: string; ok?: boolean }) => (
+  <li>
+    <span>
+      <strong>{name}</strong>
+      <small>{says}</small>
+    </span>
+    {ok !== undefined && <Icon name={ok ? "check" : "x"} size={20} width={2.4} />}
+  </li>
+);

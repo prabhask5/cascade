@@ -54,9 +54,18 @@ export const setupStateSchema = z.object({
     service_role_key: z.boolean(),
     database_url: z.boolean(),
   }),
+  has_database_url: z.boolean(),
+  /** What was entered before, until setup is finished. */
+  supabase_url: z.string().nullable(),
+  /** Where the key that encrypts the configuration is: `env` is safer, apart from the data. */
+  secret_from: z.enum(["env", "file"]),
   /** How many digits the PIN has. Null until there is one. */
   pin: pinShape.nullable(),
   pin_version: z.number().int(),
+  /** RESET_PIN took the PIN away: a new one is chosen, and nothing else is asked. */
+  pin_reset: z.boolean(),
+  /** RESET_PIN is still set: the next start would take the PIN away again. */
+  reset_pin_env: z.boolean(),
 });
 export type SetupState = z.infer<typeof setupStateSchema>;
 
@@ -70,10 +79,12 @@ export const connectRequestSchema = z.object({
 });
 export type ConnectRequest = z.infer<typeof connectRequestSchema>;
 const checkSchema = z.object({
-  id: z.enum(["url", "auth", "rest", "service", "postgres"]),
+  /** `live`: whether changes are told as they happen. It may fail, and all the rest works. */
+  id: z.enum(["url", "auth", "rest", "service", "postgres", "live"]),
   label: z.string(),
   ok: z.boolean(),
   message: z.string(),
+  hint: z.string().optional(),
 });
 export type SetupCheck = z.infer<typeof checkSchema>;
 export const connectResponseSchema = z.object({
@@ -93,6 +104,26 @@ export const migrateResponseSchema = z.object({
   state: setupStateSchema,
 });
 export type MigrateResponse = z.infer<typeof migrateResponseSchema>;
+/** Asked for with `Accept: application/x-ndjson`, one of these on each line. */
+export type MigrateEvent =
+  | { type: "plan"; steps: { version: number; name: string }[] }
+  | {
+      type: "step";
+      version: number;
+      status: "pending" | "running" | "done" | "skipped" | "failed";
+    }
+  | ({ type: "result" } & MigrateResponse);
+export const connectionSchema = z.object({
+  supabase_url: z.string(),
+  reachable: z.boolean(),
+  schema_version: z.number().int().nullable(),
+  latest_version: z.number().int(),
+  has_database_url: z.boolean(),
+  secret_from: z.enum(["env", "file"]),
+  reset_pin_env: z.boolean(),
+  version: z.string(),
+});
+export type Connection = z.infer<typeof connectionSchema>;
 const pin = z.string().min(1).max(200);
 export const createPinRequestSchema = z.object({ pin, confirm: pin });
 export const setupSourcesRequestSchema = z.object({
@@ -244,6 +275,8 @@ export const settingsSchema = z.object({
   text_size: z.number().int().min(15).max(27),
   speed: z.number().min(0.5).max(3),
   widths: widthsSchema,
+  /** How many seconds the app may be out of sight before it asks for the PIN. Null: never. */
+  lock_after_s: z.union([z.literal(0), z.literal(60), z.literal(300), z.literal(3600)]).nullable(),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
@@ -473,7 +506,10 @@ export const exportSchema = z.object({
   ),
   listens: z.array(listenSchema),
   sources: z.array(z.object({ title: z.string(), address: z.string(), enabled: z.boolean() })),
-  settings: settingsSchema.nullable(),
+  // An export from before there was a lock says nothing of it.
+  settings: settingsSchema
+    .extend({ lock_after_s: settingsSchema.shape.lock_after_s.default(null) })
+    .nullable(),
 });
 export type Export = z.infer<typeof exportSchema>;
 const importResponse = z.object({
@@ -545,9 +581,17 @@ export const ROUTES: readonly Route[] = [
   {
     method: "POST",
     path: "/setup/migrate",
-    summary: "Make or update the tables.",
+    summary:
+      "Make or update the tables. With `Accept: application/x-ndjson`, each step is told as it happens.",
     auth: "setup",
     response: migrateResponseSchema,
+  },
+  {
+    method: "GET",
+    path: "/setup/connection",
+    summary: "Where everything is kept, and whether the tables are the newest. Never the keys.",
+    auth: "owner",
+    response: connectionSchema,
   },
   {
     method: "GET",

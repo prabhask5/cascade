@@ -51,7 +51,7 @@ export async function exportAll(user_id: string): Promise<Export> {
   );
   const { data: settings } = await db
     .from("cr_settings")
-    .select("theme, text_size, speed, widths")
+    .select("theme, text_size, speed, widths, lock_after_s")
     .eq("user_id", user_id)
     .maybeSingle();
   return {

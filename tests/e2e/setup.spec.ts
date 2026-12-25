@@ -1,5 +1,13 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
 import { asNew, expect, PIN, SUPABASE, tab, test } from "./support/app.ts";
 
+const accessible = async (page: Page) =>
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+const begin = async (page: Page) => {
+  await page.goto("/setup");
+  await page.getByRole("button", { name: "Get started" }).click();
+};
 /** What a browser would fill with a password it knows, or offer to keep. */
 const passwords = 'input[type="password"]';
 
@@ -7,12 +15,12 @@ test("a key is judged when its field is left, and never while it is typed or pas
   page,
 }) => {
   await asNew();
-  await page.goto("/setup");
+  await begin(page);
   const address = page.getByLabel("Address");
   const anon = page.getByLabel("Anon key");
   const service = page.getByLabel("Service role key");
   const answer = () => page.waitForResponse("**/api/v1/setup/connect");
-  const says = page.locator(".fields small");
+  const says = page.locator(".fields small[id]");
   const ticks = page.locator(".fields label svg");
 
   // The address is right, and the keys were asked about with it while they were empty.
@@ -59,6 +67,9 @@ test("from nothing to a full table, by the wizard alone", async ({ page }) => {
   await asNew();
   await page.goto("/");
   await expect(page).toHaveURL("/setup");
+  await expect(page.getByText("Setup takes about two minutes.")).toBeVisible();
+  await accessible(page);
+  await page.getByRole("button", { name: "Get started" }).click();
   await expect(page.getByRole("heading", { name: "Connect your Supabase" })).toBeVisible();
 
   // A wrong address is said at its field, as soon as it is left.
@@ -70,6 +81,9 @@ test("from nothing to a full table, by the wizard alone", async ({ page }) => {
   await page.getByLabel("Anon key").fill(SUPABASE.anon);
   await page.getByLabel("Service role key").fill(SUPABASE.service);
   await page.getByRole("button", { name: "Set up the database" }).click();
+  // While it is done it says what is being done, and only then that it was.
+  await expect(page.getByText("Making the tables")).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("Working, 2 of 4 done");
   await expect(page.getByText("Tables made")).toBeVisible();
 
   await expect(page.getByRole("heading", { name: "Choose a PIN" })).toBeVisible({
@@ -119,6 +133,13 @@ test("from nothing to a full table, by the wizard alone", async ({ page }) => {
   await page.getByLabel(/Addresses of feeds/).fill("https://slow.example");
   await page.getByRole("button", { name: "Fill my table" }).click();
   await expect(page.getByRole("heading", { name: "Setting the table" })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("Working");
+  await expect(page.getByRole("heading", { name: "The table is set" })).toBeVisible({
+    timeout: 90_000,
+  });
+  await expect(page.getByText("Switch off sign-ups in Supabase")).toBeVisible();
+  await accessible(page);
+  await page.getByRole("button", { name: "Open Cascade" }).click();
   await expect(page.locator(".card").first()).toBeVisible({ timeout: 90_000 });
   await tab(page, "Listen");
   await expect(page.locator(".episode").first()).toBeVisible({ timeout: 30_000 });
@@ -137,4 +158,86 @@ test("from nothing to a full table, by the wizard alone", async ({ page }) => {
   await expect(page.locator(".dots i")).toHaveCount(PIN.length);
   await page.keyboard.type(PIN);
   await expect(page).toHaveURL("/");
+});
+
+test("going back keeps what was entered, and the keys go to no other address", async ({
+  page,
+  request,
+}) => {
+  await asNew();
+  await begin(page);
+  await page.getByLabel("Address").fill(SUPABASE.url);
+  await page.getByLabel("Anon key").fill(SUPABASE.anon);
+  await page.getByLabel("Service role key").fill(SUPABASE.service);
+  await page.getByRole("button", { name: "Set up the database" }).click();
+  await expect(page.getByRole("heading", { name: "Choose a PIN" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByLabel("Address")).toHaveValue(SUPABASE.url);
+  await expect(page.getByLabel("Anon key")).toHaveValue("");
+  await expect(page.getByLabel("Anon key")).toHaveAttribute("placeholder", /^Saved/);
+  // Empty is as it was.
+  await page.getByRole("button", { name: "Set up the database" }).click();
+  await expect(page.getByRole("heading", { name: "Choose a PIN" })).toBeVisible({
+    timeout: 30_000,
+  });
+  const state = JSON.stringify(await (await request.get("/api/v1/setup/state")).json());
+  expect(state).not.toContain(SUPABASE.anon);
+  expect(state).not.toContain(SUPABASE.service);
+  const elsewhere = await (
+    await request.post("/api/v1/setup/connect", {
+      data: { supabase_url: `${SUPABASE.url}/other`, check_only: true },
+    })
+  ).json();
+  expect(JSON.stringify(elsewhere)).not.toContain("key works");
+});
+
+test("a database that cannot be reached by itself: the SQL is pasted, and looked for", async ({
+  page,
+}) => {
+  await asNew();
+  const state = {
+    stage: "database",
+    unreadable: false,
+    from_env: {
+      supabase_url: false,
+      anon_key: false,
+      service_role_key: false,
+      database_url: false,
+    },
+    has_database_url: false,
+    supabase_url: SUPABASE.url,
+    secret_from: "file",
+    pin: null,
+    pin_version: 0,
+    pin_reset: false,
+    reset_pin_env: false,
+  };
+  let run = false;
+  await page.route("**/setup/state", (r) => r.fulfill({ json: state }));
+  await page.route("**/setup/migrate", (r) =>
+    r.fulfill({
+      contentType: "application/x-ndjson",
+      body: `${JSON.stringify({ type: "plan", steps: [{ version: 1, name: "core" }] })}\n${JSON.stringify(
+        {
+          type: "result",
+          ok: run,
+          method: "manual",
+          applied: [],
+          schema_version: run ? 1 : 0,
+          latest_version: 1,
+          message: "Cascade’s tables were not found.",
+          state: run ? { ...state, stage: "pin" } : state,
+        },
+      )}\n`,
+    }),
+  );
+  await page.goto("/setup");
+  await page.getByRole("button", { name: "Set up the database" }).click();
+  await expect(page.getByLabel("SQL to paste")).toHaveValue(/create table/);
+  await expect(page.getByText("Cascade’s tables were not found.")).toBeVisible();
+  run = true;
+  await page.getByRole("button", { name: "I have run it" }).click();
+  await expect(page.getByRole("heading", { name: "Choose a PIN" })).toBeVisible();
 });

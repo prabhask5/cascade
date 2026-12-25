@@ -172,7 +172,7 @@ export function requireConfig(): ReadyConfig {
   return c as ReadyConfig;
 }
 
-function resetPinRequested(): boolean {
+export function resetPinRequested(): boolean {
   return /^(1|true|yes)$/i.test(process.env.RESET_PIN ?? "");
 }
 

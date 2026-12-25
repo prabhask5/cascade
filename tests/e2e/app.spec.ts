@@ -131,6 +131,21 @@ test("the SCP library is there by kind and class, and opens what was never fetch
   await expect(page.locator(".tags")).toContainText("SCP page");
 });
 
+test("from SCP the other kinds are where they were, one touch away", async ({ page }) => {
+  const kinds = page.getByRole("group", { name: "Show" });
+  const scp = kinds.getByRole("button", { name: "SCP", exact: true });
+  const at = await scp.boundingBox();
+  await scp.click();
+  await expect(page.getByRole("group", { name: "Class" })).toBeVisible();
+  expect(await scp.boundingBox()).toEqual(at);
+  await kinds.getByRole("button", { name: "Wikipedia" }).click();
+  await expect(page.getByRole("group", { name: "Class" })).toHaveCount(0);
+  await expect(page.locator(".tab[data-on] .card").first()).toContainText("Wikipedia");
+  await scp.click();
+  await kinds.getByRole("button", { name: "All" }).click();
+  await expect(page.getByRole("group", { name: "Kind" })).toHaveCount(0);
+});
+
 test("sources: widths, switches, a new feed, and one that does not answer", async ({ page }) => {
   await page
     .getByRole("button", { name: /^Sources/ })

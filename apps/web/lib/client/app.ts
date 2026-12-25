@@ -471,7 +471,7 @@ export class App {
 export async function forgetDevice(): Promise<void> {
   indexedDB.deleteDatabase("cascade");
   if (typeof caches !== "undefined") await caches.delete(PICTURES);
-  for (const name of ["wants", "pinned", "dealt", "counts"]) note(name, null);
+  for (const name of ["wants", "pinned", "dealt", "counts", "lock", "lock-seen"]) note(name, null);
   await navigator.storage
     ?.getDirectory?.()
     .then((dir) => dir.removeEntry("episodes", { recursive: true }))

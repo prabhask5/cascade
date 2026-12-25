@@ -1,0 +1,180 @@
+// The lock: off until it is switched on, and then it asks for the PIN, with signal and without.
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import { expect, PIN, setUp, signIn, test } from "./support/app.ts";
+
+test.describe.configure({ mode: "serial" });
+test.beforeAll(async ({ request }) => {
+  test.setTimeout(150_000);
+  await setUp(request);
+});
+/** As if it was out of sight for this many minutes. */
+const away = (page: Page, minutes: number) =>
+  page.addInitScript((ms) => {
+    if (sessionStorage.getItem("away") !== "1") return;
+    sessionStorage.removeItem("away");
+    localStorage.setItem("cr-lock-seen", String(Date.now() - ms));
+  }, minutes * 60_000);
+const comeBack = async (page: Page) => {
+  await page.evaluate(() => sessionStorage.setItem("away", "1"));
+  await page.reload();
+};
+const settings = async (page: Page) => {
+  await page
+    .getByRole("button", { name: /^Sources/ })
+    .first()
+    .click();
+  await page.getByRole("switch", { name: "Lock Cascade" }).scrollIntoViewIfNeeded();
+};
+const locked = (page: Page) => page.getByRole("dialog", { name: "Locked" });
+
+test("off, until it is switched on; then only the PIN opens it, and what was open is still there", async ({
+  page,
+}) => {
+  await signIn(page);
+  await away(page, 6);
+  await comeBack(page);
+  await expect(page.locator(".card").first()).toBeVisible();
+  await expect(locked(page)).toHaveCount(0);
+
+  await settings(page);
+  const lock = page.getByRole("switch", { name: "Lock Cascade" });
+  await expect(lock).toHaveAttribute("aria-checked", "false");
+  await lock.click();
+  await expect(page.getByRole("button", { name: "5 min" })).toHaveAttribute("aria-pressed", "true");
+  // It signed in here, so the device can check the PIN already.
+  await expect(page.getByText("Enter your PIN once")).toHaveCount(0);
+
+  await comeBack(page);
+  await expect(locked(page)).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  // Nothing under it is seen, or reached.
+  await expect(page.locator(".app")).toHaveCSS("opacity", "0");
+  await expect(page.locator(".app")).toHaveAttribute("inert", "");
+  await expect(page.getByRole("button", { name: "Search" })).toHaveCount(0);
+  await expect(page.locator("input:visible")).toHaveCount(0);
+  await page.keyboard.press("/");
+  await page.keyboard.type("111111");
+  await expect(page.getByText("Not that one.")).toBeVisible();
+  await expect(page.locator(".dots [data-on]")).toHaveCount(0);
+  await page.keyboard.type(PIN);
+  await expect(locked(page)).toHaveCount(0);
+  await expect(page.locator(".card").first()).toBeVisible();
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
+
+  // Out of sight and back while it is open, and not for long: nothing is asked.
+  await page.reload();
+  await expect(page.locator(".card").first()).toBeVisible();
+  await expect(locked(page)).toHaveCount(0);
+
+  // Hidden from the list of open apps.
+  const hide = (hidden: boolean) =>
+    page.evaluate((hidden) => {
+      Object.defineProperty(document, "hidden", { value: hidden, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await expect(async () => {
+    await hide(true);
+    await expect(page.locator(".app")).toHaveCSS("opacity", "0", { timeout: 300 });
+  }).toPass();
+  await hide(false);
+  await expect(page.locator(".app")).toHaveCSS("opacity", "1");
+  await expect(locked(page)).toHaveCount(0);
+
+  // At once.
+  await settings(page);
+  await page.getByRole("button", { name: "At once" }).click();
+  await hide(true);
+  await hide(false);
+  await expect(locked(page)).toBeVisible();
+  await page.keyboard.type(PIN);
+  await expect(locked(page)).toHaveCount(0);
+  // Where it was left.
+  await expect(page.getByRole("dialog", { name: "Sources and settings" })).toBeVisible();
+});
+
+test("wrong again and again: it waits, also after it was closed", async ({ page }) => {
+  await signIn(page);
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("cr-lock") ?? "{}").after))
+    .toBe(0);
+  await comeBack(page);
+  await expect(locked(page)).toBeVisible();
+  for (let i = 1; i <= 5; i++) {
+    await page.keyboard.type("111111");
+    await expect
+      .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("cr-lock") ?? "{}").fails))
+      .toBe(i);
+    await expect(page.locator(".dots [data-on]")).toHaveCount(0);
+  }
+  await expect(page.getByText(/Too many tries. Again in \d+ seconds/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/Too many tries. Again in \d+ seconds/)).toBeVisible();
+  await page.keyboard.type(PIN);
+  await expect(page.locator(".dots [data-on]")).toHaveCount(0);
+  await expect(locked(page)).toBeVisible();
+});
+
+test("a PIN that was changed on another device: the new one opens it, and is learned", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  const other = "135791";
+  await signIn(page);
+  const change = (current: string, pin: string) =>
+    page.evaluate(
+      async ({ current, pin }) => {
+        const app = (
+          window as unknown as {
+            cascade: { backend: { call: (...a: unknown[]) => Promise<unknown> } };
+          }
+        ).cascade;
+        await app.backend.call("POST", "/auth/pin/change", { current, pin, confirm: pin });
+      },
+      { current, pin },
+    );
+  const stale = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem("cr-lock") ?? "{}").stale as boolean);
+  await change(PIN, other);
+  await comeBack(page);
+  await expect(locked(page)).toBeVisible();
+  await expect.poll(stale).toBe(true);
+  if (browserName === "chromium") {
+    // No signal: the PIN that this device knows still opens it.
+    await context.setOffline(true);
+    await page.keyboard.type(PIN);
+    await page.keyboard.press("Enter");
+    await expect(locked(page)).toHaveCount(0);
+    await context.setOffline(false);
+    await comeBack(page);
+    await expect(locked(page)).toBeVisible();
+    await expect.poll(stale).toBe(true);
+  }
+  await page.reload();
+  await expect(locked(page)).toBeVisible();
+  await page.keyboard.type(other);
+  await page.keyboard.press("Enter");
+  await expect(locked(page)).toHaveCount(0);
+  await expect.poll(stale).toBe(false);
+  await change(other, PIN);
+});
+
+test("underground: locked and opened with no signal at all", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "only Chromium lets a test cut a service worker's network");
+  await signIn(page);
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("cr-lock") ?? "{}").after))
+    .toBe(0);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(locked(page)).toBeVisible();
+  await page.keyboard.type(PIN);
+  await expect(locked(page)).toHaveCount(0);
+  await expect(page.locator(".card").first()).toBeVisible();
+});

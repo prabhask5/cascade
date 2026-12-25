@@ -131,3 +131,24 @@ test("a Supabase that cannot answer signs nobody out; signing out does, for good
   await start();
   expect((await session(key)).status()).toBe(401);
 });
+
+test("RESET_PIN: only a new PIN is asked for, and it is said that RESET_PIN must go", async ({
+  page,
+}) => {
+  await start({ RESET_PIN: "true" });
+  const at = `http://127.0.0.1:${again}`;
+  await page.goto(at);
+  await expect(page.getByRole("heading", { name: "Choose a new PIN" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back" })).toHaveCount(0);
+  for (const heading of ["Choose a new PIN", "Enter it again"]) {
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    await page.keyboard.type(PIN);
+    await page.keyboard.press("Enter");
+  }
+  await expect(page.getByText("Take RESET_PIN away")).toBeVisible();
+  // Not "What do you like?" again: that was answered long ago.
+  await page.reload();
+  await expect(page.getByText("Take RESET_PIN away")).toBeVisible();
+  await page.getByRole("button", { name: "Open Cascade" }).click();
+  await expect(page).toHaveURL(`${at}/`);
+});

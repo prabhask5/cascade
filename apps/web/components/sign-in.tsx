@@ -3,9 +3,11 @@
 import type { Instance } from "@cascade/shared/api";
 import { useCallback, useEffect, useState } from "react";
 import { ask, Refused } from "@/lib/client/api";
+import { keepPin } from "@/lib/client/keep-pin";
 import { deviceName, installed, note, recall } from "@/lib/client/device";
-import { Boat, Edge, Water } from "./paper";
-import { PinPad, PinSays } from "./pin-pad";
+import { PinPad, PinSays, waitWords } from "./pin-pad";
+import { warm } from "@/lib/client/verifier";
+import { Ashore } from "./sea";
 
 export function SignIn() {
   const [pin, setPin] = useState("");
@@ -24,6 +26,7 @@ export function SignIn() {
     [],
   );
   useEffect(() => {
+    warm();
     setLength(recall<number | null>("pin-length", null));
     look().catch(() => setTrouble("The server is not reached."));
   }, [look]);
@@ -48,7 +51,7 @@ export function SignIn() {
         pin: value,
         device: { name: deviceName(), kind: installed() ? "pwa" : "web" },
       });
-      note("pin-length", value.length);
+      await keepPin(value);
       location.replace("/");
     } catch (error) {
       setPin("");
@@ -65,69 +68,21 @@ export function SignIn() {
     }
   };
   return (
-    <main className="signin">
-      <div className="signin-sea art" aria-hidden>
-        <Water
-          period={390}
-          amplitude={16}
-          height={400}
-          width={2000}
-          fill="#D3C4EC"
-          seconds={26}
-          top={96}
-        />
-        <Water
-          period={195}
-          amplitude={13}
-          height={400}
-          width={2000}
-          fill="#B9C8F1"
-          seconds={15}
-          top={150}
-          className="cut"
-        />
-        <div className="signin-boat">
-          <Boat scale={1.25} />
-        </div>
-        <Water
-          period={390}
-          amplitude={13}
-          height={400}
-          width={2000}
-          fill="#8FA8E6"
-          seconds={10}
-          top={204}
-          className="cut"
-        />
-      </div>
-      <h1>Cascade</h1>
-      <div className="signin-sheet">
-        <Edge seed={6} parts={2} fill="var(--ground)" />
-        <div>
-          <PinSays
-            trouble={
-              wait
-                ? `Too many tries. Again in ${wait > 90 ? `${Math.ceil(wait / 60)} minutes` : `${wait} seconds`}.`
-                : trouble
-            }
-          >
-            Your PIN
-          </PinSays>
-          <PinPad
-            label="Your PIN"
-            value={pin}
-            change={(value) => {
-              setPin(value);
-              setTrouble(null);
-            }}
-            send={(value) => void send(value)}
-            length={length}
-            sender="Open"
-            busy={busy || wait > 0}
-            wrong={wrong}
-          />
-        </div>
-      </div>
-    </main>
+    <Ashore>
+      <PinSays trouble={wait ? waitWords(wait) : trouble}>Your PIN</PinSays>
+      <PinPad
+        label="Your PIN"
+        value={pin}
+        change={(value) => {
+          setPin(value);
+          setTrouble(null);
+        }}
+        send={(value) => void send(value)}
+        length={length}
+        sender="Open"
+        busy={busy || wait > 0}
+        wrong={wrong}
+      />
+    </Ashore>
   );
 }

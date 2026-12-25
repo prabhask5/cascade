@@ -6,6 +6,8 @@ Errors are always `{ "error": { "code", "message", "retry_after_seconds"? } }`. 
 
 ## 1. Find the server
 
+`POST /setup/migrate` answers when all is done; with `Accept: application/x-ndjson` it tells of each step on a line of its own.
+
 `GET /instance` needs no sign-in. It says whether the server is set up, how many digits the PIN has, and the limits: notes in one request, rows in one pull, bytes in one piece of audio.
 
 ## 2. Sign in

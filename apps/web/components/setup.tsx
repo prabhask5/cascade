@@ -2,18 +2,24 @@
 // Setup: connect Supabase, choose a PIN, choose what you like. The work is shown as sheets of
 // paper laid one on another, and the boat climbs with them.
 import type {
+  ApiErrorBody,
   ConnectResponse,
   LibraryState,
+  MigrateEvent,
   MigrateResponse,
   SetupState,
 } from "@cascade/shared/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ask, call, forgetSession } from "@/lib/client/api";
-import { deviceName, installed, note } from "@/lib/client/device";
+import { deviceName, installed } from "@/lib/client/device";
 import { forgetDevice } from "@/lib/client/app";
+import { keepPin } from "@/lib/client/keep-pin";
 import { EASE, move } from "@/lib/motion";
-import { Boat, Edge, Icon, Round } from "./paper";
+import { type Layer, Layers } from "./layers";
+import { Manual } from "./manual";
+import { Edge, Icon, Round } from "./paper";
 import { PinPad, PinSays } from "./pin-pad";
+import { Ashore } from "./sea";
 
 type Fields = {
   supabase_url: string;
@@ -28,105 +34,255 @@ const FIELDS: readonly [keyof Fields, string, string, string[]][] = [
   ["service_role_key", "Service role key", "", ["service"]],
   ["database_url", "Postgres connection (optional)", "", ["postgres"]],
 ];
-interface LayerOf {
-  title: string;
-  done: boolean;
-}
+const COMMON = "About a minute, the first time only.";
+/** What the database is brought through, as it is told by the server. */
+const DATABASE = [
+  ["answers", "Reaching Supabase", "Supabase answers", "peri"],
+  ["keys", "Trying the keys", "Keys work", "lil"],
+  ["tables", "Making the tables", "Tables made", "rose"],
+  ["rules", "Putting the rules in place", "Rules in place", "apr"],
+] as const;
+const databaseLayers = (done: number, says: string | null): Layer[] =>
+  DATABASE.map(([id, doing, did, colour], i) => ({
+    id,
+    doing,
+    did,
+    colour,
+    state: i < done ? "done" : i === done ? "working" : "waiting",
+    says: i === done ? says : null,
+  }));
+
+/** Where in setup the owner is, when it is not simply where the server says they are. */
+type At = "welcome" | "connect" | "done" | null;
 
 export function Setup() {
   const [state, setState] = useState<SetupState | null>(null);
+  const [at, setAt] = useState<At>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
-  const [layers, setLayers] = useState<LayerOf[] | null>(null);
+  const [layers, setLayers] = useState<Layer[] | null>(null);
   const [manual, setManual] = useState<string | null>(null);
-  const look = useCallback(
-    () =>
-      ask<SetupState>("GET", "/setup/state").then(setState, (e: Error) => setTrouble(e.message)),
-    [],
-  );
-  useEffect(() => void look(), [look]);
-
-  const migrate = async () => {
+  /** Setup could not tell of changes as they happen; said at the end. */
+  const [asks, setAsks] = useState(false);
+  const look = useCallback(async () => {
     setTrouble(null);
-    setManual(null);
-    const names = ["Supabase answers", "Keys work", "Tables made", "Rules in place"];
-    const put = (n: number) => setLayers(names.map((title, i) => ({ title, done: i < n })));
-    put(2);
     try {
-      const [answer] = await Promise.all([
-        ask<MigrateResponse>("POST", "/setup/migrate"),
-        pause(1500),
-      ]);
+      const s = await ask<SetupState>("GET", "/setup/state");
+      setState(s);
+      const step = new URLSearchParams(location.search).get("step");
+      if (s.stage === "complete") setAt(step === "done" ? "done" : null);
+      else setAt(s.stage === "connect" && !s.unreadable && !s.supabase_url ? "welcome" : null);
+    } catch (error) {
+      setTrouble((error as Error).message);
+    }
+  }, []);
+  useEffect(() => void look(), [look]);
+  const finish = useCallback(() => {
+    history.replaceState(null, "", "/setup?step=done");
+    void look();
+  }, [look]);
+
+  const database = async () => {
+    setTrouble(null);
+    setAt(null);
+    let steps = 0;
+    let made = 0;
+    setLayers(databaseLayers(2, null));
+    const slow = pause(1500);
+    try {
+      const answer = await migrateSteps((event) => {
+        if (event.type === "plan") steps = event.steps.length;
+        else if (event.type === "step" && ["done", "skipped"].includes(event.status))
+          setLayers(databaseLayers(2, `${++made} of ${steps}`));
+      });
+      await slow;
       if (!answer.ok) {
         setLayers(null);
         if (answer.method === "manual") setManual(await ask<string>("GET", "/setup/sql"));
+        setState(answer.state);
         return setTrouble(answer.message);
       }
-      put(3);
-      await pause(600);
-      put(4);
+      setLayers(databaseLayers(3, null));
+      await pause(700);
+      setLayers(databaseLayers(4, null));
       await pause(1000);
       setLayers(null);
+      setManual(null);
       setState(answer.state);
     } catch (error) {
       setLayers(null);
       setTrouble((error as Error).message);
+      void ask<SetupState>("GET", "/setup/state").then(setState, () => {});
     }
   };
 
-  if (layers)
-    return (
-      <Layers title="Setting the table" says="About a minute, the first time only." list={layers} />
-    );
+  if (layers) return <Layers says={COMMON} list={layers} />;
   if (!state)
     return (
-      <main className="setup">
-        {trouble && (
-          <p className="setup-trouble" role="alert">
-            {trouble}
-          </p>
-        )}
-      </main>
+      <Ashore aria-busy={!trouble}>
+        <PinSays trouble={trouble && `Setup can’t start. ${trouble}`}>
+          Looking for the server
+        </PinSays>
+        {trouble && <Go onClick={() => void look()}>Try again</Go>}
+      </Ashore>
     );
-  if (state.stage === "connect") return <Connect state={state} trouble={trouble} go={migrate} />;
+  if (at === "welcome") return <Welcome state={state} go={() => setAt("connect")} />;
+  if (state.stage === "connect" || at === "connect")
+    return (
+      <Connect
+        state={state}
+        trouble={trouble}
+        back={
+          state.stage === "connect"
+            ? state.unreadable
+              ? null
+              : () => setAt("welcome")
+            : () => setAt(null)
+        }
+        go={async (live) => {
+          setAsks(!live);
+          await database();
+        }}
+      />
+    );
   if (state.stage === "database")
     return (
       <Page art="f-tale2" colour="aqua" step="Step 1 of 3" title="Make the tables">
-        <p>
-          Supabase answers, and the keys work. What is left is to make Cascade’s own tables in it.
-          Their names begin with cr_, so they can live beside another app’s.
-        </p>
+        {manual ? (
+          <Manual sql={manual} />
+        ) : (
+          <p>
+            Supabase answers, and the keys work. What is left is to make Cascade’s own tables in it.
+            Their names begin with cr_, so they can live beside another app’s.
+          </p>
+        )}
         {trouble && (
           <p className="setup-trouble" role="alert">
             {trouble}
           </p>
         )}
-        {manual && (
-          <div className="sql">
-            <p>
-              There is no automatic way in. Paste this in Supabase’s SQL editor, run it, and come
-              back.
-            </p>
-            <textarea
-              readOnly
-              value={manual}
-              rows={6}
-              aria-label="SQL to paste"
-              onFocus={(e) => e.target.select()}
-            />
-            <button
-              type="button"
-              className="act"
-              onClick={() => void navigator.clipboard?.writeText(manual)}
-            >
-              Copy it
-            </button>
-          </div>
-        )}
-        <Go onClick={() => void migrate()}>{manual ? "I have run it" : "Set up the database"}</Go>
+        <Go back={() => (setTrouble(null), setAt("connect"))} onClick={() => void database()}>
+          {manual ? "I have run it" : trouble ? "Try again" : "Set up the database"}
+        </Go>
       </Page>
     );
-  if (state.stage === "pin") return <ChoosePin done={look} />;
-  return <Choose />;
+  if (state.stage === "pin")
+    return (
+      <ChoosePin
+        reset={state.pin_reset}
+        back={state.pin_reset ? null : () => setAt("connect")}
+        done={() => (state.pin_reset ? finish() : void look())}
+      />
+    );
+  if (at === "done") return <Done state={state} asks={asks} />;
+  return <Choose done={finish} />;
+}
+
+/** The migrations, told one by one as the server runs them. */
+async function migrateSteps(tell: (event: MigrateEvent) => void): Promise<MigrateResponse> {
+  const response = await fetch("/api/v1/setup/migrate", {
+    method: "POST",
+    headers: { Accept: "application/x-ndjson" },
+    cache: "no-store",
+  }).catch(() => {
+    throw new Error("The server was not reached.");
+  });
+  if (!response.ok) {
+    const said = (await response.json().catch(() => null)) as ApiErrorBody | null;
+    throw new Error(said?.error.message ?? `The server answered ${response.status}.`);
+  }
+  let result: MigrateResponse | null = null;
+  const line = (text: string) => {
+    if (!text.trim()) return;
+    const event = JSON.parse(text) as MigrateEvent;
+    if (event.type === "result") result = event;
+    tell(event);
+  };
+  const reader = response.body?.getReader();
+  if (reader) {
+    const decoder = new TextDecoder();
+    let rest = "";
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        rest += decoder.decode(value, { stream: !done });
+        const lines = rest.split("\n");
+        rest = lines.pop() ?? "";
+        lines.forEach(line);
+        if (done) break;
+      }
+    } catch {
+      // Said below: what was done is done, and trying again goes on from there.
+    }
+    if (rest) line(rest);
+  } else (await response.text()).split("\n").forEach(line);
+  if (!result)
+    throw new Error("The connection was lost on the way. Try again: it goes on from there.");
+  return result;
+}
+
+/** What setup will ask for, before it asks. */
+function Welcome({ state, go }: { state: SetupState; go: () => void }) {
+  return (
+    <Ashore>
+      <div className="welcome">
+        <h2>Good things to read and hear, all here before you go underground.</h2>
+        <p>
+          Setup takes about two minutes. You need the address of your Supabase and its two keys;
+          then you choose a PIN, and what you like.
+        </p>
+        <SecretNote state={state} />
+        <Go onClick={go}>Get started</Go>
+      </div>
+    </Ashore>
+  );
+}
+const SecretNote = ({ state }: { state: { secret_from: "env" | "file" } }) =>
+  state.secret_from === "file" && (
+    <p className="setup-note">
+      Your settings are encrypted with a key that was made for you, in the data folder. Setting
+      APP_SECRET in the server’s environment keeps the two apart, which is safer.
+    </p>
+  );
+
+/** The last page: what is left to do on the server, if anything is. */
+function Done({ state, asks }: { state: SetupState; asks: boolean }) {
+  return (
+    <Page
+      art="f-feed1"
+      colour="pis"
+      step={state.reset_pin_env ? "Your new PIN is set" : "That is all"}
+      title={state.reset_pin_env ? "One thing is left" : "The table is set"}
+      sheet={140}
+    >
+      <ul className="notes">
+        {state.reset_pin_env && (
+          <li data-first>
+            <strong>Take RESET_PIN away</strong>
+            It is still set on your server. The next start would take your PIN away again.
+          </li>
+        )}
+        <li>
+          <strong>Switch off sign-ups in Supabase</strong>
+          Cascade has one owner and needs no others: GOTRUE_DISABLE_SIGNUP=true, or
+          DISABLE_SIGNUP=true in a self-hosted .env. Leave it if another app uses them.
+        </li>
+        {state.secret_from === "file" && (
+          <li>
+            <strong>Back up the data folder</strong>
+            The key that opens your settings is in it. APP_SECRET in the server’s environment is
+            safer, and is chosen before setup.
+          </li>
+        )}
+        {asks && (
+          <li>
+            <strong>Other devices hear of changes a little later</strong>
+            Your Supabase has no Realtime that answers, so Cascade asks every few minutes.
+          </li>
+        )}
+      </ul>
+      <Go onClick={() => location.assign("/")}>Open Cascade</Go>
+    </Page>
+  );
 }
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -185,24 +341,39 @@ function Page({
     </main>
   );
 }
-const Go = ({ children, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
-  <div className="setup-go">
-    <button type="button" {...rest}>
-      {children}
-    </button>
-  </div>
-);
+function Go({
+  back = null,
+  busy = false,
+  children,
+  ...rest
+}: { back?: (() => void) | null; busy?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <div className="setup-go pin-go">
+      {back && (
+        <Round label="Back" size={56} bg="var(--sheet)" disabled={busy} onClick={back}>
+          <Icon name="back" />
+        </Round>
+      )}
+      <button type="button" {...rest} disabled={busy || rest.disabled}>
+        {children}
+      </button>
+    </div>
+  );
+}
 
 function Connect({
   state,
   trouble,
+  back,
   go,
 }: {
   state: SetupState;
   trouble: string | null;
-  go: () => Promise<void>;
+  back: (() => void) | null;
+  go: (live: boolean) => Promise<void>;
 }) {
-  const [fields, setFields] = useState(EMPTY);
+  // Coming back: the address is shown again; the keys are kept, and are not shown.
+  const [fields, setFields] = useState({ ...EMPTY, supabase_url: state.supabase_url ?? "" });
   // What was found, and what the fields held when it was asked: it says nothing of a value that
   // was typed or pasted since.
   const [tried, setTried] = useState<{ fields: Fields; checks: ConnectResponse["checks"] }>({
@@ -217,6 +388,13 @@ function Connect({
     anon_key: state.from_env.anon_key,
     service_role_key: state.from_env.service_role_key,
     database_url: state.from_env.database_url,
+  };
+  const same = state.supabase_url !== null && fields.supabase_url === state.supabase_url;
+  const kept: Record<keyof Fields, boolean> = {
+    supabase_url: false,
+    anon_key: same,
+    service_role_key: same,
+    database_url: same && state.has_database_url,
   };
   const given = () =>
     Object.fromEntries(Object.entries(fields).filter(([, v]) => v.trim())) as Partial<Fields>;
@@ -251,8 +429,14 @@ function Connect({
           setSaid(null);
           send(false)
             .then(async (r) => {
-              if (r.ok) return go();
-              setSaid(r.checks.find((c) => !c.ok)?.message ?? "It does not work yet.");
+              if (r.ok) return go(r.checks.find((c) => c.id === "live")?.ok !== false);
+              // Each is said at its own field.
+              const wrong = r.checks.filter((c) => !c.ok);
+              setSaid(
+                wrong.length > 1
+                  ? `${wrong.length} things do not work yet: ${wrong.map((c) => c.label.toLowerCase()).join(", ")}.`
+                  : `The ${wrong[0]?.label.toLowerCase() ?? "connection"} does not work yet.`,
+              );
             })
             .catch((error: Error) => setSaid(error.message))
             .finally(() => setBusy(false));
@@ -261,9 +445,13 @@ function Connect({
         {FIELDS.map(([name, label, placeholder, ids]) => {
           const mine = tried.checks.filter((c) => ids.includes(c.id));
           const filled =
-            fixed[name] || (fields[name].trim() !== "" && fields[name] === tried.fields[name]);
+            fixed[name] ||
+            (kept[name] && fields[name] === "" && tried.fields[name] === "") ||
+            (fields[name].trim() !== "" && fields[name] === tried.fields[name]);
           const bad = filled ? mine.find((c) => !c.ok) : undefined;
           const good = filled && mine.length > 0 && !bad;
+          // The address was understood as another one: say which.
+          const found = good && name === "supabase_url" && mine[0]?.message.startsWith("Found");
           return (
             <label key={name}>
               {label}
@@ -273,7 +461,13 @@ function Connect({
                   type={name === "supabase_url" ? "url" : "text"}
                   className={name === "supabase_url" ? undefined : "hidden-letters"}
                   autoCorrect="off"
-                  placeholder={fixed[name] ? "Set by the server" : placeholder}
+                  placeholder={
+                    fixed[name]
+                      ? "Set by the server"
+                      : kept[name]
+                        ? "Saved. Leave it empty to keep it."
+                        : placeholder
+                  }
                   disabled={fixed[name]}
                   value={fields[name]}
                   autoComplete="off"
@@ -286,19 +480,26 @@ function Connect({
                 />
                 {good && <Icon name="check" size={20} width={2.4} />}
               </span>
-              {bad && <small id={`${name}-says`}>{bad.message}</small>}
+              {bad && (
+                <small id={`${name}-says`}>
+                  {bad.message}
+                  {bad.hint && ` ${bad.hint}`}
+                </small>
+              )}
+              {found && <small>{mine[0]?.message}</small>}
             </label>
           );
         })}
         <p className="setup-note">
-          Kept encrypted on your server. Each one is tried as soon as you leave the field.
+          Kept encrypted on your server. With the last one, Cascade makes and updates its tables by
+          itself.
         </p>
         {(said || trouble) && (
           <p className="setup-trouble" role="alert">
             {said ?? trouble}
           </p>
         )}
-        <Go type="submit" disabled={busy}>
+        <Go type="submit" back={back} busy={busy}>
           {busy ? "Trying them" : "Set up the database"}
         </Go>
       </form>
@@ -306,7 +507,15 @@ function Connect({
   );
 }
 
-function ChoosePin({ done }: { done: () => Promise<void> }) {
+function ChoosePin({
+  reset,
+  back,
+  done,
+}: {
+  reset: boolean;
+  back: (() => void) | null;
+  done: () => void;
+}) {
   const [first, setFirst] = useState<string | null>(null);
   const [pin, setPin] = useState("");
   const [trouble, setTrouble] = useState<string | null>(null);
@@ -334,10 +543,12 @@ function ChoosePin({ done }: { done: () => Promise<void> }) {
         pin: value,
         device: { name: deviceName(), kind: installed() ? "pwa" : "web" },
       });
-      note("pin-length", value.length);
       forgetSession();
-      await forgetDevice();
-      await done();
+      // Another server may have been here before. After a reset it is the same one, and what was
+      // read on this device and not sent yet is still wanted.
+      if (!reset) await forgetDevice();
+      await keepPin(value);
+      done();
     } catch (error) {
       start((error as Error).message);
       setBusy(false);
@@ -347,8 +558,8 @@ function ChoosePin({ done }: { done: () => Promise<void> }) {
     <Page
       art="b-scp"
       colour="aqua"
-      step="Step 2 of 3"
-      title={again ? "Enter it again" : "Choose a PIN"}
+      step={reset ? "Your PIN was taken away" : "Step 2 of 3"}
+      title={again ? "Enter it again" : reset ? "Choose a new PIN" : "Choose a PIN"}
       sheet={130}
     >
       <PinSays trouble={trouble}>
@@ -365,22 +576,14 @@ function ChoosePin({ done }: { done: () => Promise<void> }) {
         busy={busy}
         wrong={wrong}
       />
-      <div className="setup-go pin-go">
-        {again && (
-          <Round
-            label="Back"
-            size={56}
-            bg="var(--sheet)"
-            disabled={busy}
-            onClick={() => start(null)}
-          >
-            <Icon name="back" />
-          </Round>
-        )}
-        <button type="button" disabled={pin.length < 6 || busy} onClick={() => void send(pin)}>
-          {again ? "Set the PIN" : "Continue"}
-        </button>
-      </div>
+      <Go
+        back={again ? () => start(null) : back}
+        busy={busy}
+        disabled={pin.length < 6}
+        onClick={() => void send(pin)}
+      >
+        {again ? "Set the PIN" : "Continue"}
+      </Go>
     </Page>
   );
 }
@@ -393,21 +596,16 @@ const LIKES = [
   ["episodes", "This American Life", "every episode since 1995", "but"],
 ] as const;
 type Like = (typeof LIKES)[number][0];
-const STEP_NAMES = {
-  wiki: "Wikipedia indexed",
-  scp: "SCP pages indexed",
-  tale: "SCP tales indexed",
-  episodes: "Episodes listed",
+const STEPS = {
+  wiki: ["Indexing Wikipedia", "Wikipedia indexed", "peri", "articles"],
+  scp: ["Indexing SCP pages", "SCP pages indexed", "rose", "pages"],
+  tale: ["Indexing SCP tales", "SCP tales indexed", "lil", "tales"],
+  episodes: ["Listing the episodes", "Episodes listed", "but", "episodes"],
 } as const;
-const STEP_COLOURS: Record<string, string> = {
-  "Wikipedia indexed": "peri",
-  "SCP pages indexed": "rose",
-  "SCP tales indexed": "lil",
-  "Episodes listed": "but",
-  "The first cards cut": "pis",
-};
+/** As many as are wanted on the table before it is opened. */
+const ENOUGH = 20;
 
-function Choose() {
+function Choose({ done }: { done: () => void }) {
   const [on, setOn] = useState<Record<Like, boolean>>({
     wiki: true,
     scp: true,
@@ -425,8 +623,8 @@ function Choose() {
   useEffect(() => {
     if (!library) return;
     // Ready to begin as soon as there is a hand to deal; the rest goes on by itself.
-    if (library.ready >= 20 || library.done) {
-      const id = setTimeout(() => location.assign("/"), 1400);
+    if (library.ready >= ENOUGH || library.done) {
+      const id = setTimeout(done, 1400);
       return () => clearTimeout(id);
     }
     const id = setTimeout(
@@ -437,27 +635,36 @@ function Choose() {
       1500,
     );
     return () => clearTimeout(id);
-  }, [library]);
+  }, [library, done]);
 
   if (library) {
-    const list = [
-      ...library.steps.map((s) => ({
-        title: STEP_NAMES[s.id],
-        done: s.state === "done" || s.state === "failed",
-      })),
-      { title: "The first cards cut", done: library.ready >= 20 || library.done },
+    const cut = library.ready >= ENOUGH || library.done;
+    const list: Layer[] = [
+      ...library.steps.map((step): Layer => {
+        const [doing, did, colour, what] = STEPS[step.id];
+        const count = step.count ? step.count.toLocaleString("en-US") : null;
+        return {
+          id: step.id,
+          doing,
+          did,
+          colour,
+          state: step.state === "done" ? "done" : step.state === "failed" ? "failed" : "working",
+          says:
+            step.state === "failed"
+              ? "No answer. It is tried again by itself."
+              : count && `${count} ${what}${step.state === "done" ? "" : " so far"}`,
+        };
+      }),
+      {
+        id: "cards",
+        doing: "Cutting the first cards",
+        did: "The first cards are cut",
+        colour: "pis",
+        state: cut ? "done" : "working",
+        says: cut ? null : `${library.ready} of ${ENOUGH}`,
+      },
     ];
-    return (
-      <Layers
-        title="Setting the table"
-        says={
-          library.steps.some((s) => s.state === "failed")
-            ? "One source did not answer. It is tried again by itself."
-            : "About a minute, the first time only."
-        }
-        list={list}
-      />
-    );
+    return <Layers says={cut ? "The rest goes on by itself." : COMMON} list={list} />;
   }
   const fill = async () => {
     setBusy(true);
@@ -541,52 +748,9 @@ function Choose() {
           {trouble}
         </p>
       )}
-      <Go disabled={busy || !Object.values(on).some(Boolean)} onClick={() => void fill()}>
+      <Go busy={busy} disabled={!Object.values(on).some(Boolean)} onClick={() => void fill()}>
         Fill my table
       </Go>
     </Page>
-  );
-}
-
-/** Sheets of paper, one for each piece of work, laid from the bottom up as it is done. */
-function Layers({ title, says, list }: { title: string; says: string; list: readonly LayerOf[] }) {
-  const COLOURS = ["peri", "lil", "rose", "apr", "but"];
-  const done = list.filter((l) => l.done).length;
-  // The one being worked on has been laid down, and has no tick yet.
-  const laid = Math.min(list.length, done + 1);
-  return (
-    <main className="layers" aria-label={title}>
-      <h1>{title}</h1>
-      <p role="status">{says}</p>
-      <div className="layers-stack" style={{ "--count": list.length } as React.CSSProperties}>
-        <div className="layers-boat" style={{ transform: `translateY(${-(laid - 1) * 92}px)` }}>
-          <Boat scale={1.2} />
-        </div>
-        {list
-          .map((l, i) => ({ ...l, i }))
-          .reverse()
-          .map(({ title: name, done: ok, i }) => (
-            <div
-              key={name}
-              className="layer-sheet"
-              data-laid={i < laid || undefined}
-              style={{ bottom: `${i * 92}px` }}
-            >
-              <Edge
-                seed={3 + i}
-                height={30}
-                parts={2 + (i % 2)}
-                fill={`var(--${STEP_COLOURS[name] ?? COLOURS[i % 5]})`}
-              />
-              <div style={{ background: `var(--${STEP_COLOURS[name] ?? COLOURS[i % 5]})` }}>
-                <span>{name}</span>
-                <span className="tick-in" data-on={ok || undefined}>
-                  <Icon name="check" size={26} width={2.6} />
-                </span>
-              </div>
-            </div>
-          ))}
-      </div>
-    </main>
   );
 }
