@@ -72,7 +72,7 @@ export function SignalStrip() {
         inert={!strip}
         onClick={() => app.show(null)}
       >
-        {shown.kind === "off" ? (
+        {shown.kind !== "on" ? (
           <>
             <div className="strip-sea" aria-hidden>
               <Water
@@ -103,11 +103,11 @@ export function SignalStrip() {
               />
             </svg>
             <div>
-              <strong>No signal</strong>
+              <strong>{shown.kind === "off" ? "No signal" : "The server has trouble"}</strong>
               <span>
-                {count(stories, "story", "stories")}
-                {episodes ? ` and ${count(episodes, "episode", "episodes")}` : ""}{" "}
-                {stories + episodes === 1 ? "is" : "are"} here.
+                {shown.kind === "trouble"
+                  ? shown.text
+                  : `${count(stories, "story", "stories")}${episodes ? ` and ${count(episodes, "episode", "episodes")}` : ""} ${stories + episodes === 1 ? "is" : "are"} here.`}
               </span>
             </div>
           </>

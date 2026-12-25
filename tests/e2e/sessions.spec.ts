@@ -97,6 +97,9 @@ test("a Supabase that cannot answer signs nobody out; signing out does, for good
   test.slow();
   await signIn(request, "web");
   const key = await keyOf(request);
+  const { access_token } = (await (await request.get("/api/v1/auth/session")).json()) as {
+    access_token: string;
+  };
   let says: [number, string] = [200, ""];
   const gateway = createServer((_, res) => {
     res.writeHead(says[0], { "Content-Type": "application/json" });
@@ -116,6 +119,11 @@ test("a Supabase that cannot answer signs nobody out; signing out does, for good
       const answer = await session(key);
       expect(answer.status(), says[1]).toBe(502);
       expect(answer.headers()["set-cookie"]).toBeUndefined();
+      // Nor is a token that was given out before called a wrong one.
+      const pulled = await restarted.get("/api/v1/sync?after=0", {
+        headers: { Authorization: `Bearer ${access_token}` },
+      });
+      expect(pulled.status(), says[1]).toBe(502);
     }
     await stop();
     await start();

@@ -26,14 +26,13 @@ export const backoff = (failures: number): number =>
   Math.min(1000 * 2 ** Math.max(0, failures - 1), 300_000);
 
 export interface SyncOptions {
-  online?: () => boolean;
   later?: (run: () => void, ms: number) => unknown;
   /** Called with each text as it arrives, to bring its pictures. */
   onTexts?: (bodies: Body[]) => void;
   onDropped?: (ids: string[]) => void;
   onAuth?: () => void;
-  /** How a run ended: what was sent and what came, or that there was no way through. */
-  onRun?: (result: { ok: boolean; sent: number; fresh: number }) => void;
+  /** How a run ended: what was sent and what came, or why it did not go through. */
+  onRun?: (result: { ok: boolean; sent: number; fresh: number; error?: unknown }) => void;
 }
 
 export class Sync {
@@ -41,6 +40,7 @@ export class Sync {
   private again = false;
   private failures = 0;
   private stopped = false;
+  private retry: unknown;
   private titlesAt = 0;
   private store: Store;
   private transport: Transport;
@@ -58,7 +58,7 @@ export class Sync {
 
   /** There may be something to do. Resolves with whether the server was reached. */
   kick(): Promise<boolean> {
-    if (this.stopped || this.options.online?.() === false) return Promise.resolve(false);
+    if (this.stopped) return Promise.resolve(false);
     if (this.running) {
       this.again = true;
       return this.running;
@@ -92,8 +92,10 @@ export class Sync {
         return false;
       }
       this.failures++;
-      this.options.onRun?.({ ok: false, sent, fresh: 0 });
-      (this.options.later ?? ((run, ms) => setTimeout(run, ms)))(
+      this.options.onRun?.({ ok: false, sent, fresh: 0, error });
+      // One waits, however many asked meanwhile.
+      clearTimeout(this.retry as number | undefined);
+      this.retry = (this.options.later ?? ((run, ms) => setTimeout(run, ms)))(
         () => void this.kick(),
         backoff(this.failures),
       );

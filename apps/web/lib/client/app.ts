@@ -11,7 +11,7 @@ import type {
   Settings,
 } from "@cascade/shared/api";
 import { keeps, type NewNote, Store, Sync, type Transport } from "@cascade/local";
-import { ask, call, currentSession, forgetSession, type Method, Refused } from "./api";
+import { ask, call, currentSession, forgetSession, type Method, reach, Refused } from "./api";
 import { artUrl, episodeArt } from "./art";
 import { deviceName, note, recall } from "./device";
 import { DownloadShelf, fileAddress } from "./downloads";
@@ -38,7 +38,11 @@ export interface View {
   toast: { text: string; undo: Undo | null; n: number } | null;
   /** Whether the server can be reached. */
   signal: boolean;
-  strip: { kind: "off" } | { kind: "on"; sent: number; fresh: number } | null;
+  strip:
+    | { kind: "off" }
+    | { kind: "on"; sent: number; fresh: number }
+    | { kind: "trouble"; text: string }
+    | null;
   dealing: boolean;
   /** Ids just put on the table by this device's asking: they are dealt in, not just there. */
   signedOut: boolean;
@@ -102,11 +106,13 @@ export class App {
   private stripTimer: ReturnType<typeof setTimeout> | undefined;
   private kickTimer: ReturnType<typeof setTimeout> | undefined;
   private reached: boolean | null = null;
+  /** How often in a row the server was there and it did not go through. */
+  private misses = 0;
   private sentAway = 0;
 
   constructor(backend: Backend = real) {
     this.backend = backend;
-    this.shelf = new DownloadShelf(this.backend.call, this.online);
+    this.shelf = new DownloadShelf(this.backend.call, () => this.view.value.signal);
     this.player = new Player({
       device: this.device,
       file: (number) => (backend.demo ? Promise.resolve(null) : fileAddress(number)),
@@ -137,10 +143,9 @@ export class App {
   async start(): Promise<void> {
     if (!recall("device", "")) note("device", Math.random().toString(36).slice(2, 5));
     this.sync = new Sync(this.store, this.backend.transport, {
-      online: this.online,
       onTexts: (bodies) => void this.keepPictures(bodies.flatMap((b) => picturesOf(b.html))),
       onAuth: () => this.view.set({ signedOut: true }),
-      onRun: ({ ok, sent, fresh }) => this.heardFrom(ok, sent, fresh),
+      onRun: (run) => void this.heardFrom(run),
     });
     if (this.backend.demo) {
       this.applySettings(this.store.snapshot.settings, true);
@@ -173,20 +178,18 @@ export class App {
       void this.keepArt();
     };
     this.shelf.start();
-    if (!this.online()) this.lost();
 
     const on = (target: EventTarget, name: string, act: () => void) => {
       target.addEventListener(name, act);
       this.stops.push(() => target.removeEventListener(name, act));
     };
     on(window, "online", () => void this.sync.kick());
-    on(window, "offline", () => this.lost());
+    on(window, "offline", () => void this.missed());
     on(document, "visibilitychange", () => {
       if (document.visibilityState === "visible") void this.arrive();
     });
     void import("@cascade/local/realtime").then(({ listen }) => {
       const access = async () => {
-        if (!this.online()) return null;
         const s = await currentSession();
         return {
           url: s.supabase_url,
@@ -221,22 +224,45 @@ export class App {
       await this.deal({ count: table < 6 ? 20 : 8, quiet: true });
   }
 
-  private heardFrom(ok: boolean, sent: number, fresh: number): void {
-    if (!ok) {
-      if (this.reached !== false) this.lost();
-      return;
-    }
+  private async heardFrom(run: {
+    ok: boolean;
+    sent: number;
+    fresh: number;
+    error?: unknown;
+  }): Promise<void> {
+    if (!run.ok) return this.missed(run.error);
     // An answer that was already on its way when the signal went says nothing of now.
-    if (!this.online()) return;
+    if (!this.online() && (await reach()) === "no") return;
     const was = this.reached;
     this.reached = true;
+    this.misses = 0;
     this.view.set({ signal: true });
-    this.sentAway += sent;
+    this.sentAway += run.sent;
     if (was === false) {
-      this.show({ kind: "on", sent: this.sentAway, fresh });
+      this.show({ kind: "on", sent: this.sentAway, fresh: run.fresh });
       this.shelf.carryOn();
     }
     this.sentAway = 0;
+  }
+  /** Something did not go through. That there is no signal is said when nothing answers at all. */
+  private async missed(error?: unknown): Promise<void> {
+    if (error) console.warn("[sync]", error);
+    let answers = await reach();
+    if (answers === "no" && this.online()) {
+      // One lost request is no lost signal.
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      answers = await reach();
+    }
+    if (answers === "no") {
+      if (this.reached !== false) this.lost();
+    } else if (error && ++this.misses === 3)
+      this.show({
+        kind: "trouble",
+        text:
+          answers === "well" && error instanceof Error
+            ? error.message
+            : "It does not answer as it should. It is asked again by itself.",
+      });
   }
   private lost(): void {
     this.reached = false;
@@ -267,7 +293,7 @@ export class App {
     const line = [...new Set(urls)];
     await Promise.all(
       Array.from({ length: 4 }, async () => {
-        for (let url = line.shift(); url && this.online(); url = line.shift()) {
+        for (let url = line.shift(); url && this.view.value.signal; url = line.shift()) {
           try {
             if (await cache.match(url)) continue;
             const response = await fetch(url);
@@ -370,7 +396,7 @@ export class App {
     quiet = false,
   }: { count?: number; below?: boolean; quiet?: boolean } = {}): Promise<void> {
     if (this.view.value.dealing) return;
-    if (!this.online() || (!quiet && !this.view.value.signal && !(await this.sync.kick()))) {
+    if (!this.view.value.signal && (quiet || !(await this.sync.kick()))) {
       if (!quiet) this.show({ kind: "off" });
       return;
     }

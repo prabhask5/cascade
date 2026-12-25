@@ -58,6 +58,22 @@ export async function ask<T>(
   throw new TransportError("network", `The server answered ${response.status}.`);
 }
 
+/**
+ * Whether this server can be reached: `no` when nothing answers at all, `badly` when something
+ * does and it is not the server as it should be. Asked, because a browser's own word for being
+ * offline is often wrong on a computer.
+ */
+export const reach = (): Promise<"well" | "badly" | "no"> =>
+  fetch("/api/v1/health", {
+    cache: "no-store",
+    // A sign-in page that somebody put in front of the server leads elsewhere.
+    redirect: "manual",
+    signal: AbortSignal.timeout(4000),
+  }).then(
+    (r) => (r.ok ? "well" : "badly"),
+    () => "no",
+  );
+
 let session: Session | null = null;
 let asking: Promise<Session> | null = null;
 
