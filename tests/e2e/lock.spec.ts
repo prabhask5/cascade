@@ -1,7 +1,6 @@
 // The lock: off until it is switched on, and then it asks for the PIN, with signal and without.
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, PIN, setUp, signIn, test } from "./support/app.ts";
+import { accessible, expect, PIN, setUp, signIn, test } from "./support/app.ts";
 
 test.describe.configure({ mode: "serial" });
 test.beforeAll(async ({ request }) => {
@@ -47,7 +46,7 @@ test("off, until it is switched on; then only the PIN opens it, and what was ope
 
   await comeBack(page);
   await expect(locked(page)).toBeVisible();
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await accessible(page);
   // Nothing under it is seen, or reached.
   await expect(page.locator(".app")).toHaveCSS("opacity", "0");
   await expect(page.locator(".app")).toHaveAttribute("inert", "");

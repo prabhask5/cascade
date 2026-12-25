@@ -1,9 +1,6 @@
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { asNew, expect, PIN, SUPABASE, tab, test } from "./support/app.ts";
+import { accessible, asNew, expect, PIN, SUPABASE, tab, test } from "./support/app.ts";
 
-const accessible = async (page: Page) =>
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 const begin = async (page: Page) => {
   await page.goto("/setup");
   await page.getByRole("button", { name: "Get started" }).click();

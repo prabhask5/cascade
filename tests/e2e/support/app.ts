@@ -1,6 +1,7 @@
 // A server that is as new, or set up; and a browser that is signed in to it.
 import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
+import AxeBuilder from "@axe-core/playwright";
 import { type APIRequestContext, expect, type Page, test as base } from "@playwright/test";
 import type { Snapshot } from "@cascade/local";
 import pg from "pg";
@@ -102,6 +103,18 @@ export async function signIn(page: Page): Promise<void> {
   await expect(page.locator(".cascade")).toHaveCount(0);
   // The deal is over, and the texts are on their way.
   await page.waitForTimeout(600);
+}
+
+/** Everyone can use what is on the screen, once it has come to rest: half faded in, nothing has contrast. */
+export async function accessible(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (a) => a.playState !== "running" || a.effect?.getComputedTiming().endTime === Infinity,
+      ),
+  );
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 }
 
 /** What the app holds on this device. */
