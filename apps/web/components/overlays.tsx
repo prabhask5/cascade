@@ -105,10 +105,9 @@ export function SignalStrip() {
             <div>
               <strong>{shown.kind === "off" ? "No signal" : "The server has trouble"}</strong>
               <span>
-                {shown.kind === "trouble" && `${shown.text} `}
-                {count(stories, "story", "stories")}
-                {episodes ? ` and ${count(episodes, "episode", "episodes")}` : ""}{" "}
-                {stories + episodes === 1 ? "is" : "are"} here.
+                {shown.kind === "trouble"
+                  ? shown.text
+                  : `${count(stories, "story", "stories")}${episodes ? ` and ${count(episodes, "episode", "episodes")}` : ""} ${stories + episodes === 1 ? "is" : "are"} here.`}
               </span>
             </div>
           </>
