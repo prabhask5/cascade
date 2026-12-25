@@ -11,7 +11,7 @@ import type {
 } from "@cascade/shared/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ask, call, forgetSession } from "@/lib/client/api";
-import { deviceName, installed } from "@/lib/client/device";
+import { deviceName, home, installed } from "@/lib/client/device";
 import { forgetDevice } from "@/lib/client/app";
 import { keepPin } from "@/lib/client/keep-pin";
 import { EASE, move } from "@/lib/motion";
@@ -77,7 +77,7 @@ export function Setup() {
   }, []);
   useEffect(() => void look(), [look]);
   const finish = useCallback(() => {
-    history.replaceState(null, "", "/setup?step=done");
+    history.replaceState(null, "", `${home("setup")}?step=done`);
     void look();
   }, [look]);
 
@@ -280,7 +280,7 @@ function Done({ state, asks }: { state: SetupState; asks: boolean }) {
           </li>
         )}
       </ul>
-      <Go onClick={() => location.assign("/")}>Open Cascade</Go>
+      <Go onClick={() => location.assign(home())}>Open Cascade</Go>
     </Page>
   );
 }
@@ -326,7 +326,7 @@ function Page({
     >
       <img
         className="art setup-art"
-        src={`/board/${art}.webp`}
+        src={`/demo/board/${art}.webp`}
         alt=""
         style={art === "f-feed1" ? { objectPosition: "50% 60%" } : undefined}
       />

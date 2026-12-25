@@ -14,10 +14,11 @@ import type {
 } from "@cascade/shared/api";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { forgetDevice } from "@/lib/client/app";
-import { deviceName, installed } from "@/lib/client/device";
+import { deviceName, home, installed } from "@/lib/client/device";
 import { close, useApp, useStore, useView } from "@/lib/client/go";
 import { ask, forgetSession } from "@/lib/client/api";
 import { keepPin } from "@/lib/client/keep-pin";
+import { enterDemo } from "@/lib/client/demo-switch";
 import { useLive } from "@/lib/client/live";
 import { readLock, updateLock } from "@/lib/client/lock";
 import { still } from "@/lib/motion";
@@ -25,6 +26,7 @@ import { Icon, Round } from "./paper";
 import { Manual } from "./manual";
 import { usePanel } from "./panel";
 import { PinPad, PinSays } from "./pin-pad";
+import { Switch } from "./switch";
 
 const NAMES = { wiki: "Wikipedia", scp: "SCP", tale: "Tales", feed: "Feeds" } as const;
 const PAPER = { wiki: "peri", scp: "rose", tale: "lil", feed: "pis" } as const;
@@ -177,33 +179,6 @@ const ago = (at: string | null): string => {
         ? `Checked ${Math.round(m / 60)} h ago`
         : `Checked ${Math.round(m / 1440)} days ago`;
 };
-function Switch({
-  on,
-  label,
-  flip,
-  disabled,
-}: {
-  on: boolean;
-  label: string;
-  flip: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      className="switch"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      onClick={flip}
-      disabled={disabled}
-    >
-      <span>
-        <i />
-      </span>
-    </button>
-  );
-}
 function SourceRow({
   source: s,
   busy,
@@ -625,8 +600,21 @@ function Rest({ run, busy }: { run: Run; busy: string | null }) {
       <Devices run={run} />
       <Tokens run={run} />
       <Pin />
-      {!app.backend.demo && <LockChoice />}
-      {!app.backend.demo && <Connection run={run} busy={busy} />}
+      <LockChoice />
+      <Connection run={run} busy={busy} />
+      {!app.backend.demo && (
+        <Group title="Demo mode">
+          <p>
+            The app with made-up things, to show it to somebody or to look at every screen of it.
+            Yours stay out of it, and Exit brings you back.
+          </p>
+          <div className="buttons">
+            <button type="button" className="act" onClick={() => void enterDemo()}>
+              Open the demo
+            </button>
+          </div>
+        </Group>
+      )}
       <Group title="This device">
         <div className="buttons">
           <Sure
@@ -643,7 +631,7 @@ function Rest({ run, busy }: { run: Run; busy: string | null }) {
                 app.stop();
                 app.store.close();
                 await forgetDevice();
-                location.assign("/signin");
+                location.assign(home("signin"));
               })
             }
           />

@@ -19,7 +19,7 @@ header-matches = { Location = "/setup" }
 
 [[check]]
 name = "it cuts paper"
-path = "/art/wiki/abc/card.webp"
+path = "/api/v1/art/wiki/abc/card.webp"
 status = 200
 
 [[check]]

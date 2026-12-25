@@ -1,11 +1,11 @@
 // Draws the icons: the paper boat on three layers of water. Run by hand when the drawing
-// changes; what it makes is in public/icons.
+// changes; what it makes is in public/demo/icons.
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { water } from "@cascade/paper";
 import sharp from "sharp";
 
-const out = resolve(import.meta.dirname, "../public/icons");
+const out = resolve(import.meta.dirname, "../public/demo/icons");
 mkdirSync(out, { recursive: true });
 const layer = (top, fill, period, shift) =>
   `<g transform="translate(${-shift} ${top})" filter="url(#s)"><path d="${water(1200, period, 22, 400)}" fill="${fill}"/></g>`;

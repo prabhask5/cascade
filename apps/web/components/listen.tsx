@@ -131,7 +131,7 @@ export function Listen() {
   return (
     <div className="page listen" ref={scroller}>
       <div className="listen-art">
-        <img className="art" src="/board/b-tal.webp" alt="" />
+        <img className="art" src="/demo/board/b-tal.webp" alt="" />
       </div>
       <h1 className="listen-name">This American Life</h1>
       <div className="listen-sheet">

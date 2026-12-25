@@ -39,7 +39,7 @@ Every row carries a number that only grows. Keep the `seq` of each answer and as
 
 `dealt` is the order in Browse, highest first. `kept` marks a story that stays in Saved even when finished.
 
-Texts are fetched apart: `POST /items/bodies` with up to 60 ids. Ask one at a time at `/items/{id}` for those in `missing`; the server may have to fetch them from the source. The HTML is clean, with a small set of tags, and pictures as `/api/v1/pictures/{hash}`. The cut-paper art of a card is at `/art/{art}/card.webp` and `/art/{art}/wide.webp`.
+Texts are fetched apart: `POST /items/bodies` with up to 60 ids. Ask one at a time at `/items/{id}` for those in `missing`; the server may have to fetch them from the source. The HTML is clean, with a small set of tags, and pictures as `/api/v1/pictures/{hash}`. The cut-paper art of a card is at `/api/v1/art/{art}/card.webp` and `/api/v1/art/{art}/wide.webp`.
 
 ## 4. Send what was done
 

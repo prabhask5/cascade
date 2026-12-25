@@ -13,7 +13,7 @@ export const CUTS: ReadonlyMap<string, { height: number; position: string }> = n
     ["f-scp3", 80, 60],
     ["f-feed2", 100, 70],
   ].map(([name, height, at]) => [
-    `/board/${name}.webp`,
+    `/demo/board/${name}.webp`,
     { height: height as number, position: `50% ${at}%` },
   ]),
 );

@@ -215,7 +215,7 @@ export const itemSchema = z.object({
   minutes: z.number().int(),
   url: z.string(),
   credit: z.string(),
-  /** The path of its picture: `/art/{art}/card.webp` and `/art/{art}/wide.webp`. */
+  /** The path of its picture: `/api/v1/art/{art}/card.webp` or `wide.webp`. */
   art: z.string(),
   published_at: moment.nullable(),
   state: stateName,
@@ -713,6 +713,13 @@ export const ROUTES: readonly Route[] = [
     summary: "A picture of a text, through this server.",
     auth: "cookie",
     type: "image/*",
+  },
+  {
+    method: "GET",
+    path: "/art/{kind}/{name}/{file}",
+    summary: "The cut paper of a card or an episode, as `card.webp` or `wide.webp`.",
+    auth: "open",
+    type: "image/webp",
   },
   {
     method: "GET",

@@ -9,9 +9,14 @@ declare const __BUILD__: string;
 declare const __SHELLS__: string[];
 declare const __FILES__: string[];
 
-const CACHE = `cascade-${__BUILD__}`;
+const CACHE = `cascade-v2-${__BUILD__}`;
 /** Kept by the app itself (lib/client/app.ts), for as long as what they belong to is here. */
 const PICTURES = "cr-pictures";
+/** There while the demo is on (lib/client/demo-switch.ts): the server leads to it then. */
+const DEMO = "cr-demo";
+/** Kept when something in front of the server asked for its own sign-in. */
+const DOOR = "/door";
+const own = (r: Response) => r.ok && !r.redirected;
 
 worker.addEventListener("install", (event) => {
   event.waitUntil(
@@ -21,8 +26,8 @@ worker.addEventListener("install", (event) => {
       // A page that leads elsewhere is not kept: where to depends on who asks.
       await Promise.all(
         __SHELLS__.map(async (path) => {
-          const response = await fetch(path, { credentials: "same-origin" });
-          if (response.ok && !response.redirected) await cache.put(path, response);
+          const response = await fetch(`${path}?own`, { credentials: "same-origin" });
+          if (own(response)) await cache.put(path, response);
         }),
       );
     })(),
@@ -44,8 +49,11 @@ worker.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== worker.location.origin) return;
-  const picture = url.pathname.startsWith("/api/v1/pictures/") || url.pathname.startsWith("/art/");
+  const picture = /^\/api\/v1\/(pictures|art)\//.test(url.pathname);
   if (url.pathname.startsWith("/api/") && !picture) return;
+  const navigating = request.mode === "navigate";
+  // The demo is never kept, and never needs to be.
+  if (navigating && /^\/demo(\/|$)/.test(url.pathname)) return;
 
   event.respondWith(
     (async () => {
@@ -54,19 +62,37 @@ worker.addEventListener("fetch", (event) => {
         return kept ?? answer(request);
       }
       const cache = await caches.open(CACHE);
-      const navigating = request.mode === "navigate";
+      // To the demo while it is on, or past the sign-in page in front of the server. With no signal
+      // it is the owner's own app that opens, either way.
+      if (navigating && ((await caches.has(DEMO)) || (await cache.delete(DOOR)))) {
+        const response = await answer(request);
+        if (response.status !== 504) return response;
+      }
       const kept = await cache.match(navigating ? url.pathname : request, {
         ignoreSearch: navigating,
       });
-      if (kept) return kept;
+      if (kept) {
+        if (navigating) event.waitUntil(knock(cache));
+        return kept;
+      }
       const response = await answer(request);
       // The first time, before anyone had signed in, the app's page could not be kept yet.
-      if (navigating && response.ok && !response.redirected && __SHELLS__.includes(url.pathname))
+      if (navigating && own(response) && __SHELLS__.includes(url.pathname))
         event.waitUntil(cache.put(url.pathname, response.clone()));
       return response;
     })(),
   );
 });
+
+/**
+ * The owner's proxy may ask for a sign-in of its own, for a month at a time say. The app opens from
+ * this device and its data comes through the API, so nobody would notice that it ran out, and no new
+ * edition would come any more. So the next time the app is opened, the page is asked for out there.
+ */
+async function knock(cache: Cache): Promise<void> {
+  const answer = await fetch("/sw.js", { redirect: "manual", cache: "no-store" }).catch(() => null);
+  if (answer?.type === "opaqueredirect") await cache.put(DOOR, new Response());
+}
 
 async function answer(request: Request): Promise<Response> {
   try {

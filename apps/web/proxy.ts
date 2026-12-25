@@ -1,12 +1,14 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getConfig } from "@/lib/server/config";
-import { AUTH_COOKIE } from "@/lib/server/cookies";
+import { AUTH_COOKIE, DEMO_COOKIE } from "@/lib/server/cookies";
 
 /**
  * Which page a visitor may open, and the Content-Security-Policy of every page and API answer
  * (the other headers are in next.config.ts, on every file too).
  *
- *  - The demo is always open: it holds nothing of the owner's.
+ *  - `/demo` is always open: the demo's switch, and while it is on, the same app with sample things,
+ *    which holds nothing of the owner's and asks the server for nothing. Every other page leads to
+ *    its like under `/demo` then.
  *  - Before setup is finished every page leads to /setup.
  *  - After it, a browser without a session cookie is led to /signin.
  *
@@ -28,16 +30,28 @@ export function proxy(req: NextRequest) {
   return withPolicy(route(req));
 }
 
+/** Those of the app that the demo has too, and the page they are led to by next.config.ts. */
+const DEMO_PAGES = new Set(["/demo/signin", "/demo/setup", "/demo/app"]);
+
 function route(req: NextRequest): NextResponse {
   const { pathname } = req.nextUrl;
-  if (pathname === "/demo" || pathname.startsWith("/api/") || pathname.startsWith("/art/"))
-    return NextResponse.next();
+  if (pathname.startsWith("/api/")) return NextResponse.next();
   const to = (path: string) => {
     const url = req.nextUrl.clone();
     url.pathname = path;
     url.search = "";
     return NextResponse.redirect(url);
   };
+  // The demo's own pages. With the demo off, all of them are its switch.
+  const demo = req.cookies.has(DEMO_COOKIE);
+  if (pathname === "/demo" || pathname.startsWith("/demo/"))
+    return pathname === "/demo" || (demo && DEMO_PAGES.has(pathname))
+      ? NextResponse.next()
+      : to("/demo");
+  // While it is on, every page of the app is the demo's. The service worker asks for the owner's
+  // own page with `?own`, whatever this browser shows.
+  if (demo && !req.nextUrl.searchParams.has("own"))
+    return to(pathname === "/" ? "/demo" : `/demo${pathname}`);
   const setup = pathname === "/setup";
   if (!configured()) return setup ? NextResponse.next() : to("/setup");
   const signedIn = req.cookies.has(AUTH_COOKIE);

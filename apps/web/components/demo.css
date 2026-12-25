@@ -1,0 +1,168 @@
+/* Demo mode alone: its notice, its guide, and the room they take. */
+:root[data-demo] {
+  --top: calc(max(env(safe-area-inset-top, 0px), var(--inset-top, 0px)) + 44px);
+}
+.demo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--sheet);
+  border-radius: 16px;
+  padding: 10px 8px 10px 16px;
+}
+.demo-row strong {
+  display: block;
+}
+.demo-over {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  pointer-events: none;
+}
+.demo-over > * {
+  pointer-events: auto;
+}
+/* A strip of paper with a wavy edge would be a second bar: this is a scrap, laid on top. */
+.demo-notice {
+  position: absolute;
+  top: calc(max(env(safe-area-inset-top, 0px), var(--inset-top, 0px)) + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 3px 4px 3px 16px;
+  border-radius: 14px;
+  background: var(--but);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 18px;
+  box-shadow: 0 3px 8px var(--shade);
+}
+.demo-notice > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.demo-notice strong {
+  font: 400 16px/20px var(--font-name);
+  margin-right: 9px;
+}
+.demo-notice button {
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 11px;
+  background: var(--sheet);
+  font-weight: 700;
+}
+/* At the edge, halfway up: over nothing that has to be looked at at the bottom or the top. */
+.demo-guide {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 18px 0 0 18px;
+  background: var(--but);
+  color: var(--ink);
+  box-shadow: 0 3px 8px var(--shade);
+}
+.demo-guide button {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+}
+.demo-guide button:hover {
+  background: var(--sheet);
+}
+.demo-guide .turned svg {
+  transform: scaleX(-1);
+}
+.demo-guide small {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 700;
+}
+/* Put aside: the least that still says so, and brings the guide back. */
+.demo-tab {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 76px;
+  border-radius: 12px 0 0 12px;
+  background: var(--but);
+  color: var(--ink);
+  box-shadow: 0 3px 8px var(--shade);
+  writing-mode: vertical-rl;
+  font: 400 14px/24px var(--font-name);
+}
+/* A finger needs more than the eye does. */
+.demo-tab::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0 -8px -20px;
+}
+.demo-over .over {
+  position: absolute;
+  inset: 0;
+}
+.demo-list {
+  max-height: min(66vh, 620px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 4px;
+  padding-bottom: 8px;
+}
+.demo-list section {
+  display: grid;
+  gap: 4px;
+}
+.demo-list h3 {
+  font: 400 19px/24px var(--font-name);
+  margin: 16px 0 4px 4px;
+}
+.demo-list button {
+  text-align: left;
+  min-height: 46px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--peri) 34%, var(--sheet));
+}
+.demo-list button[aria-current] {
+  background: var(--but);
+}
+.demo-list strong {
+  display: block;
+  font-size: 15px;
+  line-height: 20px;
+}
+.demo-list small {
+  display: block;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--soft);
+}
+@media (min-width: 900px) {
+  :root[data-demo] {
+    --top: max(env(safe-area-inset-top, 0px), var(--inset-top, 0px));
+  }
+  :root[data-demo] .app {
+    top: 48px;
+  }
+  :root[data-demo] .cascade {
+    position: fixed;
+  }
+}

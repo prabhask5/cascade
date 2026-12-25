@@ -31,6 +31,17 @@ export default defineConfig({
         },
       },
       {
+        // A server that is in use, asked over the internet: see the head of the test.
+        extends: true,
+        test: {
+          name: "server",
+          include: ["server/**/*.test.ts"],
+          environment: "node",
+          testTimeout: 60_000,
+          hookTimeout: 60_000,
+        },
+      },
+      {
         extends: true,
         test: {
           name: "db",

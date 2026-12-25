@@ -11,6 +11,8 @@ import type {
   Source,
 } from "@cascade/shared/api";
 import { DEFAULTS } from "@cascade/local";
+import { ask, type Method } from "./api";
+import { recall } from "./device";
 import { App, type Backend } from "./app";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -99,7 +101,7 @@ const itemOf = (sample: Sample, n: number): Item & { html: string } => {
     label,
     blurb,
     minutes,
-    art: `/board/${art}.webp`,
+    art: `/demo/board/${art}.webp`,
     author: /by (.+)$/.exec(label)?.[1] ?? (title === "SCP-1772" ? "Drewbear" : null),
     class: /^SCP page, (.+)$/.exec(label)?.[1] ?? null,
     url: "https://example.com/",
@@ -253,7 +255,27 @@ const LIBRARY = [
   }),
 ];
 
-export function demoApp(): App {
+/** How the demo begins, when it is not with everything in its place. */
+export interface Begin {
+  /** Nothing has been read from the device yet, or nothing has ever come. */
+  bare?: "unread" | "empty";
+  /** The first time on this device. */
+  first?: boolean;
+  episodes?: "none" | "unread";
+  listed?: boolean;
+  sources?: Source[];
+}
+/** What the pretend server says to the app itself. A scene of the guide changes it. */
+export const table = {
+  deals: "well" as "well" | "nothing" | "no answer",
+  /** How a text that is not on the device comes. */
+  text: "slowly" as "slowly" | "never" | "not here",
+  search: "well" as "well" | "slowly",
+};
+export const DEMO_SOURCES = (): Source[] => SOURCES;
+
+export function demoApp(begin: Begin = {}): App {
+  Object.assign(table, { deals: "well", text: "slowly", search: "well" });
   const wait = <T>(value: T, ms = 700): Promise<T> =>
     new Promise((resolve) => setTimeout(() => resolve(value), ms));
   let app: App | null = null;
@@ -272,6 +294,12 @@ export function demoApp(): App {
       if (path === "/table/deal") {
         // What was finished comes round again, as something new: the demo has no more to give.
         const { count, below } = body as { count: number; below: boolean };
+        if (table.deals === "no answer") {
+          await wait(null, 900);
+          throw new Error("The server was not reached.");
+        }
+        if (table.deals === "nothing")
+          return wait({ dealt: 0, ready: 0 } satisfies DealResponse as T, 900);
         const dealt = Array.from({ length: Math.min(count, 6) }, () => {
           const n = SAMPLES.length + 20 + more++;
           return {
@@ -286,10 +314,14 @@ export function demoApp(): App {
       }
       if (path.startsWith("/catalogue/counts")) return { counts: COUNTS } as T;
       if (path.startsWith("/catalogue/fetch")) {
-        const found = itemOf(
-          SAMPLES[(body as { key: string }).key.includes("scp-") ? 6 : 2] as Sample,
-          300 + more++,
-        );
+        const { key } = body as { key: string };
+        const { title, class: cls } = LIBRARY.find((e) => e.key === key) ?? {};
+        const made = itemOf(SAMPLES[key.includes("scp-") ? 6 : 2] as Sample, 300 + more++);
+        const found = {
+          ...made,
+          ...(title && { title }),
+          ...(cls && { class: cls, label: `SCP page, ${cls}` }),
+        };
         return wait({ item: found, body: { id: found.id, html: found.html, words: 100 } } as T);
       }
       if (path.endsWith("/next")) {
@@ -319,7 +351,7 @@ export function demoApp(): App {
                   : e.kind === asked.get("kind") && !e.state && e.minutes) &&
                 (!asked.get("class") || e.class === asked.get("class")),
             );
-        return { entries: only } as T;
+        return wait({ entries: only } as T, table.search === "slowly" ? 3500 : 0);
       }
       if (path === "/devices")
         return {
@@ -334,27 +366,54 @@ export function demoApp(): App {
             },
           ],
         } as T;
-      if (path === "/tokens") return { tokens: [] } as T;
+      if (path === "/tokens" && method === "GET") return { tokens: [] } as T;
       if (path === "/storage")
         return { episodes: [], pictures_bytes: 4e6, library_bytes: 9e7 } as T;
-      if (method === "GET") throw new Error("There is no more in the demo.");
-      return wait({} as T, 300);
+      if (/^\/items\/[^/]+$/.test(path)) {
+        await wait(null, 2600);
+        if (table.text !== "slowly") throw new Error("Wikipedia did not answer in time.");
+        const mine = path.slice(7);
+        const item = app?.store.snapshot.items.get(mine);
+        return {
+          body: {
+            id: mine,
+            html: itemOf(SAMPLES[item?.kind === "scp" ? 1 : 3] as Sample, 0).html,
+            words: 100,
+          },
+        } as T;
+      }
+      if (path === "/tokens" || path.startsWith("/sources"))
+        return wait(
+          {
+            token: "cr_demo_4f1c9a72e6b05d38",
+            title: "Example",
+            added: 2,
+            already: 0,
+            failed: [],
+          } as T,
+          700,
+        );
+      return ask<T>(method as Method, path, body);
     },
   };
   app = new App(backend);
   const { store, shelf, player, view } = app;
-  store.begin();
-  const items = SAMPLES.map(itemOf);
-  void store.ingest({
-    seq: 1,
-    more: false,
-    items,
-    episodes: EPISODES,
-    listens: LISTENS,
-    sources: SOURCES,
-    settings: { ...DEFAULTS, speed: 1.2 },
-  });
-  void store.keepTexts(items.map((i) => ({ id: i.id, html: i.html, words: 100 })));
+  const items = begin.bare === "empty" ? [] : SAMPLES.map(itemOf);
+  const fill = () => {
+    store.begin();
+    void store.ingest({
+      seq: 1,
+      more: false,
+      items,
+      episodes: begin.episodes === "none" ? [] : EPISODES,
+      listens: begin.listed === false ? [] : LISTENS,
+      sources: begin.sources ?? SOURCES,
+      settings: { ...DEFAULTS, speed: 1.2, theme: recall("theme", DEFAULTS.theme) },
+    });
+    void store.keepTexts(items.map((i) => ({ id: i.id, html: i.html, words: 100 })));
+  };
+  if (begin.bare === "unread" || begin.first) setTimeout(fill, begin.first ? 3600 : 4500);
+  else fill();
   shelf.live.set({
     known: true,
     lasting: true,
@@ -423,6 +482,11 @@ export function demoApp(): App {
     all.delete(number);
     shelf.live.set({ all });
   };
-  view.set({ first: null });
+  if (begin.first) {
+    view.set({ first: 0 });
+    setTimeout(() => view.set({ first: 1 }), 1400);
+    setTimeout(() => view.set({ first: 2 }), 4200);
+    setTimeout(() => view.set({ first: null }), 5400);
+  } else view.set({ first: null });
   return app;
 }

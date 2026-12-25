@@ -1,0 +1,222 @@
+// A Cascade that is in use, asked over the internet as any client asks it:
+//
+//   CASCADE_URL=https://… CASCADE_TOKEN=cr_… pnpm test:server
+//
+// It is somebody's, so nothing here is for good. It deals nothing, finishes nothing, adds no source
+// and takes nothing away: undoing those would not bring back quite what was there. What it does
+// change (a text size, one story's bookmark) it changes back, also when a test
+// fails, and then compares everything with what was there before.
+import { randomUUID } from "node:crypto";
+import { type Export, exportSchema, type Item, ROUTES, type Settings } from "@cascade/shared/api";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const { CASCADE_URL = "", CASCADE_TOKEN = "" } = process.env;
+const ask = (method: string, path: string, body?: unknown, token: string | null = CASCADE_TOKEN) =>
+  fetch(new URL(path, CASCADE_URL), {
+    method,
+    redirect: "manual",
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+/** Asks one of the described routes, and holds the answer to its description. */
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const plain = path.split("?")[0] as string;
+  const mine = ROUTES.filter((r) => r.method === method);
+  // One that is named whole comes before one with a part to fill in.
+  const route =
+    mine.find((r) => r.path === plain) ??
+    mine.find((r) => new RegExp(`^${r.path.replace(/\{\w+\}/g, "[^/]+")}$`).test(plain));
+  if (!route) throw new Error(`${method} ${plain} is not described.`);
+  const answer = await ask(method, `/api/v1${path}`, body);
+  const text = await answer.text();
+  expect(answer.status, `${method} ${path}: ${text.slice(0, 300)}`).toBe(route.status ?? 200);
+  if (!route.response) return text as T;
+  const read = route.response.safeParse(JSON.parse(text));
+  expect(read.error?.issues, `${method} ${path}`).toBeUndefined();
+  return read.data as T;
+}
+const note = (what: object) => ({ id: randomUUID(), at: new Date().toISOString(), ...what });
+
+let before: Export;
+let settings: Settings;
+let story: Item | undefined;
+const taken = async () => exportSchema.parse(await call("GET", "/export"));
+const state = (e: Export) => ({
+  settings: e.settings,
+  sources: e.sources,
+  items: Object.fromEntries(e.items.map((i) => [i.key, [i.state, i.kept, i.place]])),
+});
+
+beforeAll(async () => {
+  if (!CASCADE_URL || !CASCADE_TOKEN)
+    throw new Error("CASCADE_URL and CASCADE_TOKEN say which server, and let this in.");
+  before = await taken();
+  settings = await call("GET", "/settings");
+  story = (await call<{ items: Item[] }>("GET", "/table")).items.find((i) => !i.kept);
+});
+afterAll(async () => {
+  if (!settings) return;
+  const now = await call<Settings>("GET", "/settings");
+  if (now.text_size !== settings.text_size)
+    await call("PATCH", "/settings", { text_size: settings.text_size });
+  if (story && (await call<{ item: Item }>("GET", `/items/${story.id}`)).item.kept)
+    await call("POST", "/notes", { notes: [note({ kind: "keep", item: story.id, kept: false })] });
+
+  // New things come by themselves meanwhile: what was there is what counts.
+  const was = state(before);
+  const is = state(await taken());
+  // Before anything was ever set, an export has none.
+  expect(is.settings, "the settings are as they were").toEqual(was.settings ?? settings);
+  expect(is.sources, "the sources are as they were").toEqual(was.sources);
+  const other = Object.keys(was.items).filter(
+    (key) => JSON.stringify(is.items[key]) !== JSON.stringify(was.items[key]),
+  );
+  expect(other, "every story is as it was").toEqual([]);
+});
+
+describe("the server", () => {
+  it("is well, set up, and on the newest tables", async () => {
+    expect(await call("GET", "/health")).toMatchObject({ status: "ok" });
+    expect(await call("GET", "/instance")).toMatchObject({ configured: true, stage: "complete" });
+    const now = await call<{ reachable: boolean; schema_version: number; latest_version: number }>(
+      "GET",
+      "/setup/connection",
+    );
+    expect(now.reachable).toBe(true);
+    expect(now.schema_version).toBe(now.latest_version);
+  });
+  it("answers every question as it describes it", async () => {
+    for (const path of [
+      "/setup/library",
+      "/catalogue/counts",
+      "/catalogue/titles",
+      "/catalogue?q=clock",
+      "/catalogue?kind=scp&class=Keter&limit=5",
+      "/episodes",
+      "/episodes?list=mine",
+      "/episodes?q=money",
+      "/sources",
+      "/sources/opml",
+      "/devices",
+      "/storage",
+      "/openapi.json",
+    ])
+      await call("GET", path);
+  });
+  it("tells everything there is, piece by piece, to a device that is new", async () => {
+    let after = 0;
+    const seen = new Set<string>();
+    for (let i = 0; i < 100; i++) {
+      const changes = await call<{ seq: number; more: boolean; items?: Item[] }>(
+        "GET",
+        `/sync?after=${after}&limit=1000`,
+      );
+      expect(changes.seq).toBeGreaterThanOrEqual(after);
+      after = changes.seq;
+      for (const item of changes.items ?? []) seen.add(item.id);
+      if (!changes.more) break;
+    }
+    expect((await call<{ more: boolean }>("GET", `/sync?after=${after}`)).more).toBe(false);
+    if (story) expect(seen).toContain(story.id);
+  });
+  it("gives the text of a story, clean, with its paper and its pictures", async (context) => {
+    if (!story) return context.skip("there is nothing on the table");
+    const { body } = await call<{ body: { html: string } }>("GET", `/items/${story.id}`);
+    expect(body.html).toMatch(/<\w+/);
+    expect(body.html).not.toMatch(/<script|<[^>]+\son\w+=|javascript:/i);
+    await call("POST", "/items/bodies", { ids: [story.id] });
+    await call("GET", `/items/${story.id}/next`);
+    for (const size of ["card", "wide"]) {
+      const paper = await ask("GET", `/api/v1/art/${story.art}/${size}.webp`, undefined, null);
+      expect(paper.headers.get("content-type")).toBe("image/webp");
+      expect((await paper.arrayBuffer()).byteLength).toBeGreaterThan(1000);
+    }
+    const picture = /\/api\/v1\/pictures\/[\w.-]+/.exec(body.html)?.[0];
+    if (picture) expect((await ask("GET", picture)).headers.get("content-type")).toMatch(/^image/);
+  });
+  it("gives an episode it holds in pieces", async (context) => {
+    const { episodes } = await call<{ episodes: { number: number }[] }>("GET", "/storage");
+    const held = episodes[0]?.number;
+    if (!held) return context.skip("it holds none now");
+    const piece = await fetch(new URL(`/api/v1/episodes/${held}/audio`, CASCADE_URL), {
+      headers: { Authorization: `Bearer ${CASCADE_TOKEN}`, Range: "bytes=0-65535" },
+    });
+    expect(piece.status).toBe(206);
+    expect((await piece.arrayBuffer()).byteLength).toBe(65536);
+  });
+});
+
+describe("what is changed, and changed back", () => {
+  it("keeps a setting", async () => {
+    const other = settings.text_size === 20 ? 19 : 20;
+    expect(await call("PATCH", "/settings", { text_size: other })).toMatchObject({
+      text_size: other,
+    });
+    expect(await call("GET", "/settings")).toEqual({ ...settings, text_size: other });
+    expect(await call("PATCH", "/settings", { text_size: settings.text_size })).toEqual(settings);
+  });
+  it("applies what a device did once, however often it is told", async (context) => {
+    if (!story) return context.skip("there is nothing on the table");
+    const { id } = story;
+    const send = async (n: object) =>
+      (await call<{ results: { status: string }[] }>("POST", "/notes", { notes: [n] })).results[0]
+        ?.status;
+    const now = async () => (await call<{ item: Item }>("GET", `/items/${id}`)).item;
+    const keep = note({ kind: "keep", item: id, kept: true });
+    expect(await send(keep)).toBe("applied");
+    expect(await send(keep)).toBe("replayed");
+    expect((await now()).kept).toBe(true);
+    await send(note({ kind: "keep", item: id, kept: false }));
+    expect(await now()).toMatchObject({ kept: false, state: story.state, place: story.place });
+  });
+});
+
+describe("who is let in", () => {
+  it("nobody gets at anything of the owner's without a token, or with a wrong one", async () => {
+    const closed = ROUTES.filter((r) => r.method === "GET" && /owner|cookie/.test(r.auth));
+    expect(closed.length).toBeGreaterThan(20);
+    for (const { path } of closed) {
+      const at = `/api/v1${path.replace("{number}", "1").replace(/\{\w+\}/g, randomUUID())}`;
+      expect((await ask("GET", at, undefined, null)).status, path).toBe(401);
+    }
+    // Once: whoever tries many is kept out for a while.
+    expect((await ask("GET", "/api/v1/export", undefined, "cr_no-such-token")).status).toBe(401);
+    expect((await ask("PATCH", "/api/v1/settings", {}, null)).status).toBe(401);
+  });
+  it("a token makes no other tokens", async () => {
+    expect((await ask("POST", "/api/v1/tokens", { name: "test:server" })).status).toBe(403);
+  });
+  it("setup is over: nobody can begin it again", async () => {
+    for (const path of ["connect", "migrate"])
+      expect((await ask("POST", `/api/v1/setup/${path}`, {}, null)).status, path).toBe(401);
+  });
+  it("what makes no sense is refused, in the envelope", async () => {
+    const answer = await ask("PATCH", "/api/v1/settings", { text_size: 900 });
+    expect(answer.status).toBe(400);
+    expect(((await answer.json()) as { error: { code: string } }).error.code).toMatch(/^\w+$/);
+    expect((await ask("GET", `/api/v1/items/${randomUUID()}`)).status).toBe(404);
+  });
+});
+
+describe("the pages", () => {
+  it("the demo and all it is made of are open to anyone", async () => {
+    const page = await ask("GET", "/demo", undefined, null);
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    const files = [...html.matchAll(/(?:src|href)="(\/[^"]+\.\w+)"/g)].map((m) => m[1] as string);
+    expect(files.length).toBeGreaterThan(5);
+    for (const file of new Set(files)) {
+      expect(file).toMatch(/^\/demo\//);
+      expect((await ask("GET", file, undefined, null)).status, file).toBe(200);
+    }
+  });
+  it("the app itself is behind its PIN, or behind a sign-in page in front of it", async () => {
+    const answer = await ask("GET", "/", undefined, null);
+    expect([302, 303, 307]).toContain(answer.status);
+    const to = new URL(answer.headers.get("location") as string, CASCADE_URL);
+    if (to.origin === new URL(CASCADE_URL).origin) expect(to.pathname).toBe("/signin");
+  });
+});

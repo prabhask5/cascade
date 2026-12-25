@@ -161,6 +161,14 @@ export const card = (page: Page, title: string) =>
       hasText: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
     }),
   });
+/** Off the table: with a finger it is the check, with a mouse the cross that comes up. */
+export async function away(page: Page, title: string): Promise<void> {
+  const phone = (page.viewportSize()?.width ?? 0) < 900;
+  if (!phone) await card(page, title).hover();
+  await card(page, title)
+    .getByRole("button", { name: `${phone ? "Done with" : "Remove"} ${title}`, exact: true })
+    .click();
+}
 
 /** Errors that a page says out loud fail the test it was in. */
 export const test = base.extend<{ quiet: void }>({

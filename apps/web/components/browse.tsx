@@ -80,6 +80,8 @@ export function Browse() {
   const items = useStore((s) => s.items);
   const loaded = useStore((s) => s.loaded);
   const filled = useStore((s) => s.filled);
+  // With nothing switched on, the shell asks for that instead.
+  const chosen = useStore((s) => s.sources.length > 0);
   const counts = useCounts();
   const top = useTop(scroller, items);
   const table = useMemo(
@@ -186,7 +188,7 @@ export function Browse() {
         </div>
         {pull.water}
         <div className="under-table" ref={pull.moved}>
-          {filter === "all" && !late && <CarryOn />}
+          {filter === "all" && !late && chosen && <CarryOn />}
           <Table
             key={filter === "scp" ? `scp-${part}-${cls}` : filter}
             cards={cards}
@@ -194,7 +196,7 @@ export function Browse() {
             dealing={dealing}
             bones={late ? (isWide() ? 10 : 6) : 0}
           />
-          {!wanting && !cards.length && first === null && (
+          {!wanting && !cards.length && first === null && chosen && (
             <Nothing signal={signal} filter={filter} />
           )}
           <div ref={end} className="end" />

@@ -37,6 +37,7 @@ describe("the description of the API", () => {
   it("lets nobody but the owner at anything of the owner's", () => {
     const open = ROUTES.filter((r) => r.auth === "open").map((r) => `${r.method} ${r.path}`);
     expect(open.sort()).toEqual([
+      "GET /art/{kind}/{name}/{file}",
       "GET /health",
       "GET /instance",
       "GET /openapi.json",

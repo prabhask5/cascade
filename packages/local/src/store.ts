@@ -352,7 +352,10 @@ export class Store {
   async dropTexts(ids: string[]): Promise<void> {
     if (!ids.length) return;
     const texts = new Set(this.snapshot.texts);
-    for (const id of ids) texts.delete(id);
+    for (const id of ids) {
+      texts.delete(id);
+      this.held.delete(id);
+    }
     this.show({ texts });
     await this.write(["bodies"], (s) => {
       for (const id of ids) s.bodies!.delete(id);

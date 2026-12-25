@@ -13,7 +13,7 @@ import type {
 import { keeps, type NewNote, Store, Sync, type Transport } from "@cascade/local";
 import { ask, call, currentSession, forgetSession, type Method, reach, Refused } from "./api";
 import { artUrl, episodeArt } from "./art";
-import { deviceName, note, recall } from "./device";
+import { deviceName, home, isDemo, note, recall } from "./device";
 import { DownloadShelf, fileAddress } from "./downloads";
 import { Live } from "./live";
 import { Player } from "./player";
@@ -318,7 +318,7 @@ export class App {
     const keep = new Set(wanted);
     for (const request of await cache.keys()) {
       const { pathname } = new URL(request.url);
-      if (pathname.startsWith("/art/") && !keep.has(pathname)) await cache.delete(request);
+      if (/^(\/api\/v1)?\/art\//.test(pathname) && !keep.has(pathname)) await cache.delete(request);
     }
   }
 
@@ -489,12 +489,14 @@ export class App {
     this.stop();
     this.store.close();
     await forgetDevice();
-    location.assign("/signin");
+    location.assign(home("signin"));
   }
 }
 
 /** Takes everything of the owner's off this device. */
 export async function forgetDevice(): Promise<void> {
+  // What is here is the owner's, and not the demo's to take.
+  if (isDemo()) return;
   indexedDB.deleteDatabase("cascade");
   if (typeof caches !== "undefined") await caches.delete(PICTURES);
   for (const name of ["wants", "pinned", "dealt", "counts", "lock", "lock-seen"]) note(name, null);
