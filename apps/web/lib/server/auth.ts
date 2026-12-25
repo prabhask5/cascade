@@ -503,11 +503,16 @@ export async function revokeToken(req: NextRequest, id: string): Promise<boolean
 
 /** The server's own session of the owner, which a caller with an API token acts through. */
 let server: Held | null = null;
+/** Whose it is, and where: setup may have been gone through again since. */
+let serverOf = "";
 let serverQueue: Promise<unknown> = Promise.resolve();
 
-async function serverSession(config: ReadyConfig): Promise<Held> {
-  if (fresh(server ?? undefined)) return server as Held;
+export async function serverSession(config: ReadyConfig): Promise<Held> {
+  const whose = `${config.supabaseUrl} ${config.ownerUserId}`;
+  if (serverOf === whose && fresh(server ?? undefined)) return server as Held;
   const run = serverQueue.then(async () => {
+    if (serverOf !== whose) server = null;
+    serverOf = whose;
     if (fresh(server ?? undefined)) return server as Held;
     if (server) {
       const { data } = await statelessClient(config).auth.refreshSession({
@@ -595,6 +600,17 @@ export async function authenticate(req: NextRequest): Promise<Caller> {
   };
 }
 
+/**
+ * The owner's own session, and no API token: for signing in and out, the PIN, the Supabase
+ * connection and the tokens themselves. Whoever finds a token must not get further with it.
+ */
+export async function authenticateOwner(req: NextRequest): Promise<Caller> {
+  const caller = await authenticate(req);
+  if (caller.via !== "session")
+    throw new ApiError("forbidden", "An API token cannot do this. Open Cascade in a browser.");
+  return caller;
+}
+
 /** Whoever asks for a file an element of the page loads (a picture, audio): its cookie is enough. */
 export async function authenticateFile(req: NextRequest): Promise<void> {
   if (req.headers.has("authorization")) {
@@ -614,5 +630,5 @@ export async function guardSetup(req: NextRequest): Promise<void> {
     // A configuration that cannot be read has nothing in it to protect.
     return;
   }
-  if (finished) await authenticate(req);
+  if (finished) await authenticateOwner(req);
 }

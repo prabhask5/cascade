@@ -57,6 +57,12 @@ There is one owner and one PIN of 6 to 12 digits, hashed with argon2id, with wai
 
 The lock (`lib/client/lock.ts`, `components/lock.tsx`) is each device's own. When a PIN is right the device makes an argon2id verifier of it, in a worker, and keeps that; a script before the first paint decides whether the page may be seen. `pin_version` tells a device that the PIN was changed elsewhere: with signal the server is asked and a new verifier is made, and without it the old PIN still opens the device.
 
+## Hearing of changes
+
+The web app listens to Supabase itself. A phone has only this server's address and a token, so it listens at `/live` (`lib/server/live.ts`), a stream of server-sent events that say "something changed, up to this number" and never what. However many listen, the server has one subscription to Supabase, from the first to the last of them. What a request to this server changes is told at once. Realtime tells of the rest, and `cr_newest` is read every three seconds for what it missed or has no word for. All three only lead to one question, whether there is a newer number, so nothing is told twice.
+
+An API token never opens what would let whoever finds it get further: `authenticateOwner` guards the PIN, the Supabase connection and the tokens.
+
 ## The connection
 
 Both sides count what passes, in memory and nowhere else. The device counts in the one function that asks the server (`lib/client/watch.ts`), and the server in the `fetch` its Supabase clients use (`lib/server/watch.ts`). `/connection` gives the server's side, and asks Supabase once to find out how it is now. The page asks every three seconds, only while it is on the screen.

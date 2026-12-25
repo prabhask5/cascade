@@ -60,6 +60,8 @@ export function traffic(state: "well" | "slow" | "no answer"): Traffic {
       { name: "feeds", at: now - 14 * 60_000, next: now + 6 * 60_000, ok: true },
       { name: "tidy", at: new Date().setHours(2, 0, 0, 0), next: now + DAY / 2, ok: true },
     ],
+    listening: 1,
     devices: { signed_in: 2, in_step: 2 },
+    tables: { version: 7, latest: 7 },
   };
 }

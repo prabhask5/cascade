@@ -128,6 +128,23 @@ describe.skipIf(!available)("in Postgres", () => {
     expect((await stateOf(id))?.state).toBe("removed");
   });
 
+  it("knows the newest number a pull would give, and not what waits in the reserve", async () => {
+    const newest = async () =>
+      Number((await admin<{ n: string }>("select public.cr_newest($1) as n", [owner]))[0]?.n);
+    const pulled = async () => (await pull(owner)).seq;
+    await dealt(2);
+    expect(await newest()).toBe(await pulled());
+    const was = await newest();
+    await insertItem(admin, owner);
+    expect(await newest()).toBe(was);
+    await admin(
+      "insert into public.cr_episodes (user_id, number, title, url) values ($1, 7, 'x', 'x') on conflict (user_id, number) do update set title = 'y'",
+      [owner],
+    );
+    expect(await newest()).toBeGreaterThan(was);
+    expect(await newest()).toBe(await pulled());
+  });
+
   it("nothing is dealt twice; new things land on top, and under it when asked", async () => {
     const [a] = (await dealt()) as [string];
     await admin("select public.cr_deal($1, $2)", [owner, [a]]);

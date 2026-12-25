@@ -10,7 +10,7 @@ import type {
 } from "@cascade/shared/api";
 
 export const DEMO_PIN = "123456";
-const TABLES = 6;
+const TABLES = 7;
 type Checks = ConnectResponse["checks"];
 
 /** What it is like at the moment. A scene of the guide changes it before it begins. */

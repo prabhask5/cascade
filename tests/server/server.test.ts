@@ -7,8 +7,15 @@
 // change (a text size, one story's bookmark) it changes back, also when a test
 // fails, and then compares everything with what was there before.
 import { randomUUID } from "node:crypto";
-import { type Export, exportSchema, type Item, ROUTES, type Settings } from "@cascade/shared/api";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  type Export,
+  exportSchema,
+  type Item,
+  ROUTES,
+  type Settings,
+  type Traffic,
+} from "@cascade/shared/api";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const { CASCADE_URL = "", CASCADE_TOKEN = "" } = process.env;
 const ask = (method: string, path: string, body?: unknown, token: string | null = CASCADE_TOKEN) =>
@@ -55,7 +62,10 @@ beforeAll(async () => {
     throw new Error("CASCADE_URL and CASCADE_TOKEN say which server, and let this in.");
   before = await taken();
   settings = await call("GET", "/settings");
-  story = (await call<{ items: Item[] }>("GET", "/table")).items.find((i) => !i.kept);
+  story = (await call<{ items: Item[] }>("GET", "/table")).items.find(
+    // One that is where it was once its bookmark is gone again.
+    (i) => !i.kept && i.state === "table" && !i.place,
+  );
 });
 afterAll(async () => {
   if (!settings) return;
@@ -81,16 +91,12 @@ describe("the server", () => {
   it("is well, set up, and on the newest tables", async () => {
     expect(await call("GET", "/health")).toMatchObject({ status: "ok" });
     expect(await call("GET", "/instance")).toMatchObject({ configured: true, stage: "complete" });
-    const now = await call<{ reachable: boolean; schema_version: number; latest_version: number }>(
-      "GET",
-      "/setup/connection",
-    );
-    expect(now.reachable).toBe(true);
-    expect(now.schema_version).toBe(now.latest_version);
+    const now = await call<Traffic>("GET", "/connection");
+    expect(now.supabase.answers).toBe(true);
+    expect(now.tables.version).toBe(now.tables.latest);
   });
   it("answers every question as it describes it", async () => {
     for (const path of [
-      "/setup/library",
       "/catalogue/counts",
       "/catalogue/titles",
       "/catalogue?q=clock",
@@ -187,6 +193,65 @@ describe("what is changed, and changed back", () => {
   });
 });
 
+describe("the live stream", () => {
+  it("tells of a change within a second or so, whole and not held back on the way", async () => {
+    const stop = new AbortController();
+    const response = await fetch(new URL("/api/v1/live", CASCADE_URL), {
+      headers: { Authorization: `Bearer ${CASCADE_TOKEN}`, "Accept-Encoding": "gzip, br" },
+      signal: stop.signal,
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/event-stream");
+    expect(response.headers.get("content-encoding")).toBeNull();
+    const heard: { event: string; seq: number; at: number }[] = [];
+    let text = "";
+    const reader = response.body!.getReader();
+    const began = performance.now();
+    void (async () => {
+      for (;;) {
+        const got = await reader.read().catch(() => null);
+        if (!got || got.done) return;
+        text += new TextDecoder().decode(got.value);
+        heard.splice(
+          0,
+          heard.length,
+          ...[...text.matchAll(/event: (\w+)\ndata: (.+)\n\n/g)].map(([, event, data], i) => ({
+            event: event as string,
+            seq: (JSON.parse(data as string) as { seq: number }).seq,
+            at: heard[i]?.at ?? performance.now(),
+          })),
+        );
+      }
+    })();
+    try {
+      await vi.waitFor(() => expect(heard[0]?.event).toBe("ready"), { timeout: 15_000 });
+      console.info(`ready after ${Math.round(heard[0]!.at - began)} ms`);
+      const took: number[] = [];
+      for (const text_size of [settings.text_size === 20 ? 19 : 20, settings.text_size]) {
+        const asked = performance.now();
+        await call("PATCH", "/settings", { text_size });
+        const word = await vi.waitFor(
+          () => {
+            const found = heard.find((h) => h.event === "change" && h.at > asked);
+            if (!found) throw new Error("nothing was heard");
+            return found;
+          },
+          { timeout: 10_000, interval: 10 },
+        );
+        took.push(Math.round(word.at - asked));
+        // Past what comes with the same change by another way.
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+      console.info(`heard of a change ${took.join(" and ")} ms after it was sent`);
+      expect(Math.max(...took)).toBeLessThan(3000);
+      expect(text).toMatch(/^: here/);
+      await vi.waitFor(() => expect(text).toContain(": beat"), { timeout: 25_000 });
+    } finally {
+      stop.abort();
+    }
+  });
+});
+
 describe("who is let in", () => {
   it("nobody gets at anything of the owner's without a token, or with a wrong one", async () => {
     const closed = ROUTES.filter((r) => r.method === "GET" && /owner|cookie/.test(r.auth));
@@ -199,8 +264,19 @@ describe("who is let in", () => {
     expect((await ask("GET", "/api/v1/export", undefined, "cr_no-such-token")).status).toBe(401);
     expect((await ask("PATCH", "/api/v1/settings", {}, null)).status).toBe(401);
   });
-  it("a token makes no other tokens", async () => {
-    expect((await ask("POST", "/api/v1/tokens", { name: "test:server" })).status).toBe(403);
+  it("a token gets at nothing that would let whoever found it get further", async () => {
+    // Each would be refused for what it says, too, if a token were let in: nothing can happen here.
+    for (const [method, path] of [
+      ["POST", "/tokens"],
+      ["DELETE", `/tokens/${randomUUID()}`],
+      ["POST", "/auth/pin/change"],
+      ["POST", "/setup/sources"],
+      ["GET", "/setup/connection"],
+    ] as const)
+      expect(
+        (await ask(method, `/api/v1${path}`, method === "GET" ? undefined : {})).status,
+        path,
+      ).toBe(403);
   });
   it("setup is over: nobody can begin it again", async () => {
     for (const path of ["connect", "migrate"])

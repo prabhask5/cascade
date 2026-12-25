@@ -137,7 +137,7 @@ export function Connection() {
   const last = asked.at(-1);
   const there = signal && last !== undefined && last.status !== 0;
   const answers = there && (traffic?.supabase.answers ?? facts?.reachable ?? true);
-  const recent = traffic?.supabase.recent ?? [];
+  const recent = (traffic?.supabase.recent ?? []).filter((r) => r.ok);
   const average = recent.length
     ? Math.round(recent.reduce((sum, r) => sum + r.ms, 0) / recent.length)
     : null;
@@ -176,13 +176,21 @@ export function Connection() {
             name="Supabase"
             state={answers ? "well" : "bad"}
             value={!there ? "Not known" : answers ? "Reachable" : "No answer"}
-            says={lag === undefined ? "Asking" : `${lag} ms, on average ${average}`}
+            says={
+              !there
+                ? "Only the server can say"
+                : !answers
+                  ? "Asked again every 3 s"
+                  : lag === undefined
+                    ? "Asking"
+                    : `${lag} ms, on average ${average}`
+            }
           />
           <Tile
             colour="aqua"
             name="Live changes"
-            state={live.on ? "well" : "wait"}
-            value={live.on ? "Connected" : "Away"}
+            state={live.on && there ? "well" : "wait"}
+            value={live.on && there ? "Connected" : "Away"}
             says={
               live.heard
                 ? `${live.heard} heard, last ${ago(live.last, now)}`
@@ -412,7 +420,9 @@ function Times({
   const mine = asked.map((a) => ({ ms: a.ms, ok: !failed(a) }));
   const list = (theirs ? (traffic?.supabase.recent ?? []) : mine).slice(-count);
   const slowest = Math.max(0, ...list.filter((r) => r.ok).map((r) => r.ms));
-  const top = Math.max(120, slowest);
+  // One that took very long does not make all the others look alike.
+  const sorted = list.map((r) => r.ms).sort((a, b) => a - b);
+  const top = Math.max(120, Math.min(slowest, 5 * (sorted[Math.floor(sorted.length / 2)] ?? 0)));
   const t = theirs ? traffic?.supabase : watch;
   return (
     <Section
@@ -687,7 +697,7 @@ function report({
     `Live changes: ${watch.live.on ? "connected" : "away"}, ${watch.live.heard} heard`,
     `To send: ${waiting} waiting, ${watch.notes.sent} sent`,
     traffic &&
-      `Server: up ${long(now - traffic.since)}, ${plural(traffic.supabase.requests, "request")} to Supabase, ${traffic.supabase.failed} failed`,
+      `Server: up ${long(now - traffic.since)}, ${plural(traffic.listening, "phone")} listening, ${plural(traffic.supabase.requests, "request")} to Supabase, ${traffic.supabase.failed} failed`,
     traffic?.supabase.trouble &&
       `Last trouble: ${new Date(traffic.supabase.trouble.at).toISOString()} ${traffic.supabase.trouble.message}`,
     ...(traffic?.jobs ?? []).map(

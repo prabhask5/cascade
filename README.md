@@ -33,6 +33,7 @@ To look around first, open `/demo` and switch it on: the whole app with made-up 
 | [docs/deploy.md](docs/deploy.md)               | Running it, updating it, backing it up                       |
 | [docs/configuration.md](docs/configuration.md) | Every optional variable                                      |
 | [docs/api.md](docs/api.md)                     | Building a client: signing in, syncing, sending notes, audio |
+| [docs/iphone-app.md](docs/iphone-app.md)       | An iPhone app: an address, a token, and the live stream      |
 | [ARCHITECTURE.md](ARCHITECTURE.md)             | How it works and why                                         |
 | [docs/development.md](docs/development.md)     | Working on it, and its tests                                 |
 | [SECURITY.md](SECURITY.md)                     | Reporting a vulnerability                                    |

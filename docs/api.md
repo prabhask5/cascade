@@ -10,16 +10,24 @@ Errors are always `{ "error": { "code", "message", "retry_after_seconds"? } }`. 
 
 `GET /instance` needs no sign-in. It says whether the server is set up, how many digits the PIN has, and the limits: notes in one request, rows in one pull, bytes in one piece of audio.
 
-## 2. Sign in
+## 2. Get in
+
+The simplest is an API token, made in **Sources → API tokens**. It does not expire, and can be revoked there.
+
+```http
+Authorization: Bearer cr_…
+```
+
+It opens everything except what is only the owner's: signing in and out, the PIN, the Supabase connection, and the tokens themselves. Those answer `403`.
+
+A client can also sign in with the PIN:
 
 ```http
 POST /api/v1/auth/pin
 { "pin": "123456", "device": { "name": "Ada's iPhone", "kind": "client" } }
 ```
 
-A `client` is answered with `access_token`, `expires_at` (epoch seconds) and `refresh_token`. Send `Authorization: Bearer <access_token>` from then on. Before it expires, `POST /auth/refresh` gives new ones; a refresh token works once, so save the new one before anything else. After wrong PINs the server answers `423` with `retry_after_seconds`.
-
-A script can use a token from **Sources → API tokens** the same way. It does not expire, and can be taken back.
+A `client` is answered with `access_token`, `expires_at` (epoch seconds) and `refresh_token`. Send the access token the same way. Before it expires, `POST /auth/refresh` gives new ones; a refresh token works once, so save the new one before anything else. After wrong PINs the server answers `423` with `retry_after_seconds`.
 
 ## 3. Pull
 
@@ -77,4 +85,4 @@ Send a `listen` note every five seconds while playing, and when it stops.
 
 ## 7. Hear of changes at once
 
-Optional. Join the channel `realtime:cascade` at the `supabase_url` of the session with its `anon_key`, and listen for changes of `cr_states`, `cr_listens`, `cr_sources` and `cr_settings`. Take each as a hint to pull; the rows themselves come from `/sync`. Pull every few minutes too.
+`GET /live` stays open and says that something changed, with the newest `seq`; pull when it is newer than yours. How to use it, and everything else a phone needs, is in [An iPhone app](iphone-app.md).

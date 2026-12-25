@@ -3,7 +3,13 @@ import { type NextRequest, NextResponse } from "next/server";
 import { ZodError, type z } from "zod";
 import { getConfig, NotConfiguredError } from "./config";
 import { DecryptError } from "./crypto";
+import type { Hub } from "./live";
 import { rateLimit } from "./rate-limit";
+
+declare global {
+  // Each route is a bundle of its own: what was changed in one is told by another (live.ts).
+  var __cascadeLive: Hub | undefined;
+}
 
 /** An error that becomes the envelope `{ error: { code, message } }`. */
 export class ApiError extends Error {
@@ -147,7 +153,10 @@ export function api<P = Record<string, never>>(handler: Handler<P>) {
       ) {
         throw new ApiError("forbidden", "This request came from another site.");
       }
-      return await handler(req, ctx?.params ? await ctx.params : ({} as P));
+      const response = await handler(req, ctx?.params ? await ctx.params : ({} as P));
+      // Whoever listens hears of it at once, whether or not Supabase tells of it.
+      if (req.method !== "GET" && response.ok) globalThis.__cascadeLive?.changed();
+      return response;
     } catch (err) {
       return toErrorResponse(err, req);
     }

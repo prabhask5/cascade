@@ -1,3 +1,4 @@
+import { LATEST_SCHEMA_VERSION } from "@cascade/db";
 import type { Traffic } from "@cascade/shared/api";
 import { authenticate } from "@/lib/server/auth";
 import { requireConfig } from "@/lib/server/config";
@@ -47,7 +48,11 @@ export const GET = api(async (req) => {
   await authenticate(req);
   if (!known || Date.now() - known.at > KEPT)
     known = { at: Date.now(), what: devices().catch(() => null) };
-  const { error } = await adminClient().from("cr_schema_version").select("version").limit(1);
+  const { data, error } = await adminClient()
+    .from("cr_schema_version")
+    .select("version")
+    .order("version", { ascending: false })
+    .limit(1);
   const answers = !error || watch.recent.at(-1)?.ok === true;
   const { since, requests, failed, sent, received, recent, trouble } = watch;
   return json({
@@ -58,6 +63,8 @@ export const GET = api(async (req) => {
       const job = watch.jobs[name];
       return job ? [{ name, ...job }] : [];
     }),
+    listening: globalThis.__cascadeLive?.listeners.size ?? 0,
     devices: await known.what,
+    tables: { version: data?.[0]?.version ?? null, latest: LATEST_SCHEMA_VERSION },
   } satisfies Traffic);
 });
