@@ -1,5 +1,7 @@
 // The real sites, asked as the app asks them, once each. When one of these fails, a source has
-// changed its shape or its mind, and the app will be saying so on its Sources page.
+// changed its shape, and the app will be saying so on its Sources page. A site that is away, or
+// turns away the machine that asks (CI's are in a data centre), has shown nothing of its shape:
+// that one is skipped, and says why. From where Cascade runs, `pnpm test:server` asks.
 import { fetchArchive, fetchEpisode } from "@web/lib/server/sources/episodes";
 import { findFeed } from "@web/lib/server/sources/feed";
 import { ensureFile, fetchIndex, fetchScp } from "@web/lib/server/sources/scp";
@@ -7,11 +9,29 @@ import { fetchWiki, unusual } from "@web/lib/server/sources/wiki";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { RemoteError } from "@web/lib/server/net";
+import { beforeAll, describe, expect, it as always } from "vitest";
 
 beforeAll(() => {
   process.env.CASCADE_DATA_DIR = mkdtempSync(path.join(tmpdir(), "cascade-live-"));
 });
+
+const it = (name: string, look: () => Promise<void>) =>
+  always(name, async ({ skip }) => {
+    try {
+      await look();
+    } catch (error) {
+      if (saysNothing(error)) skip((error as Error).message);
+      throw error;
+    }
+  });
+/** Refused, asked too often, in trouble or not there. A page that is gone (404) is a change. */
+const saysNothing = (error: unknown) =>
+  error instanceof RemoteError &&
+  (error.status === 403 ||
+    error.status === 429 ||
+    error.status >= 500 ||
+    /took too long to answer|could not be reached/.test(error.message));
 
 describe("Wikipedia", () => {
   it("lists its unusual articles, and gives one", async () => {
