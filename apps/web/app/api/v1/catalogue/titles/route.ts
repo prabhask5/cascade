@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
 export const GET = api(async (req) => {
   await authenticate(req);
   const { scp = 0, tale = 0, group = 0 } = marks();
-  const version = `${scp}-${tale}-${group}`;
+  // The first number goes up when the same rows are read differently.
+  const version = `2-${scp}-${tale}-${group}`;
   // A device that has this version already is told so in a few bytes.
   if (req.nextUrl.searchParams.get("have") === version)
     return json({ version, titles: [] } satisfies Titles);

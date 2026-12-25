@@ -186,7 +186,7 @@ test("an episode: downloaded, played, its place kept, heard", async ({ page, bro
     await expect(row).toContainText("keeps nothing here", { timeout: 45_000 });
     return;
   }
-  await expect(row).toContainText(/on this phone/i, { timeout: 45_000 });
+  await expect(row).toContainText(/on this (phone|computer)/i, { timeout: 45_000 });
   await row.locator(".episode-open").click();
   const player = page.getByRole("dialog", { name: "Playing Three Miles" });
   await expect(player.locator(".acts button")).not.toHaveCount(0);
@@ -195,7 +195,7 @@ test("an episode: downloaded, played, its place kept, heard", async ({ page, bro
   if (browserName === "firefox") {
     // It has no pretended speaker: on a machine without one it says that the sound stopped.
     await expect(pause.or(player.getByText("The sound stopped."))).toBeVisible();
-    await expect(player.getByText("Not on this phone.")).toHaveCount(0);
+    await expect(player.getByText(/^Not on this (phone|computer)\./)).toHaveCount(0);
     return;
   }
   await expect(pause).toBeVisible();

@@ -79,7 +79,7 @@ describe("the SCP library", () => {
     const [tale] = rowsOf("tale", {
       b: {
         link: "unforgettable",
-        title: "Unforgettable",
+        title: "Unforgettable - SCP Foundation",
         creator: "qntm",
         tags: ["tale"],
         content_file: "c.json",
@@ -87,7 +87,11 @@ describe("the SCP library", () => {
         created_at: "2015-04-11T10:00:00",
       },
     });
-    expect(tale).toMatchObject({ list: "Antimemetics Division", class: null });
+    expect(tale).toMatchObject({
+      title: "Unforgettable",
+      list: "Antimemetics Division",
+      class: null,
+    });
     expect(tale?.written_at).toMatch(/^2015-04-1/);
     expect(className(["esoteric-class", "apollyon"])).toBe("Apollyon");
     expect(rowsOf("tale", { c: { title: "No link" } })).toEqual([]);

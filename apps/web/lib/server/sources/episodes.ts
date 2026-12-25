@@ -56,8 +56,12 @@ export function parseArchive(html: string): Listed[] {
   return [...found.values()];
 }
 
-export async function fetchArchive(year: number): Promise<Listed[]> {
-  const page = await get(`${SITE}/archive?year=${year}`, { pause: 2000, timeout: 40_000 });
+/** What a year's page lists, or the front page of the archive. */
+export async function fetchArchive(year: number | null): Promise<Listed[]> {
+  const page = await get(`${SITE}/archive${year === null ? "" : `?year=${year}`}`, {
+    pause: 4000,
+    timeout: 40_000,
+  });
   return parseArchive(page.text());
 }
 

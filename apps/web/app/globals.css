@@ -1313,7 +1313,7 @@ main {
   border-radius: 16px;
   background: var(--colour);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 48px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   padding-right: 8px;
@@ -1389,8 +1389,23 @@ main {
 }
 .episode-act {
   position: relative;
+  min-width: 48px;
   display: flex;
+  align-items: center;
   justify-content: center;
+}
+.episode-act .yes,
+.episode-act .no {
+  height: 44px;
+  margin-left: 6px;
+  padding: 0 15px;
+  border-radius: 14px;
+  background: var(--sheet);
+  font-weight: 700;
+  animation: popin 0.3s var(--lively);
+}
+.episode-act .yes {
+  background: var(--apr);
 }
 .tick {
   display: flex;
@@ -2777,7 +2792,8 @@ main {
   }
   .bar,
   .mini,
-  main .head-buttons {
+  main .head-buttons,
+  .panel .head-buttons {
     display: none;
   }
   main {

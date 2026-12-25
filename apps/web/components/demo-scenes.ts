@@ -607,11 +607,21 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
         },
       },
       {
-        name: "Nothing is on this phone",
+        name: "A download is removed",
+        says: "The water runs out of the strip",
+        play: async (s) => {
+          await listen(s);
+          await s.press(`[aria-label="Remove the download of Three Miles"]`);
+          await s.wait(1100);
+          await s.press(".episode-act .yes");
+        },
+      },
+      {
+        name: "Nothing is downloaded",
         play: async (s) => {
           s.app.shelf.live.set({ all: new Map() });
           await listen(s);
-          await s.press(".listen .chip", /On this phone/);
+          await s.press(".listen .chip", /^On this/);
         },
       },
       {

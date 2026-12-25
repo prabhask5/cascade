@@ -15,6 +15,7 @@ import type {
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { forgetDevice } from "@/lib/client/app";
 import { deviceName, home, installed } from "@/lib/client/device";
+import { place } from "@/lib/client/place";
 import { close, useApp, useStore, useView } from "@/lib/client/go";
 import { ask, forgetSession } from "@/lib/client/api";
 import { keepPin } from "@/lib/client/keep-pin";
@@ -356,7 +357,7 @@ function OnThisDevice() {
   return (
     <section className="holds">
       <div>
-        <strong>On this phone</strong>
+        <strong>On this {place()}</strong>
         <strong>{stories === null ? "" : megabytes(whole)}</strong>
       </div>
       <div className="holds-bar" aria-hidden>

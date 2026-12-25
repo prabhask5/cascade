@@ -13,7 +13,7 @@ const SHELVES: Record<Shelf, { of: (i: Item) => boolean; title: string; text: st
   later: {
     of: (i) => i.state === "later",
     title: "Nothing is waiting",
-    text: "Hold a card in Browse and keep it for later: it waits here, on this phone, for as long as you like.",
+    text: "Hold a card in Browse and keep it for later: it waits here for as long as you like.",
   },
   kept: {
     of: (i) => i.kept,

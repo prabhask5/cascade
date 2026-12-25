@@ -21,7 +21,7 @@ test("opened with no signal: everything is there to read, to finish and to hear,
   await tab(page, "Listen");
   const episode = page.locator(".episode").filter({ hasText: "129 Cars" });
   await episode.getByRole("button", { name: "Download 129 Cars" }).click();
-  await expect(episode).toContainText(/on this phone/i, { timeout: 45_000 });
+  await expect(episode).toContainText(/on this (phone|computer)/i, { timeout: 45_000 });
   await expect
     .poll(async () => (await holds(page)).texts, { timeout: 30_000 })
     .toBeGreaterThanOrEqual(20);
@@ -96,7 +96,7 @@ test("a download that was cut off carries on from where it was", async ({ page, 
   });
   const episode = page.locator(".episode").filter({ hasText: "The Giant Pool of Money" });
   await episode.getByRole("button", { name: /^Download/ }).click();
-  await expect(episode).toContainText(/on this phone/i, { timeout: 60_000 });
+  await expect(episode).toContainText(/on this (phone|computer)/i, { timeout: 60_000 });
   expect(new Set(asked.filter((r) => r.startsWith("bytes=0-"))).size).toBe(1);
   expect(asked.filter((r) => r.startsWith("bytes=0-"))).toHaveLength(1);
 });

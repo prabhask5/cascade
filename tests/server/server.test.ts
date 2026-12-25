@@ -106,6 +106,19 @@ describe("the server", () => {
     ])
       await call("GET", path);
   });
+  it("knows the library by its own names, and the whole archive", async () => {
+    const { titles } = await call<{ titles: string[][] }>("GET", "/catalogue/titles");
+    expect(titles.length).toBeGreaterThan(15_000);
+    expect(
+      titles.filter(([, title]) => /SCP Foundation$/.test(title as string)).length,
+    ).toBeLessThan(5);
+    const { episodes } = await call<{ episodes: { number: number }[] }>("GET", "/episodes");
+    const known = new Set(episodes.map((e) => e.number));
+    const last = Math.max(...known);
+    const missing = Array.from({ length: last }, (_, i) => i + 1).filter((n) => !known.has(n));
+    // A few numbers were never given out, or never put on its pages.
+    expect(missing.length, `missing: ${missing.slice(0, 40).join(", ")}`).toBeLessThan(15);
+  });
   it("tells everything there is, piece by piece, to a device that is new", async () => {
     let after = 0;
     const seen = new Set<string>();

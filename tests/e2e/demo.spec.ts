@@ -126,6 +126,31 @@ for (const part of [0, 1, 2, 3])
     }
   });
 
+test("a download is removed where it is, and asked about first", async ({ page }) => {
+  await tab(page, "Listen");
+  const row = page.locator(".episode").filter({ hasText: "Three Miles" });
+  await row.getByRole("button", { name: "Remove the download of Three Miles" }).click();
+  await row.getByRole("button", { name: "Keep" }).click();
+  await expect(row.getByRole("button", { name: "Play Three Miles" })).toBeVisible();
+  await row.getByRole("button", { name: "Remove the download of Three Miles" }).click();
+  await row.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(row.getByRole("button", { name: "Download Three Miles" })).toBeVisible();
+  await expect(row).toContainText(/Not on this (phone|computer)/);
+});
+
+test("on a computer, Search and Sources are pages: nothing on them says close", async ({
+  page,
+}) => {
+  const wide = (page.viewportSize()?.width ?? 0) >= 900;
+  await page
+    .getByRole("button", { name: /^Search/ })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { name: "Search" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Close", exact: true })).toHaveCount(wide ? 0 : 1);
+});
+
 test("back closes one thing at a time", async ({ page }) => {
   await page.keyboard.press("/");
   await page.getByRole("searchbox", { name: "Search everything" }).fill("antimem");

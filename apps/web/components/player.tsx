@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { clock } from "@cascade/shared";
 import { close, onLeave, useApp, useStore, useView } from "@/lib/client/go";
 import { useLive } from "@/lib/client/live";
+import { place } from "@/lib/client/place";
 import { partsOf } from "@/lib/client/player";
 import { EASE, ease, move, ms, over } from "@/lib/motion";
 import { Choices, Sheet } from "./menu";
@@ -195,14 +196,14 @@ export function PlayerSheet() {
               {download && download.step !== "here" ? (
                 <>
                   {download.step === "coming"
-                    ? `Coming to this phone, ${Math.round(download.part * 100)}%. It plays meanwhile.`
+                    ? `Coming to this ${place()}, ${Math.round(download.part * 100)}%. It plays meanwhile.`
                     : download.step === "server"
                       ? "The server is getting it. A minute or two."
                       : (download.message ?? "Waiting for signal.")}
                 </>
               ) : (
                 <>
-                  {trouble ?? "Not on this phone."}
+                  {trouble ?? `Not on this ${place()}.`}
                   {signal && !download && (
                     <button type="button" onClick={() => shelf.get(episode.number)}>
                       Download

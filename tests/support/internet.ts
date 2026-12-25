@@ -57,6 +57,8 @@ const listing = (
       a.link,
       {
         ...a,
+        // As the real one has it: the title of the web page.
+        ...(a.title ? { title: `${a.title} - SCP Foundation` } : {}),
         url: `https://scp-wiki.wikidot.com/${a.link}`,
         content_file: `content_${Math.floor(i / per)}.json`,
         rating: 100 - i,

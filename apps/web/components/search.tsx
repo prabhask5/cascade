@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { close, open, useApp, useStore, useView } from "@/lib/client/go";
 import { useLive } from "@/lib/client/live";
 import { COLOUR } from "@/lib/client/masonry";
+import { place } from "@/lib/client/place";
 import { Chips, Icon, Passing, Round } from "./paper";
 import { openEntry, openItem } from "./reader-open";
 import { usePanel } from "./panel";
@@ -148,7 +149,7 @@ export function Search() {
               here: false,
               read: false,
               removed: false,
-              says: `${["SCP", cls, author && `by ${author}`].filter(Boolean).join(", ")}, not on this phone`,
+              says: `${["SCP", cls, author && `by ${author}`].filter(Boolean).join(", ")}, not on this ${place()}`,
             },
             title,
           );
@@ -206,7 +207,7 @@ export function Search() {
       open(app, "player");
     } else if (f.item) openItem(app, f.item.id, el);
     else if (f.entry) openEntry(app, f.entry, el);
-    else app.say("Not on this phone. It opens when there is signal.");
+    else app.say(`Not on this ${place()}. It opens when there is signal.`);
   };
   return (
     <div className="panel" ref={panel} role="dialog" aria-modal="true" aria-label="Search">
@@ -239,7 +240,7 @@ export function Search() {
             items={[
               ["all", "All"],
               ["unread", "Not read"],
-              ["here", "On this phone"],
+              ["here", `On this ${place()}`],
               ["read", "Read"],
             ]}
             on={which}
@@ -299,8 +300,8 @@ export function Search() {
         )}
         <p className="hint">
           {signal
-            ? "Searches the whole SCP library and every episode, not only what is on the table. With no signal it searches this phone."
-            : "No signal: this searches what is on this phone, and the names of the whole SCP library."}
+            ? `Searches the whole SCP library and every episode, not only what is on the table. With no signal it searches this ${place()}.`
+            : `No signal: this searches what is on this ${place()}, and the names of the whole SCP library.`}
         </p>
       </div>
     </div>
