@@ -578,6 +578,9 @@ export async function authenticate(req: NextRequest): Promise<Caller> {
   const claims = decodeJwt(bearer);
   if (claims?.sub !== config.ownerUserId) return refuse(SESSION_EXPIRED);
   const { data, error } = await statelessClient(config).auth.getUser(bearer);
+  // Only the auth server's own word ends a session: one that is away, or busy, has said nothing.
+  if (error && !isAuthSessionMissingError(error) && ![401, 403].includes(error.status ?? 0))
+    throw new ApiError("upstream_error", "Could not reach Supabase. Try again in a moment.");
   if (error || data.user?.id !== config.ownerUserId) return refuse(SESSION_EXPIRED);
   return {
     supabase: tokenClient(bearer, config),
