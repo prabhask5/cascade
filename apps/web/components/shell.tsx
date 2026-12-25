@@ -7,7 +7,6 @@ import { useLive } from "@/lib/client/live";
 import { fetchEffects } from "@/lib/client/effects-later";
 import { EASE, move } from "@/lib/motion";
 import { Browse } from "./browse";
-import { Mini } from "./mini";
 import { Boat, Edge, Icon, type IconName } from "./paper";
 
 // What lies over the tabs is fetched just after the first paint: by the time a card is touched
@@ -22,6 +21,7 @@ const PARTS = [
   () => import("./menu"),
   () => import("./overlays"),
   () => import("./lock"),
+  () => import("./connection"),
 ] as const;
 const Reader = lazy(() => PARTS[0]().then((m) => ({ default: m.Reader })));
 const PlayerSheet = lazy(() => PARTS[1]().then((m) => ({ default: m.PlayerSheet })));
@@ -31,6 +31,7 @@ const Listen = lazy(() => PARTS[5]().then((m) => ({ default: m.Listen })));
 const Menu = lazy(() => PARTS[6]().then((m) => ({ default: m.Menu })));
 const Toast = lazy(() => PARTS[7]().then((m) => ({ default: m.Toast })));
 const SignalStrip = lazy(() => PARTS[7]().then((m) => ({ default: m.SignalStrip })));
+const Mini = lazy(() => PARTS[7]().then((m) => ({ default: m.Mini })));
 const Keys = lazy(() => PARTS[7]().then((m) => ({ default: m.Keys })));
 const NoSources = lazy(() => PARTS[7]().then((m) => ({ default: m.NoSources })));
 const SignedOut = lazy(() => PARTS[7]().then((m) => ({ default: m.SignedOut })));
@@ -38,6 +39,8 @@ const Lock = lazy(() => PARTS[8]().then((m) => ({ default: m.Lock })));
 const FirstOpen = lazy(() => import("./first").then((m) => ({ default: m.FirstOpen })));
 const Search = lazy(() => PARTS[3]().then((m) => ({ default: m.Search })));
 const Sources = lazy(() => PARTS[4]().then((m) => ({ default: m.Sources })));
+
+const Connection = lazy(() => PARTS[9]().then((m) => ({ default: m.Connection })));
 
 const TABS: readonly [Tab, IconName, string][] = [
   ["browse", "cards", "Browse"],
@@ -87,7 +90,7 @@ function Screen() {
   }, [opening]);
   const playing = useLive(app.player.live, (p) => p.episode !== null);
   const top = layers.at(-1);
-  const panel = layers.findLast((l) => l === "search" || l === "sources");
+  const panel = layers.findLast((l) => l === "search" || l === "sources" || l === "connection");
   const under = top === "reader" || top === "player";
   // A tab is made when it is first wanted, and then stays as it was left.
   const [made, setMade] = useState<readonly Tab[]>(["browse"]);
@@ -115,6 +118,7 @@ function Screen() {
         <div inert={under}>
           <Suspense>{layers.includes("search") && <Search />}</Suspense>
           <Suspense>{layers.includes("sources") && <Sources />}</Suspense>
+          <Suspense>{layers.includes("connection") && <Connection />}</Suspense>
           <Bar />
         </div>
       </div>
@@ -218,7 +222,9 @@ function Bar() {
   const tab = useView((v) => v.tab);
   return (
     <>
-      <Mini />
+      <Suspense>
+        <Mini />
+      </Suspense>
       <nav className="bar" aria-label="Main">
         <Edge seed={5} height={26} />
         <div>

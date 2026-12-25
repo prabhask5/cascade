@@ -2,6 +2,7 @@
 // reached, or it answered with its error envelope.
 import type { ApiErrorBody, ErrorCode, Session } from "@cascade/shared/api";
 import { TransportError } from "@cascade/local";
+import { log, watch } from "./watch";
 
 export type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
@@ -32,23 +33,46 @@ export async function ask<T>(
   token?: string,
 ): Promise<T> {
   let response: Response;
+  const at = Date.now();
+  const began = performance.now();
+  const sending = body === undefined ? undefined : JSON.stringify(body);
+  const over = (status: number) => {
+    watch.requests++;
+    watch.sent += sending?.length ?? 0;
+    if (!status || status >= 500) watch.failed++;
+    const about = (body as { notes?: unknown[] } | undefined)?.notes?.length;
+    if (about && status === 200) watch.notes = { sent: watch.notes.sent + about, last: at };
+    log({
+      at,
+      method,
+      path,
+      status,
+      ms: Math.round(performance.now() - began),
+      ...(about ? { about } : {}),
+    });
+  };
   try {
     response = await fetch(`/api/v1${path}`, {
       method,
       cache: "no-store",
       headers: {
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(sending === undefined ? {} : { "Content-Type": "application/json" }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(sending === undefined ? {} : { body: sending }),
       signal: AbortSignal.timeout(LONGEST),
     });
   } catch {
+    over(0);
     throw new TransportError("network", "The server was not reached.");
   }
+  over(response.status);
   const type = response.headers.get("content-type") ?? "";
-  if (response.ok)
-    return (type.includes("json") ? await response.json() : await response.text()) as T;
+  if (response.ok) {
+    const text = await response.text();
+    watch.received += text.length;
+    return (type.includes("json") ? JSON.parse(text) : text) as T;
+  }
   const said = type.includes("json")
     ? ((await response.json().catch(() => null)) as ApiErrorBody | null)
     : null;

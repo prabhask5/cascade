@@ -7,6 +7,8 @@ import { move, ms } from "@/lib/motion";
 import { Block } from "./browse";
 import { Boat, Icon, Water } from "./paper";
 
+export { Mini } from "./mini";
+
 export function Toast() {
   const toast = useView((v) => v.toast);
   const box = useRef<HTMLDivElement>(null);

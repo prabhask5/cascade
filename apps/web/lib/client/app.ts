@@ -18,9 +18,10 @@ import { DownloadShelf, fileAddress } from "./downloads";
 import { Live } from "./live";
 import { Player } from "./player";
 import { applyTheme } from "./theme";
+import { log, watch } from "./watch";
 
 export type Tab = "browse" | "listen" | "saved";
-export type Layer = "reader" | "search" | "sources" | "player";
+export type Layer = "reader" | "search" | "sources" | "connection" | "player";
 export type Filter = "all" | "wiki" | "scp" | "tale" | "feed";
 export type Shelf = "saved" | "finished";
 export type Undo = () => void;
@@ -199,7 +200,15 @@ export class App {
         };
       };
       this.stops.push(
-        listen(access, () => document.visibilityState === "visible" && void this.sync.kick()),
+        listen(access, () => document.visibilityState === "visible" && void this.sync.kick(), {
+          on: (on) => (watch.live = { ...watch.live, on }),
+          heard: (table, { state, kept, device }) => {
+            const at = Date.now();
+            watch.live = { on: true, heard: watch.live.heard + 1, last: at };
+            const path = `${table} ${kept && state === "later" ? "saved" : (state ?? "")} ${device ?? ""}`;
+            log({ at, method: "LIVE", path, status: null, ms: 0 });
+          },
+        }),
       );
     });
     await this.arrive();

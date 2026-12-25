@@ -10,7 +10,7 @@ import type {
 } from "@cascade/shared/api";
 
 export const DEMO_PIN = "123456";
-const TABLES = 4;
+const TABLES = 6;
 type Checks = ConnectResponse["checks"];
 
 /** What it is like at the moment. A scene of the guide changes it before it begins. */
@@ -24,6 +24,8 @@ export const world = {
   migrate: "well" as "well" | "fails" | "by hand" | "never",
   live: true,
   connection: {} as Partial<Connection>,
+  /** What Connection sees: all well, or a moment ago it was not. */
+  traffic: "well" as "well" | "slow" | "no answer",
   /** How the first filling of the library goes. */
   library: "well" as "well" | "one fails" | "stays",
   began: 0,
@@ -151,7 +153,7 @@ function migrated(): MigrateResponse {
   return {
     ok,
     method: world.migrate === "by hand" ? "manual" : "pg-meta",
-    applied: ok ? [1, 2, 3, 4] : [],
+    applied: ok ? Array.from({ length: TABLES }, (_, i) => i + 1) : [],
     schema_version: ok ? TABLES : world.migrate === "by hand" ? 0 : 1,
     latest_version: TABLES,
     message: ok
@@ -216,7 +218,7 @@ async function answer(
   body: Asked,
   lines: boolean,
 ): Promise<Response> {
-  await wait(path === "/setup/connect" ? 500 : 160);
+  await wait(path === "/setup/connect" ? 500 : path.endsWith("/connection") ? 80 : 160);
   if (path === "/health") return world.answers === "well" ? json({ status: "ok" }) : json({}, 502);
   if (world.answers === "badly") return refuse("upstream_error", "Could not reach Supabase.", 503);
   switch (path) {
@@ -264,12 +266,14 @@ async function answer(
         reachable: true,
         schema_version: TABLES,
         latest_version: TABLES,
-        has_database_url: false,
-        secret_from: "env",
+        has_database_url: true,
+        secret_from: "file",
         reset_pin_env: false,
-        version: "the demo",
+        version: "1.0.0",
         ...world.connection,
       } satisfies Connection);
+    case "/connection":
+      return json((await import("./demo-traffic")).traffic(world.traffic));
     case "/auth/pin":
     case "/auth/pin/change": {
       const pin = body.current ?? body.pin;

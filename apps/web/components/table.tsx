@@ -21,6 +21,10 @@ const STEP = 350;
 export const isWide = (): boolean =>
   typeof matchMedia === "function" && matchMedia("(min-width: 900px)").matches;
 
+/** What lies under the reader and the player, beside the menu. */
+export const under = (): Element | null =>
+  [...document.querySelectorAll(".panel")].at(-1) ?? document.querySelector("main");
+
 export function Table({
   cards,
   scroller,

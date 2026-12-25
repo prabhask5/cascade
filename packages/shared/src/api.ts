@@ -125,6 +125,35 @@ export const connectionSchema = z.object({
   version: z.string(),
 });
 export type Connection = z.infer<typeof connectionSchema>;
+const passedSchema = z.object({ at: z.number(), ms: z.number(), ok: z.boolean() });
+export const trafficSchema = z.object({
+  /** The server's clock, in milliseconds. */
+  now: z.number(),
+  since: z.number(),
+  supabase: z.object({
+    answers: z.boolean(),
+    requests: z.number().int(),
+    failed: z.number().int(),
+    sent: z.number().int(),
+    received: z.number().int(),
+    recent: z.array(passedSchema),
+    /** The last thing that went wrong, and when it was well again. */
+    trouble: z
+      .object({ at: z.number(), message: z.string(), over: z.number().nullable() })
+      .nullable(),
+  }),
+  jobs: z.array(
+    z.object({
+      name: z.enum(["feeds", "library", "tidy"]),
+      at: z.number(),
+      next: z.number(),
+      ok: z.boolean(),
+    }),
+  ),
+  /** Devices that are signed in, and how many of them know of the last change. */
+  devices: z.object({ signed_in: z.number().int(), in_step: z.number().int() }).nullable(),
+});
+export type Traffic = z.infer<typeof trafficSchema>;
 const pin = z.string().min(1).max(200);
 export const createPinRequestSchema = z.object({ pin, confirm: pin });
 export const setupSourcesRequestSchema = z.object({
@@ -593,6 +622,14 @@ export const ROUTES: readonly Route[] = [
     summary: "Where everything is kept, and whether the tables are the newest. Never the keys.",
     auth: "owner",
     response: connectionSchema,
+  },
+  {
+    method: "GET",
+    path: "/connection",
+    summary:
+      "What passes between this server and Supabase: how long answers take, what failed, when the server's own jobs ran. Asks Supabase once to find out.",
+    auth: "owner",
+    response: trafficSchema,
   },
   {
     method: "GET",

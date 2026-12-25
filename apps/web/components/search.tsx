@@ -2,7 +2,7 @@
 // there is none.
 import type { CatalogueEntry, Item, Titles } from "@cascade/shared/api";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { close, open, useApp, useStore, useView } from "@/lib/client/go";
+import { open, useApp, useStore, useView } from "@/lib/client/go";
 import { useLive } from "@/lib/client/live";
 import { COLOUR } from "@/lib/client/masonry";
 import { place } from "@/lib/client/place";

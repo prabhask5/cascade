@@ -18,7 +18,7 @@ import { effects } from "@/lib/client/effects-later";
 import { cardOf, isSaved, soon } from "./card";
 import { Edge, Icon, MiniRiver, Round, Water } from "./paper";
 import { openEntry, takeOrigin } from "./reader-open";
-import { isWide } from "./table";
+import { isWide, under } from "./table";
 
 /** Each kind's own page: how high its picture and its sheet are, its cut, its tint, its name's size. */
 const LOOKS = {
@@ -604,7 +604,7 @@ function grow(
   const whole = el.getBoundingClientRect();
   const wide = isWide();
   // Beside a menu only the table steps back; on a phone everything does.
-  const behind = document.querySelector(wide ? ".panel, main" : ".stage");
+  const behind = wide ? under() : document.querySelector(".stage");
   if (!box || still()) {
     list.push(
       move(el, order([{ transform: `translateY(${whole.height}px)` }, { transform: "none" }]), {
@@ -747,17 +747,17 @@ function grow(
       );
     }
   }
-  const under = { ...opts, calm: [{}, {}], fill: (back ? "backwards" : "forwards") as FillMode };
+  const below = { ...opts, calm: [{}, {}], fill: (back ? "backwards" : "forwards") as FillMode };
   list.push(
     move(
       behind,
       order([{ transform: "none" }, { transform: `scale(${wide ? 0.965 : 0.94})` }]),
-      under,
+      below,
     ),
   );
   list.push(
     move(document.querySelector(".scrim"), order([{ opacity: 0 }, { opacity: 1 }]), {
-      ...under,
+      ...below,
       calm,
     }),
   );

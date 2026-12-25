@@ -3,11 +3,9 @@
 import { GROUPS, megabytes, moveEdge, type Widths } from "@cascade/shared";
 import type {
   ApiToken,
-  ConnectResponse,
   Connection as Connected,
   Device,
   Export,
-  MigrateResponse,
   OpmlResponse,
   Settings,
   Source,
@@ -16,15 +14,14 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { forgetDevice } from "@/lib/client/app";
 import { deviceName, home, installed } from "@/lib/client/device";
 import { place } from "@/lib/client/place";
-import { useApp, useStore, useView } from "@/lib/client/go";
+import { open, useApp, useStore, useView } from "@/lib/client/go";
 import { ask, forgetSession } from "@/lib/client/api";
 import { keepPin } from "@/lib/client/keep-pin";
 import { enterDemo } from "@/lib/client/demo-switch";
 import { useLive } from "@/lib/client/live";
 import { readLock, updateLock } from "@/lib/client/lock";
 import { still } from "@/lib/motion";
-import { Icon, Round } from "./paper";
-import { Manual } from "./manual";
+import { Icon } from "./paper";
 import { PanelHead, usePanel } from "./panel";
 import { PinPad, PinSays } from "./pin-pad";
 import { Switch } from "./switch";
@@ -595,7 +592,7 @@ function Rest({ run, busy }: { run: Run; busy: string | null }) {
       <Tokens run={run} />
       <Pin />
       <LockChoice />
-      <Connection run={run} busy={busy} />
+      <Connection />
       {!app.backend.demo && (
         <Group title="Demo mode">
           <p>
@@ -991,100 +988,35 @@ function LockChoice() {
 }
 
 // ── the connection ─────────────────────────────────────────────────────────
-function Connection({ run, busy }: { run: Run; busy: string | null }) {
-  const { backend } = useApp();
+/** Whether it is well, and the way to where it is watched. */
+function Connection() {
+  const app = useApp();
+  const signal = useView((v) => v.signal);
   const [now, setNow] = useState<Connected | null>(null);
-  const [checks, setChecks] = useState<ConnectResponse["checks"] | null>(null);
-  const [sql, setSql] = useState<string | null>(null);
-  const look = useCallback(
-    () => void backend.call<Connected>("GET", "/setup/connection").then(setNow, () => {}),
-    [backend],
+  useEffect(
+    () => void app.backend.call<Connected>("GET", "/setup/connection").then(setNow, () => {}),
+    [app],
   );
-  useEffect(look, [look]);
-  if (!now) return null;
-  const behind = now.reachable && (now.schema_version ?? 0) < now.latest_version;
-  const update = () =>
-    void run(
-      "migrate",
-      async () => {
-        const answer = await backend.call<MigrateResponse>("POST", "/setup/migrate");
-        if (!answer.ok && answer.method === "manual")
-          setSql(await backend.call<string>("GET", "/setup/sql"));
-        if (!answer.ok) throw new Error(answer.message);
-        setSql(null);
-        return answer;
-      },
-      (a) => (a.applied.length ? "The tables are up to date now" : "The tables were up to date"),
-    ).then(look);
+  const behind = now?.reachable && (now.schema_version ?? 0) < now.latest_version;
   return (
     <Group title="Connection">
-      <ul className="lines facts">
-        <Fact
-          name={now.supabase_url}
-          says={now.reachable ? "Supabase answers" : "Supabase does not answer"}
-        />
-        <Fact
-          name={behind ? "The tables are behind" : "The tables are up to date"}
-          says={
-            now.schema_version === null
-              ? "Their version is not known"
-              : `Version ${now.schema_version} of ${now.latest_version}. ${
-                  now.has_database_url ? "Updated straight in Postgres" : "Updated through Supabase"
-                }`
-          }
-        />
-        <Fact
-          name={now.secret_from === "env" ? "Key in the environment" : "Key in the data folder"}
-          says="Encrypts what the server keeps"
-        />
-        {now.reset_pin_env && (
-          <Fact name="RESET_PIN is still set" says="Take it away: the next start clears your PIN" />
-        )}
-        {checks?.map((c) => (
-          <Fact
-            key={c.id}
-            name={c.label}
-            says={c.hint ? `${c.message} ${c.hint}` : c.message}
-            ok={c.ok}
-          />
-        ))}
-      </ul>
-      {sql && <Manual sql={sql} />}
-      <div className="buttons">
-        <button
-          type="button"
-          className="act"
-          disabled={busy !== null}
-          onClick={() =>
-            void run("test", async () =>
-              setChecks(
-                (
-                  await backend.call<ConnectResponse>("POST", "/setup/connect", {
-                    check_only: true,
-                  })
-                ).checks,
-              ),
-            ).then(look)
-          }
-        >
-          {busy === "test" ? "Trying" : "Test the connection"}
-        </button>
-        {(behind || sql) && (
-          <button type="button" className="act" disabled={busy !== null} onClick={update}>
-            {busy === "migrate" ? "Working" : sql ? "I have run it" : "Update the tables"}
-          </button>
-        )}
-      </div>
-      <p className="about">Cascade {now.version}</p>
+      <button type="button" className="onward" onClick={() => open(app, "connection")}>
+        <span>
+          <strong>
+            {!signal
+              ? "The server is not reached"
+              : !now
+                ? "Asking the server"
+                : !now.reachable
+                  ? "Supabase does not answer"
+                  : behind
+                    ? "The tables are behind"
+                    : "All is well"}
+          </strong>
+          <small>What goes over it, how long it takes, and what went wrong</small>
+        </span>
+        <Icon name="back" size={24} width={2.1} />
+      </button>
     </Group>
   );
 }
-const Fact = ({ name, says, ok }: { name: string; says: string; ok?: boolean }) => (
-  <li>
-    <span>
-      <strong>{name}</strong>
-      <small>{says}</small>
-    </span>
-    {ok !== undefined && <Icon name={ok ? "check" : "x"} size={20} width={2.4} />}
-  </li>
-);

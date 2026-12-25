@@ -2957,7 +2957,395 @@ main {
 }
 
 /* ── a wide window ── */
+/* ── the connection, watched ── */
+.onward {
+  width: 100%;
+  min-height: 72px;
+  border-radius: 16px;
+  background: var(--peri);
+  padding: 10px 12px 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+}
+.onward strong {
+  display: block;
+  font: 400 18px/23px var(--font-name);
+}
+.onward small {
+  display: block;
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 500;
+  color: var(--soft);
+}
+.onward svg {
+  flex: none;
+  transform: scaleX(-1);
+}
+.watched {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "head" "shores" "tiles" "times" "log" "wrong" "held" "kept";
+}
+.watched .head {
+  grid-area: head;
+  margin-bottom: 2px;
+}
+.watched .head h1 {
+  font-size: 34px;
+}
+.head-says {
+  display: none;
+}
+.shores {
+  grid-area: shores;
+  position: relative;
+  height: 168px;
+  border-radius: 24px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--peri) 30%, var(--sheet));
+  box-shadow: var(--card-shadow);
+}
+.shores .water {
+  top: auto !important;
+  bottom: -64px;
+}
+.shores .near {
+  bottom: -30px;
+}
+.isle {
+  position: absolute;
+  bottom: 38px;
+  width: 25%;
+  filter: drop-shadow(0 -3px 5px var(--shade));
+}
+.shore {
+  position: absolute;
+  width: 25%;
+  bottom: 12px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+}
+.strait {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12.5%;
+}
+.strait > strong {
+  position: absolute;
+  left: -14px;
+  right: -14px;
+  bottom: 118px;
+  text-align: center;
+  white-space: nowrap;
+  font: 400 17px/28px var(--font-name);
+}
+.strait > div {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  bottom: 47px;
+}
+.tiles {
+  grid-area: tiles;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.tiles > div {
+  border-radius: 20px;
+  padding: 14px 16px 15px;
+  min-width: 0;
+}
+.tiles p {
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 500;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.tiles p:first-child {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.tiles i {
+  width: 9px;
+  height: 9px;
+  border-radius: 5px;
+  background: #5b9a63;
+  transition: background-color 0.4s;
+}
+.tiles i[data-state="wait"] {
+  background: #c4962d;
+}
+.tiles i[data-state="bad"] {
+  background: #d9705f;
+}
+.tiles strong {
+  display: block;
+  margin: 3px 0 1px;
+  font: 400 23px/28px var(--font-name);
+}
+.watch {
+  border-radius: 22px;
+  background: var(--sheet);
+  padding: 18px 20px 20px;
+  min-width: 0;
+  box-shadow: var(--card-shadow);
+}
+.watch > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.watch h2 {
+  font-size: 21px;
+  line-height: 27px;
+}
+.watch header span {
+  display: none;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--soft);
+}
+.segments.two {
+  height: 48px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--peri) 40%, var(--ground));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 14px;
+}
+.segments.two button {
+  border-radius: 11px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.segments.two [aria-pressed="true"] {
+  background: light-dark(var(--sheet), color-mix(in srgb, var(--peri) 75%, var(--sheet)));
+}
+.bars {
+  display: flex;
+  height: 84px;
+}
+.bars > i {
+  flex: 1;
+  overflow: hidden;
+  margin: 0 min(1.7px, 0.4%);
+}
+.bars i i {
+  display: block;
+  height: calc(100% + 6px);
+  border-radius: 5px;
+  background: var(--deep);
+  transition:
+    transform 0.4s var(--lively),
+    opacity 0.3s;
+}
+.bars [data-failed] {
+  background: #d9705f;
+}
+.sums {
+  margin: 14px 0 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.sums dt {
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 500;
+  color: var(--soft);
+}
+.sums dd {
+  margin: 0;
+  min-height: 26px;
+  font: 400 20px/26px var(--font-name);
+  white-space: nowrap;
+}
+.log {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.log li {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--peri) 16%, var(--sheet));
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  animation: arrive 0.45s var(--lively);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+.log li[data-failed] {
+  background: var(--apr);
+}
+.log li > * {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.log strong {
+  font-weight: 600;
+}
+.log span:not(:last-child) {
+  color: var(--soft);
+}
+.went-wrong {
+  grid-area: wrong;
+  border-radius: 16px;
+  background: var(--apr);
+  padding: 12px 16px;
+  font-size: 15px;
+  line-height: 21px;
+}
+.went-wrong strong {
+  display: block;
+}
+.held {
+  margin: 0;
+}
+.held > div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+  line-height: 34px;
+}
+.held > div + div {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.held dt,
+.watch .about {
+  color: var(--soft);
+}
+.held dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.watch .about {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.kept {
+  display: grid;
+  gap: 8px;
+}
+.kept li {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--but) 45%, var(--sheet));
+  padding: 10px 14px;
+}
+.kept strong {
+  display: block;
+  font-size: 15px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.kept span {
+  display: block;
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--soft);
+}
+.watch .lines li {
+  background: color-mix(in srgb, var(--peri) 16%, var(--sheet));
+}
+.watch .buttons {
+  margin-top: 14px;
+}
+.act.quiet {
+  background: light-dark(color-mix(in srgb, var(--peri) 40%, var(--ground)), var(--peri));
+  color: var(--ink);
+}
+
 @media (min-width: 900px) {
+  .panel > .watched {
+    padding-right: 48px;
+    gap: 16px;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    grid-template-areas:
+      "head head"
+      "shores shores"
+      "tiles tiles"
+      "times held"
+      "log log"
+      "wrong wrong"
+      "kept kept";
+  }
+  .watched > * {
+    max-width: 1000px;
+  }
+  .watched .head {
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 0;
+  }
+  .watched .head h1 {
+    font-size: 42px;
+  }
+  .head-says {
+    display: block;
+    font-weight: 600;
+  }
+  .shores {
+    height: 214px;
+  }
+  .shore {
+    font-size: 14px;
+  }
+  .strait > strong {
+    left: 0;
+    right: 0;
+    bottom: 101px;
+    font-size: 22px;
+  }
+  .strait > div {
+    left: 0;
+  }
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .watch header span {
+    display: block;
+  }
+  .bars {
+    height: 104px;
+  }
+  .log li {
+    grid-template-columns: 76px 52px minmax(0, 1fr) 44px 64px;
+  }
+  .log span:last-child {
+    text-align: right;
+  }
+  .kept {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   :root {
     --bar: 24px;
     --side: 208px;

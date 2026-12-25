@@ -2,7 +2,7 @@
 // comes up out of it, and what the bar showed is lifted from its place there to its place on
 // the sheet. The same movement backwards folds it up again.
 import { EASE, type Move, move, over, still } from "@/lib/motion";
-import { isWide } from "./table";
+import { isWide, under } from "./table";
 
 const UP = 760;
 const DOWN = 520;
@@ -51,11 +51,11 @@ export function fold(page: HTMLElement, back: boolean, held = 0): Folding {
 
   // What lies under it steps back, and is gone while it is open.
   if (wide && !at(".reader")) {
-    const under = { ...base, fill: (back ? "backwards" : "forwards") as FillMode };
-    go(at(".panel") ?? at("main"), { transform: "none" }, under, { transform: "scale(0.97)" });
+    const below = { ...base, fill: (back ? "backwards" : "forwards") as FillMode };
+    go(under(), { transform: "none" }, below, { transform: "scale(0.97)" });
     const veil = [{ opacity: 0 }, { opacity: 1 }];
     if (back) veil.reverse();
-    list.push(move(at(".scrim"), veil, { ...under, easing: "linear", calm: veil }));
+    list.push(move(at(".scrim"), veil, { ...below, easing: "linear", calm: veil }));
   }
 
   const whole = page.getBoundingClientRect();

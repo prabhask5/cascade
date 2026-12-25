@@ -7,6 +7,7 @@ import { DEMO_PIN, world } from "@/lib/client/demo-server";
 import { note } from "@/lib/client/device";
 import { close, open } from "@/lib/client/go";
 import { updateLock } from "@/lib/client/lock";
+import { log, watch } from "@/lib/client/watch";
 import { openEntry } from "./reader-open";
 
 /** What a scene can do. Each stops by itself when another scene begins. */
@@ -36,6 +37,13 @@ const cardOf = (title: string) =>
   [...document.querySelectorAll<HTMLElement>(".tab[data-on] .card")].find(
     (c) => c.querySelector(".card-title")?.textContent === title,
   ) as HTMLElement;
+const connection = async (s: Stage) => {
+  await s.see(".card");
+  open(s.app, "sources");
+  await s.wait(100);
+  open(s.app, "connection");
+  await s.see(".watched");
+};
 /** Four stories in Saved, one of them read. */
 const shelve = async (s: Stage) => {
   for (const t of ["Blood Falls", "Quiet Days", "Toynbee tiles", "SCP-1389"])
@@ -961,11 +969,39 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
           await s.press(`[aria-label="Lock Cascade"]`);
         },
       },
+      { name: "The way to Connection", play: (s) => sources(s, "Connection") },
+      {
+        name: "Connection, watched",
+        says: "A boat goes over with each question",
+        play: connection,
+      },
+      {
+        name: "Connection: between the server and Supabase",
+        play: async (s) => {
+          await connection(s);
+          await s.wait(900);
+          await s.press(".segments.two button:last-child");
+        },
+      },
+      {
+        name: "Connection: a story changed on another device",
+        play: async (s) => {
+          await connection(s);
+          for (const path of ["cr_states saved ", "cr_listens  iPhone"]) {
+            await s.wait(1600);
+            const at = Date.now();
+            watch.live = { on: true, heard: watch.live.heard + 1, last: at };
+            log({ at, method: "LIVE", path, status: null, ms: 0 });
+          }
+        },
+      },
       {
         name: "Connection, tested",
         play: async (s) => {
-          await sources(s, "Connection");
+          await connection(s);
           await s.press("button", "Test the connection");
+          await s.wait(900);
+          await down(s, await s.see(".watched"), 1e5);
         },
       },
       {
@@ -976,16 +1012,28 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
           world.migrate = "by hand";
         },
         play: async (s) => {
-          await sources(s, "Connection");
+          await connection(s);
           await s.press("button", "Update the tables");
+          await s.wait(2300);
+          await down(s, await s.see(".watched"), 1e5);
         },
       },
       {
         name: "Connection: Supabase does not answer",
         before: () => {
           world.connection = { reachable: false, schema_version: null, reset_pin_env: true };
+          world.traffic = "no answer";
         },
-        play: (s) => sources(s, "Connection"),
+        play: connection,
+      },
+      {
+        name: "Connection: the server is not reached",
+        play: async (s) => {
+          await connection(s);
+          await s.wait(1800);
+          world.answers = "no";
+          s.app.view.set({ signal: false });
+        },
       },
     ],
   ],
