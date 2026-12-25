@@ -117,13 +117,13 @@ test("a Supabase that cannot answer signs nobody out; signing out does, for good
       [503, "<html>"],
     ] as [number, string][]) {
       const answer = await session(key);
-      expect(answer.status(), says[1]).toBe(502);
+      expect(answer.status(), says[1]).toBe(503);
       expect(answer.headers()["set-cookie"]).toBeUndefined();
       // Nor is a token that was given out before called a wrong one.
       const pulled = await restarted.get("/api/v1/sync?after=0", {
         headers: { Authorization: `Bearer ${access_token}` },
       });
-      expect(pulled.status(), says[1]).toBe(502);
+      expect(pulled.status(), says[1]).toBe(503);
     }
     await stop();
     await start();

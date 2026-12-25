@@ -273,6 +273,24 @@ describe.skipIf(!available)("in Postgres", () => {
     ).toBe("refused");
   });
 
+  it("every change in a function names its rows: Supabase refuses one that does not", async () => {
+    const functions = await admin<{ name: string; body: string }>(
+      "select proname as name, prosrc as body from pg_proc where proname like 'cr\\_%'",
+      [],
+    );
+    expect(functions.length).toBeGreaterThan(5);
+    const bare = functions.flatMap(({ name, body }) =>
+      [
+        ...body
+          .replace(/--[^\n]*/g, "")
+          .matchAll(/(?<!do )\b(update\s+[\w.]+(\s+\w+)?\s+set|delete\s+from)\b[^;]*;/gi),
+      ]
+        .filter(([statement]) => !/\bwhere\b/i.test(statement))
+        .map(([statement]) => `${name}: ${statement.trim().slice(0, 80)}`),
+    );
+    expect(bare).toEqual([]);
+  });
+
   it("begins with the same settings as the device", async () => {
     const { settings } = await pull(owner);
     if (settings) expect(settings).toEqual(DEFAULTS);

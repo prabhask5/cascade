@@ -62,7 +62,7 @@ test("a server that has trouble is named, and not taken for no signal", async ({
   await signIn(page);
   await page.route("**/api/v1/sync?*", (r) =>
     r.fulfill({
-      status: 502,
+      status: 503,
       json: { error: { code: "upstream_error", message: "Could not reach Supabase." } },
     }),
   );

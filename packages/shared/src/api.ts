@@ -13,7 +13,8 @@ export const ERROR_STATUS = {
   locked: 423,
   rate_limited: 429,
   internal_error: 500,
-  upstream_error: 502,
+  // Not 502: Cloudflare, for one, puts a page of its own in the place of what a 502 says.
+  upstream_error: 503,
   not_configured: 503,
 } as const;
 export type ErrorCode = keyof typeof ERROR_STATUS;
