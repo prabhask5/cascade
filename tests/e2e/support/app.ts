@@ -105,8 +105,12 @@ export async function signIn(page: Page): Promise<void> {
   await page.waitForTimeout(600);
 }
 
-/** Everyone can use what is on the screen, once it has come to rest: half faded in, nothing has contrast. */
-export async function accessible(page: Page): Promise<void> {
+/** Once everything has come to rest. What is only beginning to move does so after two frames. */
+export async function rest(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(() => drawn(null)))),
+  );
   await page.waitForFunction(() =>
     document
       .getAnimations()
@@ -114,6 +118,22 @@ export async function accessible(page: Page): Promise<void> {
         (a) => a.playState !== "running" || a.effect?.getComputedTiming().endTime === Infinity,
       ),
   );
+}
+
+/**
+ * The app opens with no signal from now on: its service worker is at work and has the page. Whether
+ * it also has the page that is open now says nothing: one that was loading just as the worker began
+ * is left alone until the next time.
+ */
+export const opensOffline = (page: Page) =>
+  page.waitForFunction(async () => {
+    const at = await navigator.serviceWorker.getRegistration();
+    return at?.active?.state === "activated" && !!(await caches.match("/"));
+  });
+
+/** Everyone can use what is on the screen, once it has come to rest: half faded in, nothing has contrast. */
+export async function accessible(page: Page): Promise<void> {
+  await rest(page);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 }
 

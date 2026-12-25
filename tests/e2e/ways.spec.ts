@@ -1,8 +1,7 @@
 // Which page a browser may open, with the demo on and off, and what the demo leaves alone on the
 // owner's own device.
-import { away, card, expect, holds, setUp, signIn, test } from "./support/app.ts";
+import { away, card, expect, holds, opensOffline, setUp, signIn, test } from "./support/app.ts";
 
-test.describe.configure({ mode: "serial" });
 test.beforeAll(async ({ request }) => {
   test.setTimeout(150_000);
   await setUp(request);
@@ -96,7 +95,7 @@ test("when the sign-in page in front of the server asks again, the next opening 
 }) => {
   test.skip(browserName !== "chromium", "only Chromium lets a test stand before a service worker");
   await signIn(page);
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await opensOffline(page);
   let shut = true;
   // As such a page does it: everything but /api and /demo is sent to another address.
   await context.route(

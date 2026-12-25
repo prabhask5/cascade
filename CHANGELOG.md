@@ -23,3 +23,4 @@ What changed for whoever uses Cascade or builds on it. The newest is on top.
 - The archive of This American Life was missing its first two hundred episodes and the newest ones.
 - Titles from the SCP Wiki no longer end in the name of the site.
 - A touch on the menu while something was closing left the app.
+- What was done just before the app was closed could be lost on a slow device.

@@ -3,7 +3,6 @@ import { type Changes, type Item, ROUTES } from "@cascade/shared/api";
 import type { APIRequestContext } from "@playwright/test";
 import { expect, PIN, setUp, test } from "./support/app.ts";
 
-test.describe.configure({ mode: "serial" });
 test.skip(
   ({ isMobile, browserName }) => isMobile || browserName !== "chromium",
   "the same in every browser: once is enough",

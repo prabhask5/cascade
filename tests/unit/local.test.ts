@@ -119,6 +119,18 @@ describe("on the device", () => {
     expect(server.got.map((n) => n.kind)).toEqual(["done"]);
   });
 
+  it("what is done while other things are still being written is not left waiting for them", async () => {
+    const a = item();
+    server.put(a);
+    const store = await opened();
+    await sync(store).kick();
+    void store.keepTexts([{ id: "b", html: "x".repeat(1e6), words: 1 }]);
+    void store.act({ kind: "done", item: a.id });
+    // Closed in the same moment: what the browser was not given by now is lost.
+    store.close();
+    expect((await opened()).snapshot.items.get(a.id)?.state).toBe("finished");
+  });
+
   it("what cannot be sent holds up nothing that comes, and is sent later", async () => {
     const a = item();
     server.put(a);

@@ -8,7 +8,6 @@ import { type APIRequestContext, request as playwrightRequest } from "@playwrigh
 import { PORT } from "../playwright.config.ts";
 import { asNew, DATA, expect, PIN, SUPABASE, test } from "./support/app.ts";
 
-test.describe.configure({ mode: "serial" });
 test.skip(
   ({ isMobile, browserName }) => isMobile || browserName !== "chromium",
   "the same in every browser: once is enough",

@@ -168,12 +168,15 @@ export class Store {
     return { items, listens, settings };
   }
 
-  /** Writes go one after another; a failed one is said and does not stop the next. */
+  /**
+   * Given to the browser at once, which does those that touch the same things in this order: what
+   * waited here for its turn would be lost when the app is closed. A failed one is said and does
+   * not stop the next.
+   */
   private write(names: string[], work: (s: Stores) => void): Promise<void> {
-    const mine = this.writing.then(async () => {
-      if (this.db) await transact(this.db, names, "readwrite", work);
-    });
-    this.writing = mine.catch((error) => console.warn("[store] could not write", error));
+    const mine = this.db ? transact(this.db, names, "readwrite", work) : Promise.resolve();
+    const said = mine.catch((error) => console.warn("[store] could not write", error));
+    this.writing = Promise.all([this.writing, said]);
     return mine;
   }
 
