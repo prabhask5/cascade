@@ -27,6 +27,8 @@ pnpm dev          # http://localhost:3000, paste the keys of dev/supabase/dev.en
 
 No other test touches the internet: `tests/support/internet.ts` pretends to be it.
 
+Each end-to-end test stands on its own: it makes what it needs and leans on no test before it. CI runs one that failed once more, by itself, and one that needs another can only fail again. To see it: `pnpm test:e2e tests/e2e/lock.spec.ts:174 --project=chromium-desktop`.
+
 Before a pull request: `pnpm format && pnpm lint && pnpm typecheck && pnpm knip && pnpm test`.
 
 ## What is generated

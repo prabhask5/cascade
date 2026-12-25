@@ -1,7 +1,6 @@
 // On the subway. The app is opened with no signal at all, by its service worker.
-import { card, expect, holds, setUp, signIn, tab, test } from "./support/app.ts";
+import { card, expect, holds, opensOffline, setUp, signIn, tab, test } from "./support/app.ts";
 
-test.describe.configure({ mode: "serial" });
 test.beforeAll(async ({ request }) => {
   test.setTimeout(150_000);
   await setUp(request);
@@ -17,7 +16,7 @@ test("opened with no signal: everything is there to read, to finish and to hear,
 }) => {
   test.setTimeout(120_000);
   await signIn(page);
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await opensOffline(page);
   await tab(page, "Listen");
   const episode = page.locator(".episode").filter({ hasText: "129 Cars" });
   await episode.getByRole("button", { name: "Download 129 Cars" }).click();

@@ -2,7 +2,6 @@
 import type { Changes, ClientSession, Item } from "@cascade/shared/api";
 import { expect, PIN, setUp, test } from "./support/app.ts";
 
-test.describe.configure({ mode: "serial" });
 test.skip(
   ({ isMobile, browserName }) => isMobile || browserName !== "chromium",
   "the same in every browser: once is enough",
@@ -112,6 +111,17 @@ test("an API token opens it until it is revoked, and everything can be taken out
     await request.post("/api/v1/tokens", { headers: auth(), data: { name: "Script" } })
   ).json();
   const mine = { Authorization: `Bearer ${made.token}` };
+  const { items } = (await (
+    await request.get("/api/v1/sync?after=0", { headers: mine })
+  ).json()) as Changes;
+  const read = items?.find((i) => i.state === "table") as Item;
+  const note = {
+    id: crypto.randomUUID(),
+    at: new Date().toISOString(),
+    kind: "done",
+    item: read.id,
+  };
+  await request.post("/api/v1/notes", { headers: mine, data: { notes: [note] } });
   const everything = await (await request.get("/api/v1/export", { headers: mine })).json();
   expect(everything.items.some((i: Item) => i.state === "finished")).toBe(true);
   expect((await request.post("/api/v1/import", { headers: mine, data: everything })).ok()).toBe(

@@ -48,6 +48,13 @@ export function transact<T>(
       .then(
         (value) => {
           result = value;
+          // Everything is asked for. Said so, it is finished also when the page is gone by then.
+          if (mode === "readwrite")
+            try {
+              tx.commit();
+            } catch {
+              // Already over.
+            }
         },
         (error: unknown) => {
           failure = error;

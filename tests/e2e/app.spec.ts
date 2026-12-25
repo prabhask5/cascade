@@ -6,6 +6,7 @@ import {
   holds,
   kick,
   PIN,
+  rest,
   setUp,
   signIn,
   site,
@@ -18,7 +19,6 @@ interface App {
   store: { snapshot: { items: Map<string, Item> }; act: (note: object) => Promise<void> };
   sync: { kick: () => Promise<boolean> };
 }
-test.describe.configure({ mode: "serial" });
 test.beforeAll(async ({ request }) => {
   test.setTimeout(150_000);
   await setUp(request);
@@ -37,9 +37,12 @@ test("done is gone, undo brings it back, and it stays gone after opening the app
   await expect(card(page, title)).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(card(page, title)).toBeVisible();
+  // While it unfolds the button is not where it will be.
+  await rest(page);
   await card(page, title)
     .getByRole("button", { name: `Done with ${title}` })
     .click();
+  await expect(card(page, title)).toHaveCount(0);
   await expect.poll(async () => (await holds(page)).waiting).toBe(0);
   await page.reload();
   await expect(page.locator(".card").first()).toBeVisible();
@@ -47,6 +50,27 @@ test("done is gone, undo brings it back, and it stays gone after opening the app
   await tab(page, "Saved");
   await page.getByRole("button", { name: /^Finished/ }).click();
   await expect(card(page, title)).toBeVisible();
+});
+
+test("what was done just before the app was closed is not lost, on a slow device either", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "only Chromium lets a test slow it down");
+  const slow = await context.newCDPSession(page);
+  await slow.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.evaluate(() => {
+      const { store } = (window as unknown as { cascade: App }).cascade;
+      void store.act({ kind: "settings", changes: { text_size: 23 } });
+      location.reload();
+    }),
+  ]);
+  await slow.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  await expect(page.locator(".card").first()).toBeVisible();
+  expect((await holds(page)).settings.text_size).toBe(23);
 });
 
 test("reading: it opens with its text, keeps the place, and moves to Carry on", async ({
@@ -145,6 +169,7 @@ test("one touch saves a story: out of Browse, in Saved, and there until it is ta
 });
 
 test("the connection is watched from both sides", async ({ page }) => {
+  test.setTimeout(150_000);
   await page
     .getByRole("button", { name: /^Sources/ })
     .first()
@@ -158,15 +183,24 @@ test("the connection is watched from both sides", async ({ page }) => {
   await expect(watched.locator(".log li").first()).toBeVisible();
   // What is done on this device goes over. Where changes are told live, it is told back.
   const live = (await watched.locator(".tiles").innerText()).includes("Connected");
-  await page.evaluate(() => {
-    const { store, sync } = (window as unknown as { cascade: App }).cascade;
-    const item = [...store.snapshot.items.values()].find((i) => i.state === "table");
-    void store.act({ kind: "keep", item: item?.id as string, kept: true });
-    void sync.kick();
-  });
+  const save = () =>
+    page.evaluate(() => {
+      const { store, sync } = (window as unknown as { cascade: App }).cascade;
+      const item = [...store.snapshot.items.values()].find((i) => i.state === "table");
+      void store.act({ kind: "keep", item: item?.id as string, kept: true });
+      void sync.kick();
+    });
+  await save();
   await expect(watched.locator(".log")).toContainText("1 thing you did");
+  // Realtime looks for new tables once a minute: on a Supabase that is as new as this one it says
+  // that it listens, and tells nothing yet. A device pulls twice a minute, whatever it is told.
   if (live)
-    await expect(watched.locator(".log")).toContainText("A story was saved", { timeout: 15_000 });
+    await expect(async () => {
+      const told = watched.locator(".log").getByText("A story was saved");
+      if (await told.count()) return;
+      await save();
+      await expect(told.first()).toBeVisible({ timeout: 4000 });
+    }).toPass({ timeout: 80_000 });
   await watched
     .getByRole("button", { name: "The server to Supabase" })
     .or(watched.getByRole("button", { name: "To Supabase" }))

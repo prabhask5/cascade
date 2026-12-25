@@ -1,8 +1,16 @@
 // The lock: off until it is switched on, and then it asks for the PIN, with signal and without.
 import type { Page } from "@playwright/test";
-import { accessible, expect, PIN, setUp, signIn, test } from "./support/app.ts";
+import {
+  accessible,
+  expect,
+  holds,
+  opensOffline,
+  PIN,
+  setUp,
+  signIn,
+  test,
+} from "./support/app.ts";
 
-test.describe.configure({ mode: "serial" });
 test.beforeAll(async ({ request }) => {
   test.setTimeout(150_000);
   await setUp(request);
@@ -29,6 +37,17 @@ const settings = async (page: Page) => {
 const type = async (page: Page, pin: string) => {
   await expect(locked(page).locator(".pin[data-ready]")).toBeVisible();
   await page.keyboard.type(pin);
+};
+/** Chosen here, so that a test needs no other before it. */
+const lockAtOnce = async (page: Page) => {
+  await page.evaluate(() =>
+    (
+      window as unknown as { cascade: { store: { act: (note: object) => Promise<void> } } }
+    ).cascade.store.act({ kind: "settings", changes: { lock_after_s: 0 } }),
+  );
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("cr-lock") ?? "{}").after))
+    .toBe(0);
 };
 const locked = (page: Page) => page.getByRole("dialog", { name: "Locked" });
 
@@ -77,6 +96,9 @@ test("off, until it is switched on; then only the PIN opens it, and what was ope
       Object.defineProperty(document, "hidden", { value: hidden, configurable: true });
       document.dispatchEvent(new Event("visibilitychange"));
     }, hidden);
+  // What was chosen just before the app was closed is still chosen.
+  expect((await holds(page)).settings.lock_after_s).toBe(300);
+  // It listens once the parts behind the first page are here.
   await expect(async () => {
     await hide(true);
     await expect(page.locator(".app")).toHaveCSS("opacity", "0", { timeout: 300 });
@@ -99,9 +121,7 @@ test("off, until it is switched on; then only the PIN opens it, and what was ope
 
 test("wrong again and again: it waits, also after it was closed", async ({ page }) => {
   await signIn(page);
-  await expect
-    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("cr-lock") ?? "{}").after))
-    .toBe(0);
+  await lockAtOnce(page);
   await comeBack(page);
   await expect(locked(page)).toBeVisible();
   for (let i = 1; i <= 5; i++) {
@@ -126,6 +146,7 @@ test("a PIN that was changed on another device: the new one opens it, and is lea
 }) => {
   const other = "135791";
   await signIn(page);
+  await lockAtOnce(page);
   const change = (current: string, pin: string) =>
     page.evaluate(
       async ({ current, pin }) => {
@@ -171,10 +192,8 @@ test("underground: locked and opened with no signal at all", async ({
 }) => {
   test.skip(browserName !== "chromium", "only Chromium lets a test cut a service worker's network");
   await signIn(page);
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  await expect
-    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("cr-lock") ?? "{}").after))
-    .toBe(0);
+  await opensOffline(page);
+  await lockAtOnce(page);
   await context.setOffline(true);
   await page.reload();
   await expect(locked(page)).toBeVisible();
