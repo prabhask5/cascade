@@ -90,6 +90,7 @@ export function fold(page: HTMLElement, back: boolean, held = 0): Folding {
     const cover = document.createElement("div");
     cover.className = "player-cover";
     cover.inert = true;
+    cover.ariaHidden = "true";
     for (const child of from.children) cover.append(child.cloneNode(true));
     page.append(cover);
     undo.push(() => cover.remove());
@@ -150,6 +151,7 @@ export function fold(page: HTMLElement, back: boolean, held = 0): Folding {
   const lift = document.createElement("div");
   lift.className = "player-lift";
   lift.inert = true;
+  lift.ariaHidden = "true";
   lift.dataset.dark = "";
   frame.append(lift);
   undo.push(() => lift.remove());

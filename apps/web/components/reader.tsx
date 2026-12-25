@@ -548,7 +548,7 @@ function Trouble({
       ) : (
         save && (
           <button type="button" className="act" onClick={save}>
-            Save it for then
+            Save it
           </button>
         )
       )}

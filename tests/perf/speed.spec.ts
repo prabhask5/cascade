@@ -181,3 +181,32 @@ test("only position, scale and opacity move", async ({ page }) => {
     ),
   ).toEqual([]);
 });
+
+for (const [what, width, height] of [
+  ["a phone", 390, 844],
+  ["a computer", 1280, 860],
+] as const)
+  test(`the player unfolds and folds on ${what} without holding the page up`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => {
+      const { cascade } = window as unknown as {
+        cascade: { player: { live: { set: (to: object) => void } } };
+      };
+      cascade.player.live.set({ playing: true });
+    });
+    await page.waitForTimeout(1500);
+    const { worst, p95, count } = await busy(page, async () => {
+      await page.evaluate(
+        (sel) => (document.querySelector(sel) as HTMLElement).click(),
+        width < 900 ? ".mini[data-on] button" : ".desk-name",
+      );
+      await page.waitForTimeout(1300);
+      await page.evaluate(() => history.back());
+      await page.waitForTimeout(800);
+    });
+    console.info(
+      `the player, ${what}: a frame every ${p95.toFixed(1)} ms of ${count}, the longest task ${worst.toFixed(0)} ms`,
+    );
+    await expect(page.locator(".player")).toHaveCount(0);
+    expect(worst).toBeLessThan(frames.longTaskMs * 3);
+  });
