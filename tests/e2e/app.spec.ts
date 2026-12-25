@@ -95,7 +95,8 @@ test("a card is removed by pushing it, or from its menu, and only search finds i
     .filter({ hasText: "removed" })
     .first();
   await row.getByRole("button", { name: "Put back" }).click();
-  await page.getByRole("button", { name: "Close" }).click();
+  // Back, as a browser does it: on a computer the page has no button for it.
+  await page.goBack();
   await expect(card(page, title)).toBeVisible();
 });
 
@@ -260,7 +261,8 @@ test("My list is taken as numbers, in their order", async ({ page }) => {
     .getByRole("button", { name: "Add" })
     .click();
   await expect(page.getByText("2 on My list. Not in the archive: 99999")).toBeVisible();
-  await page.getByRole("button", { name: "Close" }).click();
+  // Back, as a browser does it: on a computer the page has no button for it.
+  await page.goBack();
   await tab(page, "Listen");
   await page.getByRole("button", { name: /^My list/ }).click();
   await expect(page.locator(".episode .number").first()).toHaveText("513");
