@@ -154,6 +154,12 @@ const OVER = new Set([
   // What is not a refresh token at all.
   "validation_failed",
 ]);
+/** Supabase did not do it, and not because of who asked: what it said, for whoever has to look. */
+const away = (doing: string, error: AuthError | null): ApiError =>
+  new ApiError(
+    "upstream_error",
+    `Supabase did not ${doing}: ${[error?.status, error?.code, error?.message.slice(0, 200)].filter(Boolean).join(", ") || "no answer"}.`,
+  );
 /**
  * Why a session could not be renewed. Only the auth server's own word ends it. A limit that was
  * reached, or a gateway that answers for a Supabase that is starting, is a reason to ask again.
@@ -164,9 +170,7 @@ function unrenewed(error: AuthError | null): ApiError {
     : // What supabase-js makes of "session_not_found", which it gives without its code.
       isAuthSessionMissingError(error) ||
       (error?.status === 400 && /refresh token/i.test(error.message));
-  return over
-    ? new ApiError("unauthorized", SESSION_EXPIRED)
-    : new ApiError("upstream_error", "Could not reach Supabase. Try again in a moment.");
+  return over ? new ApiError("unauthorized", SESSION_EXPIRED) : away("renew the session", error);
 }
 
 /**
@@ -580,7 +584,7 @@ export async function authenticate(req: NextRequest): Promise<Caller> {
   const { data, error } = await statelessClient(config).auth.getUser(bearer);
   // Only the auth server's own word ends a session: one that is away, or busy, has said nothing.
   if (error && !isAuthSessionMissingError(error) && ![401, 403].includes(error.status ?? 0))
-    throw new ApiError("upstream_error", "Could not reach Supabase. Try again in a moment.");
+    throw away("check the session", error);
   if (error || data.user?.id !== config.ownerUserId) return refuse(SESSION_EXPIRED);
   return {
     supabase: tokenClient(bearer, config),

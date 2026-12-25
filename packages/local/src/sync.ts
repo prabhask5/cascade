@@ -77,8 +77,19 @@ export class Sync {
     const before = this.store.snapshot.items.size;
     let sent = 0;
     try {
-      sent += await this.send();
-      await this.pull();
+      // What cannot be sent does not hold up what comes. It is kept, and sent again.
+      let held: unknown = null;
+      try {
+        sent += await this.send();
+      } catch (error) {
+        if (error instanceof TransportError && error.kind === "auth") throw error;
+        held = error;
+      }
+      await this.pull(held);
+      if (held) {
+        await this.texts();
+        throw held;
+      }
       sent += await this.send();
       this.failures = 0;
       this.options.onRun?.({ ok: true, sent, fresh: this.store.snapshot.items.size - before });
@@ -132,13 +143,14 @@ export class Sync {
     }
   }
 
-  private async pull(): Promise<void> {
+  private async pull(held: unknown): Promise<void> {
     for (let more = true; more && !this.stopped;) {
       const after = this.store.after();
       const page = await this.transport.changes(after);
       // The server's numbers never go down. If they have, it is another database: take a fresh
       // copy. What this device still has to send has been sent first.
       if (page.seq < after) {
+        if (held) throw held;
         await this.store.startOver();
         continue;
       }

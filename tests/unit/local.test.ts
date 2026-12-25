@@ -15,12 +15,14 @@ class Server {
   down = false;
   /** The answer is lost after the work was done. */
   loseAnswer = false;
+  /** It cannot take what is sent, and can still tell what changed. */
+  stuck = false;
   put(...items: Item[]) {
     for (const i of items) this.items.set(i.id, { ...i, seq: ++this.seq });
   }
   transport: Transport = {
     notes: async (notes) => {
-      if (this.down) throw new TransportError("network", "down");
+      if (this.down || this.stuck) throw new TransportError("network", "down");
       const results: NoteResult[] = notes.map((n) => {
         if (this.applied.has(n.id)) return { id: n.id, status: "replayed" };
         if ("item" in n && !this.items.has(n.item))
@@ -114,6 +116,25 @@ describe("on the device", () => {
     expect(await sync(again).kick()).toBe(true);
     expect(again.snapshot.waiting).toBe(0);
     expect(server.got.map((n) => n.kind)).toEqual(["done"]);
+  });
+
+  it("what cannot be sent holds up nothing that comes, and is sent later", async () => {
+    const a = item();
+    server.put(a);
+    const store = await opened();
+    await sync(store).kick();
+    server.stuck = true;
+    void store.act({ kind: "done", item: a.id });
+    const b = item();
+    server.put(b);
+    expect(await sync(store).kick()).toBe(false);
+    expect(store.snapshot.items.has(b.id)).toBe(true);
+    expect(store.snapshot.texts.has(b.id)).toBe(true);
+    expect(store.snapshot.waiting).toBe(1);
+    expect(store.snapshot.items.get(a.id)?.state).toBe("finished");
+    server.stuck = false;
+    expect(await sync(store).kick()).toBe(true);
+    expect(store.snapshot.waiting).toBe(0);
   });
 
   it("a pull never undoes what the server has not heard of yet", async () => {

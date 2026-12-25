@@ -5,7 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { LibraryState, Source } from "@cascade/shared/api";
 import { requireConfig } from "./config";
 import { check, keep, make, ready } from "./items";
-import { pool } from "./net";
+import { pool, RemoteError } from "./net";
 import { dataPath } from "./paths";
 import { fetchArchive, FIRST_YEAR } from "./sources/episodes";
 import { ensureFile, fetchIndex, hasFile } from "./sources/scp";
@@ -138,6 +138,8 @@ const parts = {
     let count = 0;
     let missed = 0;
     for (let year = now.getUTCFullYear(); year >= from; year--) {
+      // A year that is over, and that is here, is not asked for again.
+      if (whole && year < now.getUTCFullYear() - 1 && marks()[`year-${year}`]) continue;
       try {
         const rows = await fetchArchive(year);
         if (rows.length) {
@@ -150,10 +152,12 @@ const parts = {
           if (error) throw new Error(error.message);
         }
         count += rows.length;
+        if (rows.length) mark(`year-${year}`);
         say("episodes", { count });
       } catch (error) {
         // One year that did not answer does not lose the others; it is asked for again next time.
-        if (++missed > 3) throw error;
+        // One that asks for fewer questions is left alone until then.
+        if (++missed > 3 || (error instanceof RemoteError && error.status === 429)) throw error;
       }
     }
     if (count > 0) {

@@ -46,14 +46,25 @@ function zodMessage(err: ZodError): string {
   return `${where}${issue.message}`;
 }
 
-function toErrorResponse(err: unknown): NextResponse {
-  if (err instanceof ApiError) return errorResponse(err.code, err.message, err.retryAfterSeconds);
+/** What came from the visitor's side: the page was left while it was still sending. */
+const leftEarly = (err: unknown): boolean =>
+  (err as { code?: string } | null)?.code === "ECONNRESET" &&
+  (err as { message?: string }).message === "aborted";
+
+function toErrorResponse(err: unknown, req: NextRequest): NextResponse {
+  if (err instanceof ApiError) {
+    // Whoever keeps the server finds it in the log too.
+    if (err.code === "upstream_error")
+      console.error(`[api] ${req.method} ${req.nextUrl.pathname}: ${err.message}`);
+    return errorResponse(err.code, err.message, err.retryAfterSeconds);
+  }
   if (err instanceof ZodError) return errorResponse("bad_request", zodMessage(err));
   if (err instanceof NotConfiguredError) return errorResponse("not_configured", err.message);
   if (err instanceof DecryptError) return errorResponse("internal_error", err.message);
   if (err instanceof SyntaxError)
     return errorResponse("bad_request", "The request body is not valid JSON.");
-  console.error("[api] unexpected error", err);
+  if (leftEarly(err)) return errorResponse("bad_request", "The request was not sent whole.");
+  console.error(`[api] unexpected error in ${req.method} ${req.nextUrl.pathname}`, err);
   return errorResponse("internal_error", "Something went wrong on the server.");
 }
 
@@ -138,7 +149,7 @@ export function api<P = Record<string, never>>(handler: Handler<P>) {
       }
       return await handler(req, ctx?.params ? await ctx.params : ({} as P));
     } catch (err) {
-      return toErrorResponse(err);
+      return toErrorResponse(err, req);
     }
   };
 }
