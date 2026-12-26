@@ -3,7 +3,7 @@
 // front of the server has to let through.
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { accessible, away, card, expect, tab, test, search } from "./support/app.ts";
+import { accessible, away, card, cut, expect, tab, test, search } from "./support/app.ts";
 
 // WebKit and Chromium ask through a service worker when there is one; the demo has none.
 test.use({ serviceWorkers: "block" });
@@ -122,8 +122,61 @@ for (const part of [0, 1, 2, 3])
       await expect(page.locator("html"), names[i]).toHaveAttribute("data-scene", "over", {
         timeout: 20_000,
       });
+      await expect.poll(() => cut(page), { message: names[i] }).toEqual([]);
     }
   });
+
+test("everything plays by itself, until somebody touches the app", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  const notice = page.locator(".demo-notice");
+  await page.getByRole("button", { name: "Every screen" }).click();
+  await page
+    .locator(".demo-list")
+    .getByRole("button", { name: /Play everything/ })
+    .click();
+  await expect(notice).toContainText("The first time on a device");
+  // By day, whatever the phone says: the nights come at the end, and by themselves.
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "day");
+  // Nothing lies over the app meanwhile, and nobody is needed for the next one.
+  await expect(page.locator(".demo-guide")).toHaveCount(0);
+  await expect(notice).toContainText("Setup: hello", { timeout: 20_000 });
+
+  // A touch, and it is whoever touched it who goes on.
+  await page.mouse.click(30, 200);
+  await expect(page.locator(".demo-guide")).toBeVisible();
+  await page.waitForTimeout(5000);
+  await expect(notice).toContainText("Setup: hello");
+
+  // From there on again; over what is known; and stopped with its button.
+  await page.getByRole("button", { name: "Play on from here" }).click();
+  await notice.getByRole("button", { name: "The next one" }).click();
+  await expect(notice).toContainText("Setup: the server does not answer");
+  await notice.getByRole("button", { name: "Stop here" }).click();
+  await expect(page.locator(".demo-guide")).toBeVisible();
+  // Chosen by hand it has the phone's own colours again.
+  await page.getByRole("button", { name: "The next one" }).click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
+});
+
+test("the show goes down a long page, and ends with the app", async ({ page }) => {
+  await page.getByRole("button", { name: "Every screen" }).click();
+  await page
+    .locator(".demo-list section button")
+    .filter({ hasText: /^Night: Sources/ })
+    .click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
+  await page.getByRole("button", { name: "Play on from here" }).click();
+  const seen = page.locator(".panel .page");
+  await expect.poll(() => seen.evaluate((el) => el.scrollTop)).toBeGreaterThan(300);
+  // On to the last one, and past it.
+  const next = page
+    .locator(".demo-notice[data-show]")
+    .getByRole("button", { name: "The next one" });
+  while (!(await page.locator(".demo-notice", { hasText: "Night: filling" }).count()))
+    await next.click();
+  await expect(page.locator(".demo-notice")).toContainText("Sample things", { timeout: 30_000 });
+  await expect(page.locator(".card").first()).toBeVisible();
+});
 
 test("a download is removed where it is, and asked about first", async ({ page }) => {
   await tab(page, "Listen");

@@ -1,22 +1,23 @@
 "use client";
 // Demo mode: the whole app with made-up things, in this page alone; the notice at the top that
 // says so, and the guide, which goes through every screen, state and movement there is.
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { App } from "@/lib/client/app";
 import { type Begin, demoApp } from "@/lib/client/demo";
 import { DEMO_PIN, reset, standIn } from "@/lib/client/demo-server";
-import { exitDemo } from "@/lib/client/demo-switch";
-import { forgetful, home } from "@/lib/client/device";
+import { forgetful, home, recall } from "@/lib/client/device";
 import { stampSeen, writeLock } from "@/lib/client/lock";
+import { applyTheme } from "@/lib/client/theme";
 import { makeVerifier } from "@/lib/client/verifier";
 import type { Scene, SCENES, Stage } from "./demo-scenes";
-import { Icon } from "./paper";
+
 import { Shell } from "./shell";
 
 const Setup = lazy(() => import("./setup").then((m) => ({ default: m.Setup })));
 const SignIn = lazy(() => import("./sign-in").then((m) => ({ default: m.SignIn })));
-const Sheet = lazy(() => import("./menu").then((m) => ({ default: m.Sheet })));
+const Guide = lazy(() => import("./demo-guide").then((m) => ({ default: m.Guide })));
 type Groups = typeof SCENES;
+type Theme = Parameters<typeof applyTheme>[0];
 let verifier = "";
 
 export function Demo() {
@@ -60,7 +61,30 @@ function Stand({ plain }: { plain: boolean }) {
     at: null,
     turn: 0,
   });
-  const [listed, setListed] = useState(false);
+  // One after the other, by themselves, until somebody touches the app.
+  const [show, setShow] = useState(false);
+  const showing = useRef(false);
+  const playOn = (on: boolean) => {
+    showing.current = on;
+    setShow(on);
+    void import("./demo-show").then((m) => m.awake(on));
+  };
+  useEffect(() => {
+    const hidden = () => document.hidden && showing.current && playOn(false);
+    // A hand, not the scene's own: from here on it is theirs.
+    const touched = (e: PointerEvent) => {
+      if (e.isTrusted && showing.current && !(e.target as Element).closest?.(".demo-over"))
+        playOn(false);
+    };
+    document.addEventListener("visibilitychange", hidden);
+    addEventListener("pointerdown", touched, true);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      removeEventListener("pointerdown", touched, true);
+    };
+  }, []);
+  /** The colours that were there before a scene, or the show, asked for its own. */
+  const own = useRef<Theme | null>(null);
   // Out of the way: the app is then as it is without the demo, to the pixel.
   const [aside, setAside] = useState(plain);
   useEffect(() => {
@@ -82,8 +106,15 @@ function Stand({ plain }: { plain: boolean }) {
   const scene = at === null ? null : (all[at] as Scene);
   const begin = (n: number | null, from = groups) => {
     const next = n === null ? null : (from.flatMap(([, scenes]) => scenes)[n] as Scene);
-    setListed(false);
     reset();
+    const theme = next?.theme ?? (showing.current ? "day" : null);
+    if (theme) {
+      own.current ??= recall<Theme>("theme", "system");
+      applyTheme(theme);
+    } else if (own.current) {
+      applyTheme(own.current);
+      own.current = null;
+    }
     if (verifier) lockable();
     delete document.documentElement.dataset.lock;
     history.replaceState(null, "", home(next?.on && next.on !== "app" ? next.on : ""));
@@ -92,10 +123,15 @@ function Stand({ plain }: { plain: boolean }) {
   };
   const enter = useRef(begin);
   const go = (by: number) => begin(((at ?? (by > 0 ? -1 : 0)) + by + all.length) % all.length);
+  const over = () => {
+    if (at !== null && at < all.length - 1) return go(1);
+    playOn(false);
+    begin(null);
+  };
   const on = scene?.on ?? "app";
   return (
     <>
-      <Playing key={turn} scene={scene}>
+      <Playing key={turn} scene={scene} showing={showing} over={over}>
         <Suspense>
           {on === "setup" ? (
             <Setup />
@@ -108,70 +144,15 @@ function Stand({ plain }: { plain: boolean }) {
       </Playing>
       {!plain && (
         <div className="demo-over">
-          {aside ? (
-            <button type="button" className="demo-tab" onClick={() => setAside(false)}>
-              Demo
-            </button>
-          ) : (
-            <>
-              <div className="demo-notice" role="status">
-                <span>
-                  <strong>Demo</strong>
-                  {scene ? scene.name : "Sample things, nothing is saved"}
-                </span>
-                <button type="button" onClick={() => void exitDemo()}>
-                  Exit
-                </button>
-              </div>
-              <nav
-                className="demo-guide"
-                aria-label="Every screen and movement"
-                data-on={scene ? "" : undefined}
-              >
-                <button
-                  type="button"
-                  aria-label="Every screen"
-                  title="Every screen"
-                  onClick={() => setListed(true)}
-                >
-                  <Icon name="list" size={20} />
-                </button>
-                {scene && (
-                  <>
-                    <button type="button" aria-label="The one before" onClick={() => go(-1)}>
-                      <Icon name="back" size={20} />
-                    </button>
-                    <button type="button" aria-label="Once more" onClick={() => begin(at)}>
-                      <Icon name="undo" size={20} />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="The next one"
-                      className="turned"
-                      onClick={() => go(1)}
-                    >
-                      <Icon name="back" size={20} />
-                    </button>
-                    <small aria-hidden>
-                      {(at as number) + 1}/{all.length}
-                    </small>
-                  </>
-                )}
-                <button
-                  type="button"
-                  aria-label="Put this aside"
-                  title="Put this aside"
-                  onClick={() => setAside(true)}
-                >
-                  <Icon name="x" size={20} />
-                </button>
-              </nav>
-            </>
-          )}
           <Suspense>
-            {listed && (
-              <List groups={groups} at={at} begin={begin} close={() => setListed(false)} />
-            )}
+            <Guide
+              {...{ groups, all, at, scene, show, aside, setAside, begin, go }}
+              play={(from) => {
+                playOn(true);
+                begin(from);
+              }}
+              stop={() => playOn(false)}
+            />
           </Suspense>
         </div>
       )}
@@ -182,8 +163,21 @@ function Stand({ plain }: { plain: boolean }) {
 const Opened = ({ begin }: { begin?: Begin }) => <Shell make={() => demoApp(begin)} />;
 
 /** Plays one scene over what is on the page, and stops when another begins. */
-function Playing({ scene, children }: { scene: Scene | null; children: React.ReactNode }) {
+function Playing({
+  scene,
+  showing,
+  over,
+  children,
+}: {
+  scene: Scene | null;
+  showing: React.RefObject<boolean>;
+  /** In the show: it was looked at long enough. */
+  over: () => void;
+  children: React.ReactNode;
+}) {
   const box = useRef<HTMLDivElement>(null);
+  const next = useRef(over);
+  next.current = over;
   useEffect(() => {
     const html = document.documentElement;
     if (!scene) return void delete html.dataset.scene;
@@ -233,67 +227,23 @@ function Playing({ scene, children }: { scene: Scene | null; children: React.Rea
       await wait(scene.on && scene.on !== "app" ? 900 : 700);
       const app = (window as { cascade?: App }).cascade as App;
       await scene.play?.({ ...stage, app });
-      if (on) html.dataset.scene = "over";
+      if (!on) return;
+      html.dataset.scene = "over";
+      if (!showing.current) return;
+      const { LOOK, through } = await import("./demo-show");
+      await wait(scene.lasts ?? LOOK);
+      if (scene.through) await through(() => on && showing.current, wait);
+      if (showing.current) next.current();
     })().catch((error) => {
       if (error === stopped) return;
       html.dataset.scene = "failed";
       console.error("[demo]", scene.name, error);
     });
     return () => void (on = false);
-  }, [scene]);
+  }, [scene, showing]);
   return (
     <div ref={box} className="demo-stage">
       {children}
     </div>
-  );
-}
-
-function List({
-  groups: all,
-  at,
-  begin,
-  close,
-}: {
-  groups: Groups;
-  at: number | null;
-  begin: (n: number | null) => void;
-  close: () => void;
-}) {
-  const shut = useCallback(close, [close]);
-  const groups = useMemo(() => {
-    let n = 0;
-    return all.map(([name, scenes]) => ({
-      name,
-      scenes: scenes.map((scene) => ({ ...scene, n: n++ })),
-    }));
-  }, [all]);
-  const now = useRef<HTMLButtonElement>(null);
-  useEffect(() => void now.current?.scrollIntoView({ block: "center" }), []);
-  return (
-    <Sheet title="Every screen and movement" close={shut}>
-      <div className="demo-list">
-        <button type="button" onClick={() => begin(null)}>
-          <strong>Just the app</strong>
-          <small>From the beginning, to use as you like</small>
-        </button>
-        {groups.map(({ name, scenes }) => (
-          <section key={name}>
-            <h3>{name}</h3>
-            {scenes.map((scene) => (
-              <button
-                key={scene.n}
-                type="button"
-                ref={scene.n === at ? now : undefined}
-                aria-current={scene.n === at || undefined}
-                onClick={() => begin(scene.n)}
-              >
-                <strong>{scene.name}</strong>
-                {scene.says && <small>{scene.says}</small>}
-              </button>
-            ))}
-          </section>
-        ))}
-      </div>
-    </Sheet>
   );
 }

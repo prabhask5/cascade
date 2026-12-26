@@ -483,7 +483,7 @@ function Credit({ item }: { item: Item | null }) {
   return (
     <p className="credit">
       {item.credit}.{" "}
-      <a href={item.url} target="_blank" rel="noopener noreferrer">
+      <a className="alone" href={item.url} target="_blank" rel="noopener noreferrer">
         Open the original
       </a>
     </p>

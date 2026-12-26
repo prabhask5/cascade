@@ -114,7 +114,8 @@ function Mix() {
           data-thin={widths[g] < 13 || undefined}
         >
           <span>{NAMES[g]}</span>
-          <strong>{widths[g]}%</strong>
+          {/* On a sliver it would lie over its neighbours. */}
+          {widths[g] > 5 && <strong>{widths[g]}%</strong>}
           {i < GROUPS.length - 1 && (
             <span
               className="mix-edge"
@@ -740,7 +741,7 @@ function Tokens({ run }: { run: Run }) {
     <Group title="API tokens">
       <p>
         For Shortcuts, scripts and other clients. The API is described at{" "}
-        <a href="/api/v1/openapi.json" target="_blank" rel="noreferrer">
+        <a className="alone" href="/api/v1/openapi.json" target="_blank" rel="noreferrer">
           /api/v1/openapi.json
         </a>
         .

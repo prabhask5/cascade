@@ -8,7 +8,7 @@ pnpm stack:up     # a small Supabase on http://127.0.0.1:24521 (see dev/README.m
 pnpm dev          # http://localhost:3000, paste the keys of dev/supabase/dev.env in setup
 ```
 
-`http://localhost:3000/demo` needs neither Docker nor a setup. A new screen, state or movement gets a scene in `apps/web/components/demo-scenes.ts`.
+`http://localhost:3000/demo` needs neither Docker nor a setup. A new screen, state or movement gets a scene in `apps/web/components/demo-scenes.ts`, with `lasts` when there is something to see for more than two seconds and `through` when the page is long.
 
 ## Tests
 

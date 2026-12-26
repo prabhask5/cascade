@@ -176,7 +176,7 @@ test("the connection is watched from both sides", async ({ page }) => {
     .click();
   await page.getByRole("button", { name: /What goes over it/ }).click();
   const watched = page.getByRole("dialog", { name: "Connection" });
-  await expect(watched.locator(".strait strong").nth(1)).toHaveText(/^\d+ ms$/);
+  await expect(watched.locator(".strait strong").nth(1)).toHaveText(/^\d+\sms$/);
   await expect(watched.locator(".tiles")).toContainText("Reachable");
   await expect(watched.locator(".tiles")).toContainText(/\d in step/);
   await expect(watched.locator(".tiles")).toContainText("Clocks agree");
@@ -216,9 +216,14 @@ test("more is dealt under the table when it is asked for, and nothing moves away
 }) => {
   const before = (await holds(page)).table;
   await page.locator(".tab[data-on] .page").evaluate((el) => el.scrollTo(0, el.scrollHeight));
-  await expect
-    .poll(async () => (await holds(page)).table.length, { timeout: 30_000 })
-    .toBeGreaterThan(before.length);
+  // The server may have nothing ready just then. There is a button for that, and it is pressed.
+  await expect(async () => {
+    if ((await holds(page)).table.length > before.length) return;
+    await page.locator(".end-more .act").click({ timeout: 2000 });
+    await expect
+      .poll(async () => (await holds(page)).table.length, { timeout: 4000 })
+      .toBeGreaterThan(before.length);
+  }).toPass({ timeout: 45_000 });
   const after = (await holds(page)).table;
   for (const title of before) expect(after).toContain(title);
 });

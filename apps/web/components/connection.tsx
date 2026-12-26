@@ -25,12 +25,12 @@ const REST = "color-mix(in srgb, var(--peri) 62%, var(--sheet))";
 // ── how it is said ─────────────────────────────────────────────────────────
 function long(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
-  if (s < 60) return `${s} s`;
-  if (s < 3600) return `${Math.round(s / 60)} min`;
-  return s < 172_800 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86_400)} days`;
+  if (s < 60) return `${s}\u00a0s`;
+  if (s < 3600) return `${Math.round(s / 60)}\u00a0min`;
+  return s < 172_800 ? `${Math.round(s / 3600)}\u00a0h` : `${Math.round(s / 86_400)}\u00a0days`;
 }
-const ago = (at: number, now: number) => (now - at < 1500 ? "now" : `${long(now - at)} ago`);
-const took = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
+const ago = (at: number, now: number) => (now - at < 1500 ? "now" : `${long(now - at)}\u00a0ago`);
+const took = (ms: number) => (ms < 1000 ? `${ms}\u00a0ms` : `${(ms / 1000).toFixed(1)}\u00a0s`);
 const size = (n: number) => (n < 1e6 ? `${Math.round(n / 1000)} KB` : `${(n / 1e6).toFixed(1)} MB`);
 const time = (at: number, seconds = true) =>
   new Date(at).toLocaleTimeString("en-GB", {
@@ -180,10 +180,10 @@ export function Connection() {
               !there
                 ? "Only the server can say"
                 : !answers
-                  ? "Asked again every 3 s"
+                  ? "Asked again every 3\u00a0s"
                   : lag === undefined
                     ? "Asking"
-                    : `${lag} ms, on average ${average}`
+                    : `${lag}\u00a0ms, on average\u00a0${average}`
             }
           />
           <Tile
@@ -196,7 +196,7 @@ export function Connection() {
                 ? `${live.heard} heard, last ${ago(live.last, now)}`
                 : live.on
                   ? "None heard yet"
-                  : "Asked every 30 s instead"
+                  : "Asked every 30\u00a0s instead"
             }
           />
           <Tile

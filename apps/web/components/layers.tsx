@@ -29,7 +29,7 @@ export function Layers({ says, list }: { says: string; list: readonly Layer[] })
       <div className="layers-stack" style={{ "--count": list.length } as React.CSSProperties}>
         <div
           className="layers-boat"
-          style={{ transform: `translateY(${-(Math.max(1, laid) - 1) * 92}px)` }}
+          style={{ transform: `translateY(calc(var(--step) * ${1 - Math.max(1, laid)}))` }}
         >
           <Boat scale={1.2} />
         </div>
@@ -42,7 +42,7 @@ export function Layers({ says, list }: { says: string; list: readonly Layer[] })
               className="layer-sheet"
               data-laid={i < laid || undefined}
               data-state={state}
-              style={{ bottom: `${i * 92}px`, transitionDelay: `${i * 90}ms` }}
+              style={{ bottom: `calc(var(--step) * ${i})`, transitionDelay: `${i * 90}ms` }}
             >
               <Edge seed={3 + i} height={30} parts={2 + (i % 2)} fill={`var(--${colour})`} />
               <div style={{ background: `var(--${colour})` }}>
