@@ -114,7 +114,8 @@ function Mix() {
           data-thin={widths[g] < 13 || undefined}
         >
           <span>{NAMES[g]}</span>
-          <strong>{widths[g]}%</strong>
+          {/* On a sliver it would lie over its neighbours. */}
+          {widths[g] > 5 && <strong>{widths[g]}%</strong>}
           {i < GROUPS.length - 1 && (
             <span
               className="mix-edge"

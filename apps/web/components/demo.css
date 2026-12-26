@@ -60,6 +60,36 @@
   background: var(--sheet);
   font-weight: 700;
 }
+/* In the show it says which scene this is, all of its name, and how far the show has come. */
+.demo-notice[data-show] {
+  width: max-content;
+  gap: 4px;
+  padding-bottom: 5px;
+  overflow: hidden;
+}
+.demo-notice[data-show] > span {
+  margin-right: 8px;
+  white-space: normal;
+  line-height: 16px;
+}
+.demo-notice[data-show] button {
+  position: relative;
+  width: 40px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.demo-notice .turned svg {
+  transform: scaleX(-1);
+}
+.demo-notice > i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--ink);
+  transform-origin: 0 0;
+  transition: transform 0.4s ease-out;
+}
 /* At the edge, halfway up: over nothing that has to be looked at at the bottom or the top. */
 .demo-guide {
   position: absolute;
@@ -142,6 +172,12 @@
   background: color-mix(in srgb, var(--peri) 34%, var(--sheet));
 }
 .demo-list button[aria-current] {
+  background: var(--but);
+}
+.demo-list .demo-all {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   background: var(--but);
 }
 .demo-list strong {

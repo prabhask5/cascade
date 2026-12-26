@@ -29,6 +29,11 @@ export interface Scene {
   /** Before anything of it is drawn. */
   before?: () => void;
   play?: (stage: Stage) => Promise<void>;
+  /** How long there is something to see once it has played, in the show. */
+  lasts?: number;
+  /** A long page: the show goes down it. */
+  through?: boolean;
+  theme?: "night";
 }
 
 const titled = (app: App, title: string): Item =>
@@ -88,14 +93,17 @@ const keys = async (s: Stage, digits: string) => {
     await s.wait(110);
   }
 };
-/** Pushes a card with a finger that is not there. */
-async function push(s: Stage, title: string, far: number, speed = 16): Promise<void> {
-  const el = cardOf(title);
-  const box = el.getBoundingClientRect();
+/** Drags something with a finger that is not there. */
+async function drag(
+  s: Stage,
+  el: Element,
+  from: { x: number; y: number },
+  by: { x?: number; y?: number },
+  speed = 16,
+): Promise<void> {
   // A finger that is not there cannot be held on to.
-  el.setPointerCapture = () => {};
-  const at = { x: box.left + box.width / 2, y: box.top + 40 };
-  const send = (type: string, dx: number) =>
+  Object.assign(el, { setPointerCapture: () => {}, hasPointerCapture: () => true });
+  const send = (type: string, part: number) =>
     el.dispatchEvent(
       new PointerEvent(type, {
         bubbles: true,
@@ -103,18 +111,23 @@ async function push(s: Stage, title: string, far: number, speed = 16): Promise<v
         isPrimary: true,
         pointerId: 77,
         pointerType: "touch",
-        clientX: at.x + dx,
-        clientY: at.y,
+        clientX: from.x + (by.x ?? 0) * part,
+        clientY: from.y + (by.y ?? 0) * part,
       }),
     );
   send("pointerdown", 0);
   for (let i = 1; i <= 22; i++) {
-    send("pointermove", (far * i) / 22);
+    send("pointermove", i / 22);
     await s.wait(speed);
   }
   await s.wait(260);
-  send("pointerup", far);
+  send("pointerup", 1);
 }
+const push = (s: Stage, title: string, far: number, speed?: number) => {
+  const el = cardOf(title);
+  const box = el.getBoundingClientRect();
+  return drag(s, el, { x: box.left + box.width / 2, y: box.top + 40 }, { x: far }, speed);
+};
 /** Pulls the table down with a finger that is not there. */
 async function pull(s: Stage, far: number): Promise<void> {
   const el = scroller();
@@ -157,6 +170,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
     [
       {
         name: "The first time on a device",
+        lasts: 4500,
         says: "The boat goes down the cascade",
         begin: { first: true },
       },
@@ -194,6 +208,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "Setup: wrong keys, and Set up pressed",
+        lasts: 3500,
         on: "setup",
         before: at("connect"),
         play: async (s) => {
@@ -229,6 +244,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       { name: "Setup: make the tables", on: "setup", before: at("database") },
       {
         name: "Setup: making them",
+        lasts: 7000,
         says: "Each sheet says what is done while it is done",
         on: "setup",
         before: at("database"),
@@ -236,12 +252,14 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "Setup: a step goes wrong",
+        lasts: 4500,
         on: "setup",
         before: () => (at("database")(), (world.migrate = "fails")),
         play: (s) => s.press("button", "Set up the database"),
       },
       {
         name: "Setup: by hand, with SQL to paste",
+        lasts: 3500,
         on: "setup",
         before: () => (at("database")(), (world.migrate = "by hand")),
         play: (s) => s.press("button", "Set up the database"),
@@ -268,12 +286,14 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "Setup: filling the table",
+        lasts: 8000,
         on: "setup",
         before: at("complete"),
         play: (s) => s.press("button", "Fill my table"),
       },
       {
         name: "Setup: a source does not answer",
+        lasts: 8000,
         on: "setup",
         before: () => (at("complete")(), (world.library = "one fails")),
         play: (s) => s.press("button", "Fill my table"),
@@ -319,13 +339,15 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
   [
     "Browse",
     [
-      { name: "Browse", says: "All as it is on an ordinary day" },
+      { name: "Browse", through: true, says: "All as it is on an ordinary day" },
       {
         name: "Waiting for it: blank sheets, then dealt",
+        lasts: 5000,
         begin: { bare: "unread" },
       },
       {
         name: "New things are dealt on top",
+        lasts: 3200,
         play: async (s) => {
           await s.see(".card");
           await s.app.deal({ count: 6 });
@@ -333,6 +355,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "Pulled down, and let go",
+        lasts: 4200,
         says: "On a phone a finger does it",
         play: async (s) => {
           await s.see(".card");
@@ -348,6 +371,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "The end: more is dealt under it",
+        lasts: 3000,
         play: async (s) => {
           await s.see(".card");
           await down(s, scroller(), 1e5);
@@ -373,6 +397,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "Done: the card folds and sails off",
+        lasts: 4500,
         play: async (s) => {
           await s.see(".card");
           await s.press(`[aria-label="Done with Blood Falls"]`);
@@ -380,6 +405,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "Undo: the boat comes back and unfolds",
+        lasts: 3000,
         play: async (s) => {
           await s.see(".card");
           await s.press(`[aria-label="Done with Blood Falls"]`);
@@ -389,6 +415,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "Pushed off the table",
+        lasts: 2600,
         play: async (s) => {
           await s.see(".card");
           await push(s, "Blood Falls", 210);
@@ -418,6 +445,17 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
         },
       },
       {
+        name: "The menu goes down again",
+        play: async (s) => {
+          await s.see(".card");
+          s.app.view.set({ menu: { item: titled(s.app, "SCP-1772").id } });
+          await s.wait(1400);
+          (await s.see(".over-away")).dispatchEvent(
+            new PointerEvent("pointerdown", { bubbles: true }),
+          );
+        },
+      },
+      {
         name: "Saved, from its menu: it leaves Browse",
         play: async (s) => {
           await s.see(".card");
@@ -435,6 +473,16 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
             const { id } = titled(s.app, title);
             s.app.act({ kind: "open", item: id });
             s.app.act({ kind: "place", item: id, place });
+          }
+        },
+      },
+      {
+        name: "From tab to tab",
+        play: async (s) => {
+          await s.see(".card");
+          for (const tab of ["listen", "saved", "browse"] as const) {
+            s.app.view.set({ tab });
+            await s.wait(1100);
           }
         },
       },
@@ -466,6 +514,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
     [
       {
         name: "A card opens",
+        through: true,
         says: "The card grows into the page",
         play: (s) => openCard(s, "Blood Falls"),
       },
@@ -487,6 +536,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "An SCP page",
+        through: true,
         says: "Its class, and parts that open",
         play: (s) => openCard(s, "SCP-1772"),
       },
@@ -500,6 +550,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "On to the next part",
+        lasts: 2600,
         play: async (s) => {
           await openCard(s, "Introductory Antimemetics");
           await s.wait(1300);
@@ -509,6 +560,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       { name: "A story from a feed", play: (s) => openCard(s, "The last lighthouse keeper’s log") },
       {
         name: "Its text is on its way, and writes itself in",
+        lasts: 6000,
         play: async (s) => {
           await s.see(".card");
           await s.app.store.dropTexts([titled(s.app, "The Emu War").id]);
@@ -517,6 +569,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "Its text did not come",
+        lasts: 6000,
         play: async (s) => {
           await s.see(".card");
           table.text = "never";
@@ -536,6 +589,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "One that was never fetched",
+        lasts: 4500,
         says: "Water, until its paper is cut",
         play: async (s) => {
           await s.see(".card");
@@ -601,6 +655,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "Done with it, from inside",
+        lasts: 3500,
         play: async (s) => {
           await openCard(s, "Blood Falls");
           await s.wait(1300);
@@ -622,9 +677,10 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
   [
     "Listen",
     [
-      { name: "Listen: the strips slide in", play: listen },
+      { name: "Listen: the strips slide in", through: true, play: listen },
       {
         name: "Waiting for it: blank strips",
+        lasts: 3000,
         begin: { bare: "unread" },
         before: () => {},
         play: async (s) => s.app.view.set({ tab: "listen" }),
@@ -645,6 +701,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "A download is removed",
+        lasts: 3000,
         says: "The water runs out of the strip",
         play: async (s) => {
           await listen(s);
@@ -663,6 +720,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "A download: water fills the strip",
+        lasts: 9000,
         says: "And the strip jumps when it is here",
         play: async (s) => {
           await listen(s);
@@ -709,6 +767,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "By year",
+        through: true,
         play: async (s) => {
           await listen(s);
           await s.press(".listen .chip", "By year");
@@ -728,13 +787,14 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
     [
       {
         name: "It plays, small, above the bar",
+        lasts: 4000,
         says: "On a computer it is always along the bottom",
         play: async (s) => {
           await listen(s);
           await s.app.player.play();
         },
       },
-      { name: "The player comes up", play: player },
+      { name: "The player comes up", through: true, play: player },
       {
         name: "Playing: the paper drifts, and settles",
         play: async (s) => {
@@ -753,7 +813,39 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
         },
       },
       {
+        name: "Pulled down with a finger",
+        says: "On a phone",
+        play: async (s) => {
+          await player(s);
+          await s.wait(500);
+          const top = await s.see(".player-pull");
+          await drag(s, top, { x: innerWidth / 2, y: 60 }, { y: 320 }, 22);
+        },
+      },
+      {
+        name: "Another place: along the river",
+        play: async (s) => {
+          await player(s);
+          await s.wait(400);
+          const river = await s.see(".player .river");
+          const box = river.getBoundingClientRect();
+          const from = { x: box.left + box.width * 0.42, y: box.top + box.height / 2 };
+          await drag(s, river, from, { x: box.width * 0.4 }, 40);
+        },
+      },
+      {
+        name: "Faster",
+        play: async (s) => {
+          await player(s);
+          for (let i = 0; i < 3; i++) {
+            await s.wait(700);
+            await s.press(`.player-top [aria-label^="Speed"]`);
+          }
+        },
+      },
+      {
         name: "Asked to play, and nothing is heard yet",
+        lasts: 3000,
         play: async (s) => {
           await player(s);
           s.app.player.live.set({ waiting: true });
@@ -820,6 +912,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
     [
       {
         name: "Saved, full",
+        through: true,
         play: async (s) => {
           await s.see(".card");
           await shelve(s);
@@ -850,6 +943,15 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       { name: "Search opens", play: async (s) => (await s.see(".card"), open(s.app, "search")) },
       {
+        name: "And closes again",
+        play: async (s) => {
+          await s.see(".card");
+          open(s.app, "search");
+          await s.wait(1400);
+          close();
+        },
+      },
+      {
         name: "Search: found, read and removed",
         play: async (s) => {
           await s.see(".card");
@@ -860,6 +962,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "Search: it takes a while",
+        lasts: 3500,
         play: async (s) => {
           await s.see(".card");
           table.search = "slowly";
@@ -892,7 +995,23 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
   [
     "Sources and settings",
     [
-      { name: "Sources", says: "Drag an edge between two colours", play: (s) => sources(s) },
+      {
+        name: "Sources",
+        through: true,
+        says: "Drag an edge between two colours",
+        play: (s) => sources(s),
+      },
+      {
+        name: "More of one: an edge is dragged",
+        play: async (s) => {
+          await sources(s);
+          await s.wait(900);
+          const edge = await s.see(".mix-edge");
+          const box = edge.getBoundingClientRect();
+          const from = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+          await drag(s, edge, from, { x: 38 }, 40);
+        },
+      },
       {
         name: "A source that does not answer",
         begin: {},
@@ -972,6 +1091,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       { name: "The way to Connection", play: (s) => sources(s, "Connection") },
       {
         name: "Connection, watched",
+        through: true,
         says: "A boat goes over with each question",
         play: connection,
       },
@@ -985,6 +1105,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "Connection: a story changed on another device",
+        lasts: 3500,
         play: async (s) => {
           await connection(s);
           for (const path of ["cr_states saved ", "cr_listens  iPhone"]) {
@@ -997,6 +1118,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "Connection, tested",
+        lasts: 2600,
         play: async (s) => {
           await connection(s);
           await s.press("button", "Test the connection");
@@ -1020,6 +1142,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "Connection: Supabase does not answer",
+        lasts: 4000,
         before: () => {
           world.connection = { reachable: false, schema_version: null, reset_pin_env: true };
           world.traffic = "no answer";
@@ -1028,6 +1151,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "Connection: the server is not reached",
+        lasts: 4500,
         play: async (s) => {
           await connection(s);
           await s.wait(1800);
@@ -1042,6 +1166,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
     [
       {
         name: "No signal: the boat drops anchor",
+        lasts: 3500,
         play: async (s) => {
           await s.see(".card");
           s.app.view.set({ signal: false });
@@ -1050,6 +1175,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "Back online: what was done is sent",
+        lasts: 3500,
         play: async (s) => {
           await s.see(".card");
           s.app.view.set({ signal: false });
@@ -1148,6 +1274,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
     [
       {
         name: "Night rises over the page",
+        lasts: 2600,
         play: async (s) => {
           await s.see(".card");
           s.app.settings({ theme: "day" });
@@ -1157,6 +1284,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       },
       {
         name: "And day",
+        lasts: 2600,
         play: async (s) => {
           await s.see(".card");
           s.app.settings({ theme: "night" });
@@ -1172,5 +1300,59 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
         },
       },
     ],
+  ],
+  [
+    "By night",
+    [
+      { name: "Night: Browse", through: true },
+      { name: "Night: a story", play: (s: Stage) => openCard(s, "Blood Falls"), through: true },
+      { name: "Night: an SCP page", play: (s: Stage) => openCard(s, "SCP-1772"), through: true },
+      { name: "Night: a tale", play: (s: Stage) => openCard(s, "Introductory Antimemetics") },
+      {
+        name: "Night: a card is held",
+        play: async (s: Stage) => {
+          await s.see(".card");
+          s.app.view.set({ menu: { item: titled(s.app, "SCP-1772").id } });
+        },
+      },
+      { name: "Night: Listen", play: listen, through: true },
+      { name: "Night: the player", play: player, through: true },
+      {
+        name: "Night: Saved",
+        play: async (s: Stage) => {
+          await s.see(".card");
+          await shelve(s);
+        },
+      },
+      {
+        name: "Night: Search",
+        play: async (s: Stage) => {
+          await s.see(".card");
+          open(s.app, "search");
+          await s.wait(700);
+          await s.type("Search everything", "antimem");
+        },
+      },
+      { name: "Night: Sources", play: (s: Stage) => sources(s), through: true },
+      { name: "Night: Connection", play: connection, through: true },
+      {
+        name: "Night: no signal",
+        play: async (s: Stage) => {
+          await s.see(".card");
+          s.app.view.set({ signal: false });
+          s.app.show({ kind: "off" });
+        },
+      },
+      { name: "Night: locked", before: locked() },
+      { name: "Night: signing in", on: "signin" as const },
+      { name: "Night: setup", on: "setup" as const, before: at("connect") },
+      {
+        name: "Night: filling the table",
+        on: "setup" as const,
+        before: at("complete"),
+        play: (s: Stage) => s.press("button", "Fill my table"),
+        lasts: 5000,
+      },
+    ].map((scene) => ({ ...scene, theme: "night" as const })),
   ],
 ];

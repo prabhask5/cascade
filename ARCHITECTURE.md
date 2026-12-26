@@ -75,7 +75,7 @@ A card grows into the page of its story, and the bar at the bottom unfolds into 
 
 `/demo` is a switch, and the switch is a cookie. While it is there `/demo` is the app itself, and every other page leads to its like under `/demo` (`proxy.ts`). The page asks the server for nothing: `demo-server.ts` stands in for it, `demo.ts` has the stories and episodes, and what the app would remember is kept in memory. So the owner can open it in a browser that is signed in, and nothing of theirs is shown, changed or signed out.
 
-The guide at its edge (`demo-scenes.ts`) plays every screen, state and movement, those of setup and the ones nobody hopes to see included, by pressing the app's own buttons. A test plays all of them to their end.
+The guide at its edge (`demo-scenes.ts`) plays every screen, state and movement, those of setup and the ones nobody hopes to see included, by pressing the app's own buttons. A test plays all of them to their end. _Play everything_ is the show (`demo-show.ts`): one scene after the other with nobody touching anything, down the long pages and up again, by day and then the main screens by night.
 
 Whatever a page is made of (scripts, letters, icons, workers) is served under `/demo` too. A sign-in page of the owner's proxy can then stand in front of everything but `/demo` and `/api`. The service worker notices when that sign-in has run out, and lets the next opening go out to it; until then the app opens from the device and syncs through the API.
 
