@@ -71,8 +71,17 @@ function Stand({ plain }: { plain: boolean }) {
   };
   useEffect(() => {
     const hidden = () => document.hidden && showing.current && playOn(false);
+    // A hand, not the scene's own: from here on it is theirs.
+    const touched = (e: PointerEvent) => {
+      if (e.isTrusted && showing.current && !(e.target as Element).closest?.(".demo-over"))
+        playOn(false);
+    };
     document.addEventListener("visibilitychange", hidden);
-    return () => document.removeEventListener("visibilitychange", hidden);
+    addEventListener("pointerdown", touched, true);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      removeEventListener("pointerdown", touched, true);
+    };
   }, []);
   /** The colours that were there before a scene, or the show, asked for its own. */
   const own = useRef<Theme | null>(null);
@@ -122,7 +131,7 @@ function Stand({ plain }: { plain: boolean }) {
   const on = scene?.on ?? "app";
   return (
     <>
-      <Playing key={turn} scene={scene} showing={showing} over={over} touched={() => playOn(false)}>
+      <Playing key={turn} scene={scene} showing={showing} over={over}>
         <Suspense>
           {on === "setup" ? (
             <Setup />
@@ -158,14 +167,12 @@ function Playing({
   scene,
   showing,
   over,
-  touched,
   children,
 }: {
   scene: Scene | null;
   showing: React.RefObject<boolean>;
   /** In the show: it was looked at long enough. */
   over: () => void;
-  touched: () => void;
   children: React.ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -235,12 +242,7 @@ function Playing({
     return () => void (on = false);
   }, [scene, showing]);
   return (
-    <div
-      ref={box}
-      className="demo-stage"
-      // A hand, not the scene's own: from here on it is theirs.
-      onPointerDownCapture={(e) => e.isTrusted && showing.current && touched()}
-    >
+    <div ref={box} className="demo-stage">
       {children}
     </div>
   );
