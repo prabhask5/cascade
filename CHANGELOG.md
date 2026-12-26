@@ -21,6 +21,7 @@ What changed for whoever uses Cascade or builds on it. The newest is on top.
 
 ### Fixed
 
+- A new version of the app is taken by itself as the app is opened, or with a touch on _Reload_ while it is used. Before, it waited until every window of the app was closed. To get this one, close them all once more.
 - The archive of This American Life was missing its first two hundred episodes and the newest ones.
 - Titles from the SCP Wiki no longer end in the name of the site.
 - A touch on the menu while something was closing left the app.

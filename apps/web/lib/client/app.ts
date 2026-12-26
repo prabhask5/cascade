@@ -36,7 +36,8 @@ export interface View {
   shelf: Shelf;
   reading: { id: string | null; item: Item | null; entry: CatalogueEntry | null } | null;
   menu: { item: string } | { episode: number } | null;
-  toast: { text: string; undo: Undo | null; n: number } | null;
+  /** With `act` its button does something else than undo, and it stays until it is answered. */
+  toast: { text: string; undo: Undo | null; act?: string; n: number } | null;
   /** Whether the server can be reached. */
   signal: boolean;
   strip:
@@ -339,10 +340,10 @@ export class App {
     if (this.sync) this.kickTimer = setTimeout(() => void this.sync.kick(), within);
   }
 
-  say(text: string, undo: Undo | null = null): void {
+  say(text: string, undo: Undo | null = null, act?: string): void {
     clearTimeout(this.toastTimer);
-    this.view.set({ toast: { text, undo, n: ++this.toasts }, strip: null });
-    this.toastTimer = setTimeout(() => this.view.set({ toast: null }), 5000);
+    this.view.set({ toast: { text, undo, ...(act && { act }), n: ++this.toasts }, strip: null });
+    if (!act) this.toastTimer = setTimeout(() => this.view.set({ toast: null }), 5000);
   }
   hush = (): void => {
     clearTimeout(this.toastTimer);
