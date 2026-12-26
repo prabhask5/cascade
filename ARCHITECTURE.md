@@ -43,7 +43,7 @@ The rules exist twice, in SQL (`cr_apply_note`) and in TypeScript (`rules.ts`). 
 
 ## No signal
 
-- **The app** is kept by the service worker: its page, scripts, fonts and icons. It never answers for the API and never touches audio.
+- **The app** is kept by the service worker: its page, scripts, fonts and icons. It never answers for the API and never touches audio. A new edition is fetched beside the one in use and waits. An app that is just being opened, and that nobody has touched, takes it by itself; one in use says so at the bottom, with _Reload_ (`lib/client/edition.ts`).
 - **Stories** are in IndexedDB: rows, texts and notes. Pictures and art are in a cache of their own.
 - **Episodes** are written in 1 MB pieces to the origin private file system by a worker, then joined, and played from an address in memory. That is what lets iOS play them from the lock screen with no connection. A download that is cut off goes on where it stopped.
 

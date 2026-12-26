@@ -37,12 +37,17 @@ worker.addEventListener("install", (event) => {
 worker.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      for (const name of await caches.keys())
-        if (name.startsWith("cascade-") && name !== CACHE) await caches.delete(name);
-      // Safe to take the pages open now: a new edition waits until no page of the last is left.
+      // The last edition's stay: a window of it may be open still, and ask for a part of itself.
+      const old = (await caches.keys()).filter((n) => n.startsWith("cascade-") && n !== CACHE);
+      for (const name of old.slice(0, -1)) await caches.delete(name);
       await worker.clients.claim();
     })(),
   );
+});
+
+// A new edition waits until a page says that it can be exchanged (lib/client/edition.ts).
+worker.addEventListener("message", (event) => {
+  if (event.data === "take over") event.waitUntil(worker.skipWaiting());
 });
 
 worker.addEventListener("fetch", (event) => {
@@ -68,9 +73,9 @@ worker.addEventListener("fetch", (event) => {
         const response = await answer(request);
         if (response.status !== 504) return response;
       }
-      const kept = await cache.match(navigating ? url.pathname : request, {
-        ignoreSearch: navigating,
-      });
+      const kept = navigating
+        ? await cache.match(url.pathname, { ignoreSearch: true })
+        : ((await cache.match(request)) ?? (await caches.match(request)));
       if (kept) {
         if (navigating) event.waitUntil(knock(cache));
         return kept;

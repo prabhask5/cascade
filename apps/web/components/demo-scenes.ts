@@ -1207,6 +1207,14 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
         },
       },
       {
+        name: "A new version of the app",
+        says: "It stays until it is answered. An app nobody has touched yet takes it by itself",
+        play: async (s) => {
+          await s.see(".card");
+          s.app.say("There is a new version", () => s.app.hush(), "Reload");
+        },
+      },
+      {
         name: "This device was signed out",
         play: async (s) => {
           await s.see(".card");

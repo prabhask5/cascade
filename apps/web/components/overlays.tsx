@@ -36,7 +36,7 @@ export function Toast() {
         </span>
         {shown?.undo && (
           <button type="button" onClick={() => toast?.undo?.()}>
-            Undo
+            {shown.act ?? "Undo"}
           </button>
         )}
       </div>
