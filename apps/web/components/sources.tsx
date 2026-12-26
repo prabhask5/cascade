@@ -113,8 +113,8 @@ const names = (): readonly (readonly [Part, string])[] => [
 function Parts() {
   const [on, setOn] = useState<Part>("mix");
   const row = useRef<HTMLDivElement>(null);
-  /** Being gone to: what is passed on the way is not lit. */
-  const going = useRef(0);
+  /** Where a touch on a name leads: until it is there, and while it stays there, that name is lit. */
+  const going = useRef<{ to: number; until: number } | null>(null);
   const page = () => row.current?.closest(".page") as HTMLElement;
   const from = () =>
     (row.current?.offsetHeight ?? 0) +
@@ -122,9 +122,14 @@ function Parts() {
   useEffect(() => {
     const el = page();
     let frame = 0;
+    let late: ReturnType<typeof setTimeout> | undefined;
     const see = () => {
+      clearTimeout(late);
       frame = 0;
-      if (performance.now() < going.current) return;
+      const { to = -1, until = 0 } = going.current ?? {};
+      if (performance.now() < until) return void (late = setTimeout(see, 200));
+      if (Math.abs(el.scrollTop - to) < 4) return;
+      going.current = null;
       const line = el.getBoundingClientRect().top + from() + 60;
       const parts = [...el.querySelectorAll<HTMLElement>("[data-part]")];
       const past = parts.filter((p) => p.getBoundingClientRect().top <= line);
@@ -135,6 +140,7 @@ function Parts() {
     const moved = () => (frame ||= requestAnimationFrame(see));
     el.addEventListener("scroll", moved, { passive: true });
     return () => {
+      clearTimeout(late);
       cancelAnimationFrame(frame);
       el.removeEventListener("scroll", moved);
     };
@@ -159,18 +165,14 @@ function Parts() {
           const el = page();
           const part = el.querySelector(`[data-part="${id}"]`);
           if (!part) return;
-          going.current = performance.now() + 700;
+          const line = el.getBoundingClientRect().top + from();
+          const top = Math.min(
+            id === "mix" ? 0 : el.scrollTop + part.getBoundingClientRect().top - line,
+            el.scrollHeight - el.clientHeight,
+          );
+          going.current = { to: top, until: performance.now() + 700 };
           setOn(id);
-          el.scrollTo({
-            top:
-              id === "mix"
-                ? 0
-                : el.scrollTop +
-                  part.getBoundingClientRect().top -
-                  el.getBoundingClientRect().top -
-                  from(),
-            behavior: still() ? "auto" : "smooth",
-          });
+          el.scrollTo({ top, behavior: still() ? "auto" : "smooth" });
         }}
       />
     </div>

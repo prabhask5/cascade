@@ -214,6 +214,72 @@ test("Search and Sources are pages: a phone has the way back, a computer its men
   await expect(page.getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
 });
 
+test("a row at the top of Sources leads to each part, and Connection is among them", async ({
+  page,
+}) => {
+  await page
+    .getByRole("button", { name: /^Sources/ })
+    .filter({ visible: true })
+    .first()
+    .click();
+  const parts = page.getByRole("group", { name: "Parts of this page" });
+  await expect(parts.getByRole("button", { name: "Sources" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  for (const [chip, title] of [
+    ["Looks", "Looks"],
+    ["Connection", "Connection"],
+    ["PIN and lock", "PIN"],
+  ] as const) {
+    await parts.getByRole("button", { name: chip }).click();
+    await expect(parts.getByRole("button", { name: chip })).toHaveAttribute("aria-pressed", "true");
+    const heading = page.getByRole("heading", { name: title, exact: true });
+    // Under the row, and not behind it.
+    await expect
+      .poll(async () => {
+        const [a, b] = [(await parts.boundingBox())!, (await heading.boundingBox())!];
+        return b.y > a.y + a.height && b.y < 500;
+      }, chip)
+      .toBe(true);
+  }
+  // Gone to by hand, the row says where one is.
+  await page.locator(".panel .page").evaluate((el) => el.scrollTo(0, 0));
+  await expect(parts.getByRole("button", { name: "Sources" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+test("a notice does not lie over the small player", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) >= 900, "a computer has its bar elsewhere");
+  await tab(page, "Listen");
+  await page.evaluate(() =>
+    (window as unknown as { cascade: { say: (text: string) => void } }).cascade.say("Kept"),
+  );
+  const [toast, mini] = [page.locator(".toast"), page.locator(".mini")];
+  await expect
+    .poll(async () => {
+      const [a, b] = [(await toast.boundingBox())!, (await mini.boundingBox())!];
+      return a.y + a.height <= b.y;
+    })
+    .toBe(true);
+});
+
+test("iOS is left to paint its status bar in the colour of the page", async ({ page }) => {
+  // With a style of its own it lays a dark blur over the top of the page, whatever is there.
+  await expect(page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')).toHaveCount(0);
+  // It takes the colour of what is fixed at the top and as wide as the page.
+  const colour = () =>
+    page.locator(".app").evaluate((el) => {
+      const { position, backgroundColor } = getComputedStyle(el);
+      return [position, el.clientWidth === innerWidth, backgroundColor];
+    });
+  expect(await colour()).toEqual(["fixed", true, "rgb(243, 244, 248)"]);
+  await tab(page, "Listen");
+  await expect.poll(colour).toEqual(["fixed", true, "rgb(251, 240, 198)"]);
+});
+
 test("back closes one thing at a time", async ({ page }) => {
   await search(page, "antimem");
   await page.locator(".row-open").first().click();

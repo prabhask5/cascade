@@ -17,9 +17,9 @@ export const metadata: Metadata = {
     icon: [{ url: "/demo/icons/favicon-32.png", sizes: "32x32", type: "image/png" }],
     apple: [{ url: "/demo/icons/apple-touch-icon.png", sizes: "180x180" }],
   },
-  // No style for the status bar: iOS gives it the page's own colour then. With one it lays a dark
-  // blur over the top of the page, and leaves a strip free at the bottom.
-  appleWebApp: { capable: true, title: "Cascade" },
+  // Written out, and not as `appleWebApp`: that adds a style for the status bar, and with any of them
+  // iOS lays a blur over the top of the page. With none it paints the bar in the page's own colour.
+  other: { "mobile-web-app-capable": "yes", "apple-mobile-web-app-title": "Cascade" },
 };
 
 export const viewport: Viewport = {

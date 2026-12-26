@@ -55,7 +55,7 @@ export const minutes = (journeys: readonly Journey[]): number =>
         (sum, j) =>
           sum +
           5000 +
-          stepsOf(j).reduce((s, step) => s + reading(step.says) + 2300 + (step.look ?? LOOK), 0),
+          stepsOf(j).reduce((s, step) => s + reading(step.says) + 4200 + (step.look ?? LOOK), 0),
         0,
       ) / 60_000,
     ),
@@ -74,7 +74,7 @@ export class Tour {
   }
   private clock = new Clock();
   private readonly heard = new Set<() => void>();
-  private readonly make: (where: Where, theme: "day" | "night") => void;
+  private readonly make: (where: Where, theme: "day" | "night" | null) => void;
   private readonly page: () => HTMLElement;
   constructor(make: Tour["make"], page: Tour["page"]) {
     this.make = make;
@@ -126,6 +126,7 @@ export class Tour {
 
   async play(n: number, from = 0): Promise<void> {
     this.end();
+    this.set({ paused: false });
     const clock = (this.clock = new Clock());
     const hand = new Hand(clock, () => document.querySelector(".demo-hand"), this.page);
     const html = document.documentElement;
@@ -169,6 +170,13 @@ export class Tour {
         hand.show(false);
         html.dataset.journey = "over";
       }
+      // As it was before, in the owner's own colours.
+      await this.behind(
+        clock,
+        { title: "That was all of it", says: "Now it is yours to try" },
+        2600,
+        () => this.make({}, null),
+      );
       this.stop();
     } catch (error) {
       if (error !== stopped) throw error;

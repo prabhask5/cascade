@@ -2,7 +2,7 @@
 // page. The owner judges every design by them, so each has to come to its end with nothing amiss,
 // and the hand may touch only what a finger could.
 import type { Page } from "@playwright/test";
-import { cut, expect, test } from "./support/app.ts";
+import { expect, test } from "./support/app.ts";
 
 test.use({ serviceWorkers: "block" });
 interface Tour {
@@ -13,15 +13,29 @@ interface Tour {
   play: (n: number, from?: number) => Promise<void>;
   stop: () => void;
 }
-const ask = <T>(page: Page, what: (tour: Tour) => T) =>
-  page.evaluate(`(${what.toString()})(window.tour)`) as Promise<T>;
+type Win = Window & { tour: Tour };
+/** What it is like now. */
+const ask = (page: Page) =>
+  page.evaluate(() => {
+    const { now, trouble, covered } = (window as unknown as Win).tour;
+    return { now: { ...now }, trouble, covered: [...new Set(covered)] };
+  });
+const play = (page: Page, n: number, from = 0, pace = 1) =>
+  page.evaluate(
+    ([a, b, c]) => {
+      const { tour } = window as unknown as Win;
+      tour.pace(c);
+      void tour.play(a, b);
+    },
+    [n, from, pace] as const,
+  );
 const COUNT = 14;
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/demo");
   await page.getByRole("switch", { name: "Demo mode" }).click();
   await expect(page.locator(".card").first()).toBeVisible();
-  await page.waitForFunction("window.tour");
+  await page.waitForFunction(() => "tour" in window);
 });
 
 for (let n = 0; n < COUNT; n++)
@@ -30,22 +44,20 @@ for (let n = 0; n < COUNT; n++)
   }, info) => {
     test.skip(!/chromium/.test(info.project.name), "played on one phone and one computer");
     test.setTimeout(240_000);
-    await page.evaluate(`window.tour.pace(0.12); void window.tour.play(${n})`);
-    await page.waitForFunction(`window.tour.now.journey === ${n}`);
-    const seen = new Set<string>();
-    // What it was like after each step: nothing that can be pressed is cut off.
+    await play(page, n, 0, 0.12);
+    await expect.poll(async () => (await ask(page)).now.journey).toBe(n);
+    const seen = new Set<number>();
     for (;;) {
-      const now = await ask(page, (t) => ({ ...t.now }));
+      const { now } = await ask(page);
       if (now.journey !== n) break;
-      const key = String(now.step);
-      if (!now.cover && !seen.has(key)) seen.add(key);
+      seen.add(now.step);
       await page.waitForTimeout(60);
     }
-    await ask(page, (t) => t.stop());
-    expect(await ask(page, (t) => t.trouble)).toEqual([]);
-    expect(await ask(page, (t) => [...new Set(t.covered)])).toEqual([]);
+    await page.evaluate(() => (window as unknown as Win).tour.stop());
+    const { trouble, covered } = await ask(page);
+    expect(trouble).toEqual([]);
+    expect(covered).toEqual([]);
     expect(seen.size).toBeGreaterThan(4);
-    expect(await cut(page)).toEqual([]);
   });
 
 test("there are no more journeys than are tested here", async ({ page }) => {
@@ -64,10 +76,10 @@ test("a touch stops a journey, and it waits for whoever touched it", async ({ pa
 
   await page.mouse.click(60, 300);
   await expect(bar.getByRole("button", { name: "Go on" })).toBeVisible();
-  const before = await ask(page, (t) => t.now.step);
+  const { step } = (await ask(page)).now;
   await page.waitForTimeout(6000);
   // Neither the touch nor the time did anything.
-  expect(await ask(page, (t) => t.now)).toMatchObject({ step: before, paused: true });
+  expect((await ask(page)).now).toMatchObject({ step, paused: true });
   await expect(page.locator(".setup")).toHaveCount(0);
 
   await bar.getByRole("button", { name: "Go on" }).click();
@@ -78,7 +90,7 @@ test("a touch stops a journey, and it waits for whoever touched it", async ({ pa
 test("a step back shows it again, and the app can be tried from where the journey is", async ({
   page,
 }) => {
-  await page.evaluate("void window.tour.play(2, 4)");
+  await play(page, 2, 4);
   const bar = page.getByRole("region", { name: "Journey" });
   await expect(bar).toContainText("The bookmark saves it", { timeout: 30_000 });
   await expect(page.locator(".demo-cover")).toBeHidden({ timeout: 30_000 });

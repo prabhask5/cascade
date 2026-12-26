@@ -3884,6 +3884,13 @@ main {
     width: 420px;
   }
 }
+/* A phone on its side: the river stays as deep as it is upright. */
+@media (max-height: 500px) and (max-width: 899px) {
+  .player .river,
+  .player .times {
+    max-width: 520px;
+  }
+}
 @media (max-height: 720px) and (max-width: 899px) {
   .player {
     --sheet-top: calc(max(var(--top), 9px) + 80px);

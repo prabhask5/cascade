@@ -169,7 +169,7 @@ function Playing({ tour, now, all }: { tour: Tour; now: Now; all: () => void }) 
         </div>
         <Edge seed={4} height={44} fill="var(--peri)" />
       </div>
-      {journey && (
+      {journey && !cover && (
         <section className="demo-tour" data-paused={paused || undefined} aria-label="Journey">
           <div>
             <p role="status" key={step}>
@@ -234,7 +234,12 @@ function List({
     }));
   }, [all]);
   const now = useRef<HTMLButtonElement>(null);
-  useEffect(() => void now.current?.scrollIntoView({ block: "center" }), []);
+  useEffect(() => {
+    // The list alone: the sheet that it is in stays where it is.
+    const [one, list] = [now.current, now.current?.closest(".demo-list")];
+    if (one && list)
+      list.scrollTop += one.getBoundingClientRect().top - list.getBoundingClientRect().top - 120;
+  }, []);
   return (
     <Sheet title="The demo" close={close}>
       <div className="demo-list">
