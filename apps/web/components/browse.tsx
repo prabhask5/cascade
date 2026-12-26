@@ -261,7 +261,7 @@ function Nothing({ signal, filter }: { signal: boolean; filter: Filter }) {
       title="You have seen it all"
       text={
         signal
-          ? "New things are cut every hour. This is what is left of today."
+          ? "New things are cut every hour."
           : `Nothing ${filter === "all" ? "" : "of this kind "}is left on this device. More comes when there is signal.`
       }
       {...(signal && { act: "Fetch more now" })}

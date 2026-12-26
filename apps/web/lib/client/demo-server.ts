@@ -27,6 +27,8 @@ export const world = {
   connection: {} as Partial<Connection>,
   /** What Connection sees: all well, or a moment ago it was not. */
   traffic: "well" as "well" | "slow" | "no answer",
+  /** Its past is made up when it is first looked at. */
+  seen: false,
   /** How the first filling of the library goes. */
   library: "well" as "well" | "one fails" | "stays",
   began: 0,

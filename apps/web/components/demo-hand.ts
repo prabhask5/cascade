@@ -129,14 +129,28 @@ export class Hand {
   see(target: Target, most?: number): Promise<HTMLElement> {
     if (target instanceof Element) return Promise.resolve(target as HTMLElement);
     const [selector, text] = typeof target === "string" ? [target, undefined] : target;
+    const began = performance.now();
     return this.clock.until(
-      () => this.all(selector, text)[0],
+      () => {
+        // Waiting is done with empty hands.
+        if (performance.now() - began > 900) this.show(false);
+        return this.all(selector, text)[0];
+      },
       `${selector} ${text ?? ""}`.trim(),
       most,
     );
   }
   gone(selector: string): Promise<boolean> {
     return this.clock.until(() => !this.all(selector).length, `The end of ${selector}`);
+  }
+  /** The card that is at the top left now: whatever becomes of it is well in sight. */
+  first(): HTMLElement {
+    const line = this.all(".stick").at(-1)?.getBoundingClientRect().bottom ?? 0;
+    return this.all(".tab[data-on] .card").sort((a, b) => {
+      const [p, q] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+      const under = (r: DOMRect) => (r.top < line ? 1e6 : 0) + r.top + r.left;
+      return under(p) - under(q);
+    })[0] as HTMLElement;
   }
   /** Until what moved has come to rest. */
   async rest(most = 2600): Promise<void> {

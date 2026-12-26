@@ -112,7 +112,12 @@ export function SignalStrip() {
               <span>
                 {shown.kind === "trouble"
                   ? shown.text
-                  : `${count(stories, "story", "stories")}${episodes ? ` and ${count(episodes, "episode", "episodes")}` : ""} ${stories + episodes === 1 ? "is" : "are"} here.`}
+                  : `${[
+                      stories || !episodes ? count(stories, "story", "stories") : "",
+                      episodes ? count(episodes, "episode", "episodes") : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" and ")} ${stories + episodes === 1 ? "is" : "are"} here.`}
               </span>
             </div>
           </>

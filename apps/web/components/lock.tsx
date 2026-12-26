@@ -116,8 +116,10 @@ function Asking({
     setPin("");
     setWrong((n) => n + 1);
     setTrouble(said);
-    setNow(Date.now());
-    if (ms) setUntil(Date.now() + ms);
+    // Both from the same moment: 30 seconds are never 31.
+    const at = Date.now();
+    setNow(at);
+    if (ms) setUntil(at + ms);
     setBusy(false);
   };
   const open = async () => {

@@ -163,6 +163,7 @@ export class Tour {
           await clock.wait(reading(step.says));
           await this.one(step, hand);
           await hand.rest();
+          hand.show(false);
           await clock.wait(step.look ?? LOOK);
         }
         hand.show(false);

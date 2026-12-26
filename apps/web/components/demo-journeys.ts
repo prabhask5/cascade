@@ -59,6 +59,9 @@ const inHand = (on: boolean) => {
 };
 const signal = (h: Hand, on: boolean, sent = 0, fresh = 0) => {
   table.signal = on;
+  world.answers = on ? "well" : "no";
+  // It is told here, and not found out a moment later.
+  Object.assign(h.app, { reached: on });
   h.app.view.set({ signal: on });
   h.app.show(on ? { kind: "on", sent, fresh } : { kind: "off" });
 };
@@ -284,8 +287,7 @@ export const JOURNEYS: readonly Journey[] = [
         says: "Done with a story: its card folds into a boat and sails off",
         shows: ["Done: the card folds and sails off"],
         do: async (h) => {
-          await card(h, "Blood Falls");
-          await h.tap(`[aria-label="Done with Blood Falls"]`);
+          await h.tap(h.first().querySelector(".card-done") as Element);
           await h.see(".toast button");
           h.keep();
           await h.wait(1800);
@@ -300,13 +302,13 @@ export const JOURNEYS: readonly Journey[] = [
       {
         says: "A card pushed only a little springs back",
         shows: ["Pushed a little, and it springs back"],
-        do: async (h) => h.drag(await card(h, "Blood Falls"), { x: 46, ms: 600, from: [0.4, 0.3] }),
+        do: (h) => h.drag(h.first(), { x: 46, ms: 600, from: [0.4, 0.3] }),
       },
       {
         says: "Pushed further, it slides off the table",
         shows: ["Pushed off the table"],
         do: async (h) => {
-          const el = await card(h, "Blood Falls");
+          const el = h.first();
           await h.drag(el, { x: el.offsetWidth, ms: 520, rest: 60, from: [0.3, 0.3] });
           await h.see(".toast button");
           h.keep();
@@ -323,7 +325,7 @@ export const JOURNEYS: readonly Journey[] = [
         says: "Held, a card shows what can be done with it",
         shows: ["A card is held: its menu"],
         do: async (h) => {
-          await h.hold((await card(h, "SCP-1772")).querySelector(".card-open") as Element);
+          await h.hold(h.first().querySelector(".card-open") as Element);
           await h.see(".choices");
         },
         look: 2400,
@@ -340,7 +342,7 @@ export const JOURNEYS: readonly Journey[] = [
         says: "Saved from its menu, it leaves Browse and waits in Saved",
         shows: ["Saved, from its menu: it leaves Browse"],
         do: async (h) => {
-          await h.hold((await card(h, "SCP-1772")).querySelector(".card-open") as Element);
+          await h.hold(h.first().querySelector(".card-open") as Element);
           await h.tap([".choices button", /^Save it/]);
         },
         look: 2400,
@@ -848,7 +850,7 @@ export const JOURNEYS: readonly Journey[] = [
         do: async (h) => {
           h.app.player.pause();
           await openPlayer(h);
-          h.app.player.live.set({ ask: { here: 640, there: 1390 } });
+          h.app.player.live.set({ second: 640, ask: { here: 640, there: 1390 } });
           await h.see(".ask");
           await h.rest();
           await h.wait(2600);
@@ -1140,7 +1142,11 @@ export const JOURNEYS: readonly Journey[] = [
       {
         says: "The same between the server and Supabase",
         shows: ["Connection: between the server and Supabase"],
-        do: async (h) => h.tap(".segments.two button:last-child"),
+        do: async (h) => {
+          await h.to([".watched h2", /^Requests/]);
+          await h.wait(700);
+          await h.tap(".segments.two button:last-child");
+        },
         look: 2600,
       },
       {
@@ -1458,7 +1464,7 @@ export const JOURNEYS: readonly Journey[] = [
         says: "And now the server itself is gone",
         shows: ["Connection: the server is not reached"],
         do: async (h) => {
-          h.scroller()?.scrollTo({ top: 0, behavior: "smooth" });
+          h.all(".watched")[0]?.scrollTo({ top: 0, behavior: "smooth" });
           await h.wait(1000);
           world.answers = "no";
           h.app.view.set({ signal: false });
@@ -1512,8 +1518,8 @@ export const JOURNEYS: readonly Journey[] = [
         says: "Listen, while the archive is still on its way",
         shows: ["The archive is on its way"],
         do: async (h) => {
-          table.signal = true;
-          h.app.view.set({ signal: true, strip: null });
+          signal(h, true);
+          h.app.show(null);
           await tab(h, "Listen");
         },
         look: 2400,
@@ -1673,8 +1679,8 @@ export const JOURNEYS: readonly Journey[] = [
         says: "And the lock",
         shows: ["Night: locked"],
         do: async (h) => {
-          table.signal = true;
-          h.app.view.set({ signal: true, strip: null });
+          signal(h, true);
+          h.app.show(null);
           h.app.settings({ lock_after_s: 0 });
           await h.wait(200);
           inHand(false);

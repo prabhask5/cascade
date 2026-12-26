@@ -16,7 +16,8 @@ What changed for whoever uses Cascade or builds on it. The newest is on top.
 - The player unfolds out of the bar at the bottom, and shows what the episode is about, its download and My list.
 - One bookmark saves a story: out of Browse, and in Saved until you take it out. What was "for later" or "kept" is all in Saved.
 - A download can be removed where it is.
-- The demo can play everything by itself, one scene after the other.
+- The demo has journeys: Cascade is used from setup to the last page while you watch. A touch stops it, and you can go on from there yourself.
+- Sources has a row at its top that leads to each of its parts, and Connection is among the settings, after the API tokens.
 - Sources, Connection shows what goes over the connection as it happens, on both sides of the server.
 
 ### Fixed
@@ -27,4 +28,8 @@ What changed for whoever uses Cascade or builds on it. The newest is on top.
 - A touch on the menu while something was closing left the app.
 - What was done just before the app was closed could be lost on a slow device.
 - The button on an empty list was cut off where its title took two lines.
+- On an iPhone's Home Screen a dark blur lay over the top of the app, and a strip at its bottom stayed empty. iOS reads this only when the icon is made: take it away and add Cascade to the Home Screen once more.
+- Setup refused an address without `https://` that it had just understood, and went on saying that something was wrong once it was right.
+- Notices lay over the small player and its button.
+- What scrolls in the player went away along a straight line, and now does behind the cut edge.
 - On a short phone, the sheets of paper during setup covered the words above them.

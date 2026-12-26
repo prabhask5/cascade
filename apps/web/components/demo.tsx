@@ -123,6 +123,9 @@ function Stand({ plain }: { plain: boolean }) {
         () => box.current as HTMLElement,
       );
       setTour(mine);
+      // From one page to the next with no wait for it.
+      void import("./setup");
+      void import("./sign-in");
       (window as { tour?: Tour }).tour = mine;
       // `/demo/signin` and `/demo/setup` begin with theirs.
       const on = /^\/demo\/(signin|setup)$/.exec(location.pathname)?.[1];

@@ -2622,6 +2622,7 @@ main {
   margin-top: 16px;
 }
 .setup-go {
+  scroll-margin-bottom: 24px;
   margin-top: auto;
   padding-top: 18px;
 }
@@ -2881,7 +2882,9 @@ main {
 }
 .signin {
   overflow: hidden;
-  background: light-dark(#e4eafb, #202140);
+  background: light-dark(#e4eafb, #202140)
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 46'><path d='M32 3 L46 27 H18Z' fill='%23FBFBFD'/><path d='M32 3 L46 27 H32Z' fill='%23D9DBEA'/><path d='M3 24 L32 28 L61 24 L49 42 Q48 44 46 44 H18 Q16 44 15 42Z' fill='%23F1C4CC'/><path d='M32 28 L61 24 L49 42 Q48 44 46 44 H32Z' fill='%23DD9BAA'/></svg>")
+    50% 42%/86px no-repeat;
 }
 /* Locked, or out of sight with the lock on: nothing of the app is drawn, or can be reached. */
 [data-lock] .app {
@@ -2889,8 +2892,13 @@ main {
   opacity: 0;
   pointer-events: none;
 }
+/* Among the open apps: a boat, and nothing of what was read. */
 [data-lock] body {
-  background: light-dark(#e4eafb, #202140);
+  background-color: light-dark(#e4eafb, #202140);
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 46'><path d='M32 3 46 27H18Z' fill='%23FBFBFD'/><path d='M32 3 46 27H32Z' fill='%23D9DBEA'/><path d='M3 24 32 28 61 24 49 42Q48 44 46 44H18Q16 44 15 42Z' fill='%23F1C4CC'/><path d='M32 28 61 24 49 42Q48 44 46 44H32Z' fill='%23DD9BAA'/></svg>");
+  background-position: 50% 42%;
+  background-size: 86px;
+  background-repeat: no-repeat;
 }
 .lock {
   position: fixed;
@@ -3485,6 +3493,12 @@ main {
   .field,
   .panel .chips {
     max-width: 720px;
+  }
+  .stick.low {
+    padding-inline: 24px;
+  }
+  .panel .parts .chips {
+    max-width: none;
   }
   .stick.tall {
     padding-top: 18px;
