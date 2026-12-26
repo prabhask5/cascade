@@ -24,3 +24,5 @@ What changed for whoever uses Cascade or builds on it. The newest is on top.
 - Titles from the SCP Wiki no longer end in the name of the site.
 - A touch on the menu while something was closing left the app.
 - What was done just before the app was closed could be lost on a slow device.
+- The button on an empty list was cut off where its title took two lines.
+- On a short phone, the sheets of paper during setup covered the words above them.

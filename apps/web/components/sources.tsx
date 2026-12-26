@@ -740,7 +740,7 @@ function Tokens({ run }: { run: Run }) {
     <Group title="API tokens">
       <p>
         For Shortcuts, scripts and other clients. The API is described at{" "}
-        <a href="/api/v1/openapi.json" target="_blank" rel="noreferrer">
+        <a className="alone" href="/api/v1/openapi.json" target="_blank" rel="noreferrer">
           /api/v1/openapi.json
         </a>
         .

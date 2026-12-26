@@ -885,16 +885,15 @@ main {
 
 .block {
   position: relative;
-  height: 244px;
+  /* Two lines of a title on a narrow phone make it taller. */
+  min-height: 244px;
   border-radius: 26px;
   overflow: hidden;
   box-shadow: var(--card-shadow);
 }
 .block > div {
-  position: absolute;
-  left: 20px;
-  right: 20px;
-  top: 104px;
+  position: relative;
+  margin: 104px 20px 20px;
 }
 .block h2 {
   font-size: 24px;
@@ -1167,6 +1166,15 @@ main {
   font-size: 14px;
   color: var(--soft);
   margin-top: 28px;
+}
+/* A link in small text, by itself: a finger needs more than the eye does. */
+.alone {
+  position: relative;
+}
+.alone::before {
+  content: "";
+  position: absolute;
+  inset: -14px -8px;
 }
 .another {
   display: block;
@@ -2737,7 +2745,9 @@ main {
   left: 0;
   right: 0;
   bottom: 0;
-  height: calc(var(--count) * 92px + 52px);
+  /* How much of each sheet is seen: less on a short phone, so that the words above stay clear. */
+  --step: clamp(60px, (100dvh - var(--top) - 322px) / (var(--count) - 1), 92px);
+  height: calc(var(--count) * var(--step) + 52px);
 }
 .layer-sheet {
   position: absolute;

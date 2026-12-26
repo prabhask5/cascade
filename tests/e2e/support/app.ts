@@ -131,6 +131,33 @@ export const opensOffline = (page: Page) =>
     return at?.active?.state === "activated" && !!(await caches.match("/"));
   });
 
+/** What can be pressed or filled in, and is cut through by the edge of what it lies in. */
+export const cut = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const found: string[] = [];
+    for (const el of document.querySelectorAll("button, a, input, textarea")) {
+      const a = el.getBoundingClientRect();
+      if (!a.width || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+        continue;
+      for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
+        const { overflowX, overflowY } = getComputedStyle(box);
+        // Past the edge of what scrolls is only further down.
+        if (/auto|scroll/.test(overflowX + overflowY)) break;
+        if (overflowY === "visible") continue;
+        const b = box.getBoundingClientRect();
+        // The window itself: what is moving in or out goes past it.
+        if (b.width >= innerWidth && b.height >= innerHeight) break;
+        const [x, y] = [Math.min(a.right, b.right), Math.min(a.bottom, b.bottom)];
+        const seen = x > Math.max(a.left, b.left) && y > Math.max(a.top, b.top);
+        if (seen && (a.bottom > b.bottom + 1 || a.right > b.right + 1 || a.top < b.top - 1))
+          found.push(
+            `${el.getAttribute("aria-label") ?? el.textContent?.trim()} in .${box.className}`,
+          );
+      }
+    }
+    return found;
+  });
+
 /** Everyone can use what is on the screen, once it has come to rest: half faded in, nothing has contrast. */
 export async function accessible(page: Page): Promise<void> {
   await rest(page);

@@ -3,7 +3,7 @@
 // front of the server has to let through.
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { accessible, away, card, expect, tab, test, search } from "./support/app.ts";
+import { accessible, away, card, cut, expect, tab, test, search } from "./support/app.ts";
 
 // WebKit and Chromium ask through a service worker when there is one; the demo has none.
 test.use({ serviceWorkers: "block" });
@@ -122,6 +122,7 @@ for (const part of [0, 1, 2, 3])
       await expect(page.locator("html"), names[i]).toHaveAttribute("data-scene", "over", {
         timeout: 20_000,
       });
+      await expect.poll(() => cut(page), { message: names[i] }).toEqual([]);
     }
   });
 
