@@ -264,7 +264,7 @@ function Nothing({ signal, filter }: { signal: boolean; filter: Filter }) {
           ? "New things are cut every hour. This is what is left of today."
           : `Nothing ${filter === "all" ? "" : "of this kind "}is left on this device. More comes when there is signal.`
       }
-      act="Fetch more now"
+      {...(signal && { act: "Fetch more now" })}
       onAct={() => void app.deal({ count: 20 })}
     >
       <Boat scale={1.1} style={{ position: "absolute", left: "calc(50% + 35px)", top: 18 }} />

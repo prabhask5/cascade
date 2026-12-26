@@ -1,6 +1,7 @@
 // The demo's own data: what the board shows, in the browser and nowhere else. Nothing done in
 // it is kept, and it asks the server for nothing.
 import type {
+  ApiToken,
   CatalogueCounts,
   CatalogueEntry,
   DealResponse,
@@ -12,11 +13,13 @@ import type {
 } from "@cascade/shared/api";
 import { DEFAULTS } from "@cascade/local";
 import { ask, type Method } from "./api";
-import { recall } from "./device";
+import { home, recall } from "./device";
 import { App, type Backend } from "./app";
+import { world } from "./demo-server";
+import { hop } from "./hop";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-type Sample = [
+export type Sample = [
   kind: ItemKind,
   title: string,
   label: string,
@@ -51,7 +54,7 @@ const SAMPLES: Sample[] = [
     "",
     14,
     "f-tale1",
-    "<p>[The story’s own text goes here. A tale is set like a short story: larger margins, no containment box, no class, its author first, and the next part of the same series offered at the end.]</p>",
+    "<p>Marion had the note in her own handwriting, and no memory of writing it. It said: you have asked about this before, and you were right to. Behind the door the meeting had already begun, and she was late for something that nobody had told her of.</p>",
   ],
   [
     "wiki",
@@ -62,7 +65,15 @@ const SAMPLES: Sample[] = [
     "f-emu",
     "<p>In late 1932, farmers in Western Australia were losing their wheat to some twenty thousand emus. The army sent soldiers with two machine guns.</p><p>The birds scattered into small groups, ran fast, and took a great deal of stopping. After about a month the soldiers were called home.</p>",
   ],
-  ["feed", "The last lighthouse keeper’s log", "Slow Signals", "", 9, "f-feed1"],
+  [
+    "feed",
+    "The last lighthouse keeper’s log",
+    "Slow Signals",
+    "",
+    9,
+    "f-feed1",
+    "<p>The light was made automatic on a Tuesday, and nobody came to tell him. He wrote it down with the weather: wind from the west, visibility good, no longer needed.</p><p>He stayed for eleven more years. The lamp turned by itself, and he went up every evening all the same, to look at it.</p><p>The log ends in the middle of a line. The last word in it is a ship’s name, and she passed that night, in a flat sea, an hour after he had written it.</p>",
+  ],
   [
     "wiki",
     "Toynbee tiles",
@@ -70,6 +81,7 @@ const SAMPLES: Sample[] = [
     "Messages pressed into city streets, and nobody is sure by whom.",
     5,
     "f-tiles",
+    "<p>The first ones were seen in the 1980s, pressed into the asphalt of busy crossings. They are about the size of a number plate, and most say the same thing, about resurrecting the dead on planet Jupiter.</p><p>Several hundred have been counted since, in some two dozen cities of the United States and a few in South America.</p><p>How they are laid was worked out by looking at a fresh one: tar paper goes on top, and the traffic does the rest. Who laid them has been guessed at, and never shown.</p>",
   ],
   [
     "scp",
@@ -78,6 +90,7 @@ const SAMPLES: Sample[] = [
     "An immense interstellar spacecraft of unknown origin.",
     2,
     "f-scp2",
+    "<p>SCP-7328 is a vessel some four hundred kilometres long, adrift beyond the orbit of Neptune. Nothing aboard it moves, and nothing has for a very long time.</p><p>The object is considered neutralized. Observation goes on, for want of anything else to do about it.</p>",
   ],
   [
     "wiki",
@@ -86,10 +99,35 @@ const SAMPLES: Sample[] = [
     "People in Strasbourg danced for days and could not stop.",
     8,
     "f-dance",
+    "<p>In July 1518 a woman stepped into a street in Strasbourg and began to dance. Within a week some three dozen others had joined her, and by August there were hundreds.</p><p>The city’s physicians ruled out the stars and settled on hot blood. The cure was more dancing: halls were cleared, a stage was built and musicians were paid.</p><p>It stopped in September, about as suddenly as it had begun.</p>",
   ],
-  ["tale", "Quiet Days", "SCP tale by Dmatix", "", 11, "f-tale2"],
-  ["scp", "SCP-1389", "SCP page, Safe", "A gilded icon of a saint.", 3, "f-scp3"],
-  ["feed", "Why old maps drew the sea in stripes", "Field Notes", "", 6, "f-feed2"],
+  [
+    "tale",
+    "Quiet Days",
+    "SCP tale by Dmatix",
+    "",
+    11,
+    "f-tale2",
+    "<p>On the quiet days they tested the alarms. It took all morning, and in the afternoon there was tea.</p><p>Nobody said that it had been quiet. It was a rule, and the oldest one, and it was not written down anywhere.</p>",
+  ],
+  [
+    "scp",
+    "SCP-1389",
+    "SCP page, Safe",
+    "A gilded icon of a saint.",
+    3,
+    "f-scp3",
+    "<p>SCP-1389 is an icon on limewood, gilded, of a saint whom no calendar names. The gilding is warm to the touch.</p><p>It is kept with its face to the wall.</p>",
+  ],
+  [
+    "feed",
+    "Why old maps drew the sea in stripes",
+    "Field Notes",
+    "",
+    6,
+    "f-feed2",
+    "<p>An engraver has no grey. All there is on a copper plate is a line, or no line, and so the sea was drawn with many of them, close together at the coast and further apart further out.</p><p>It said where the land ended, at a glance and by candlelight. The stripes went when printers learned to lay down a flat blue, and the maps lost their tide.</p>",
+  ],
 ];
 const itemOf = (sample: Sample, n: number): Item & { html: string } => {
   const [kind, title, label, blurb, minutes, art, words] = sample;
@@ -118,9 +156,7 @@ const itemOf = (sample: Sample, n: number): Item & { html: string } => {
     dealt: 1000 - n,
     at: "2026-12-20T08:00:00Z",
     finished_at: null,
-    html:
-      words ??
-      `<p>${blurb || "The story goes here."}</p><p>[In this demo only some of the stories have their text.]</p>`,
+    html: words ?? `<p>${blurb}</p>`,
   };
 };
 
@@ -262,8 +298,9 @@ const LIBRARY = [
 
 /** How the demo begins, when it is not with everything in its place. */
 export interface Begin {
-  /** Nothing has been read from the device yet, or nothing has ever come. */
-  bare?: "unread" | "empty";
+  /** Nothing has been read from the device yet, or nothing has ever come. `held`: it waits until
+   *  `table.come` is called. */
+  bare?: "unread" | "empty" | "held";
   /** The first time on this device. */
   first?: boolean;
   episodes?: "none" | "unread";
@@ -276,22 +313,33 @@ export const table = {
   /** How a text that is not on the device comes. */
   text: "slowly" as "slowly" | "never" | "not here",
   search: "well" as "well" | "slowly",
+  signal: true,
+  /** What the app begins with comes now. */
+  come: () => {},
 };
 export const DEMO_SOURCES = (): Source[] => SOURCES;
 
 export function demoApp(begin: Begin = {}): App {
-  Object.assign(table, { deals: "well", text: "slowly", search: "well" });
+  Object.assign(table, {
+    deals: "well",
+    text: "slowly",
+    search: "well",
+    signal: true,
+  });
   const wait = <T>(value: T, ms = 700): Promise<T> =>
-    new Promise((resolve) => setTimeout(() => resolve(value), ms));
+    new Promise((resolve) => setTimeout(() => resolve(value), ms / world.hurry));
+  /** Underground nothing gets through. */
+  const line = <T>(value: T): Promise<T> =>
+    table.signal ? Promise.resolve(value) : Promise.reject(new TypeError("Failed to fetch"));
   let app: App | null = null;
   let more = 0;
+  const tokens: ApiToken[] = [];
   const backend: Backend = {
     demo: true,
     transport: {
-      notes: (notes) =>
-        Promise.resolve(notes.map((n) => ({ id: n.id, status: "applied" as const }))),
-      changes: (after) => Promise.resolve({ seq: after, more: false }),
-      bodies: (ids) => Promise.resolve({ bodies: [], missing: ids }),
+      notes: (notes) => line(notes.map((n) => ({ id: n.id, status: "applied" as const }))),
+      changes: (after) => line({ seq: after, more: false }),
+      bodies: () => line({ bodies: [], missing: [] }),
       body: () => Promise.reject(new Error("There is no more in the demo.")),
       titles: () => Promise.resolve({ version: "demo", titles: [] }),
     },
@@ -305,10 +353,11 @@ export function demoApp(begin: Begin = {}): App {
         }
         if (table.deals === "nothing")
           return wait({ dealt: 0, ready: 0 } satisfies DealResponse as T, 900);
+        const { MORE } = await import("./demo-more");
         const dealt = Array.from({ length: Math.min(count, 6) }, () => {
           const n = SAMPLES.length + 20 + more++;
           return {
-            ...itemOf(SAMPLES[more % SAMPLES.length] as Sample, n),
+            ...itemOf(MORE[more % MORE.length] as Sample, n),
             dealt: below ? -n : 1000 + n,
           };
         });
@@ -320,12 +369,14 @@ export function demoApp(begin: Begin = {}): App {
       if (path.startsWith("/catalogue/counts")) return { counts: COUNTS } as T;
       if (path.startsWith("/catalogue/fetch")) {
         const { key } = body as { key: string };
+        const { FETCHED } = await import("./demo-more");
         const { title, class: cls } = LIBRARY.find((e) => e.key === key) ?? {};
         const made = itemOf(SAMPLES[key.includes("scp-") ? 6 : 2] as Sample, 300 + more++);
         const found = {
           ...made,
           ...(title && { title }),
           ...(cls && { class: cls, label: `SCP page, ${cls}` }),
+          ...FETCHED[key],
         };
         return wait({ item: found, body: { id: found.id, html: found.html, words: 100 } } as T);
       }
@@ -371,7 +422,61 @@ export function demoApp(begin: Begin = {}): App {
             },
           ],
         } as T;
-      if (path === "/tokens" && method === "GET") return { tokens: [] } as T;
+      if (path === "/tokens" && method === "GET") return { tokens: [...tokens] } as T;
+      if (path === "/tokens") {
+        const { name } = body as { name: string };
+        tokens.push({
+          id: id(700 + tokens.length),
+          name,
+          hint: "5d38",
+          created_at: new Date().toISOString(),
+          last_used_at: null,
+        });
+        return wait({ token: "cr_demo_4f1c9a72e6b05d38" } as T);
+      }
+      if (path.startsWith("/tokens/")) {
+        tokens.splice(
+          tokens.findIndex((t) => path.endsWith(t.id)),
+          1,
+        );
+        return wait({} as T);
+      }
+      if (path === "/episodes/list") {
+        const { numbers } = body as { numbers: number[] };
+        const known = numbers.filter((n) => app?.store.snapshot.episodes.has(n));
+        for (const n of known) app?.act({ kind: "list", number: n, on: true, order: 100 + n });
+        return wait({
+          added: known.length,
+          unknown: numbers.filter((n) => !known.includes(n)),
+        } as T);
+      }
+      if (path === "/sources") {
+        const { address } = body as { address: string };
+        const name = address.replace(/^https?:\/\/(www\.)?|\/.*$/g, "");
+        const made: Source = {
+          ...source(40 + more++, "feed", name, "Checked just now"),
+          address: `https://${name}/feed.xml`,
+        };
+        await wait(null, 900);
+        await app?.store.ingest({
+          seq: 1,
+          more: false,
+          sources: [...app.store.snapshot.sources, made],
+        });
+        return made as T;
+      }
+      if (path.startsWith("/sources/") && method !== "POST") {
+        await app?.store.ingest({
+          seq: 1,
+          more: false,
+          sources: app.store.snapshot.sources.map((s) =>
+            path.endsWith(s.id)
+              ? { ...s, ...(method === "DELETE" ? { removed: true } : (body as object)) }
+              : s,
+          ),
+        });
+        return wait({} as T, 200);
+      }
       if (path === "/storage")
         return { episodes: [], pictures_bytes: 4e6, library_bytes: 9e7 } as T;
       if (/^\/items\/[^/]+$/.test(path)) {
@@ -387,17 +492,7 @@ export function demoApp(begin: Begin = {}): App {
           },
         } as T;
       }
-      if (path === "/tokens" || path.startsWith("/sources"))
-        return wait(
-          {
-            token: "cr_demo_4f1c9a72e6b05d38",
-            title: "Example",
-            added: 2,
-            already: 0,
-            failed: [],
-          } as T,
-          700,
-        );
+      if (path.startsWith("/sources")) return wait({ added: 2, already: 0, failed: [] } as T);
       return ask<T>(method as Method, path, body);
     },
   };
@@ -417,8 +512,10 @@ export function demoApp(begin: Begin = {}): App {
     });
     void store.keepTexts(items.map((i) => ({ id: i.id, html: i.html, words: 100 })));
   };
-  if (begin.bare === "unread" || begin.first) setTimeout(fill, begin.first ? 3600 : 4500);
-  else fill();
+  table.come = fill;
+  if (begin.bare === "unread" || begin.first)
+    setTimeout(fill, (begin.first ? 3600 : 4500) / world.hurry);
+  else if (begin.bare !== "held") fill();
   shelf.live.set({
     known: true,
     lasting: true,
@@ -480,18 +577,23 @@ export function demoApp(begin: Begin = {}): App {
     const id = setInterval(() => {
       put((part += 0.03));
       if (part >= 1) clearInterval(id);
-    }, 130);
+    }, 130 / world.hurry);
   };
   shelf.drop = (number) => {
     const all = new Map(shelf.live.value.all);
     all.delete(number);
     shelf.live.set({ all });
   };
+  app.signOut = () => {
+    app?.stop();
+    hop(home("signin"));
+    return Promise.resolve();
+  };
   if (begin.first) {
     view.set({ first: 0 });
-    setTimeout(() => view.set({ first: 1 }), 1400);
-    setTimeout(() => view.set({ first: 2 }), 4200);
-    setTimeout(() => view.set({ first: null }), 5400);
+    setTimeout(() => view.set({ first: 1 }), 1400 / world.hurry);
+    setTimeout(() => view.set({ first: 2 }), 4200 / world.hurry);
+    setTimeout(() => view.set({ first: null }), 5400 / world.hurry);
   } else view.set({ first: null });
   return app;
 }

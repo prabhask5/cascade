@@ -1,4 +1,4 @@
-/* Demo mode alone: its notice, its guide, and the room they take. */
+/* Demo mode alone: its notice, its journeys, its guide, and the room they take. */
 :root[data-demo] {
   --top: calc(max(env(safe-area-inset-top, 0px), var(--inset-top, 0px)) + 44px);
 }
@@ -60,35 +60,190 @@
   background: var(--sheet);
   font-weight: 700;
 }
-/* In the show it says which scene this is, all of its name, and how far the show has come. */
-.demo-notice[data-show] {
-  width: max-content;
-  gap: 4px;
-  padding-bottom: 5px;
+/* A journey plays: what happens next is said over the app, which begins under it. */
+:root[data-demo][data-tour],
+:root[data-tour] {
+  --top: calc(max(env(safe-area-inset-top, 0px), var(--inset-top, 0px)) + 60px);
+}
+.demo-tour {
+  position: absolute;
+  top: calc(max(env(safe-area-inset-top, 0px), var(--inset-top, 0px)) + 6px);
+  left: 12px;
+  right: 12px;
+  max-width: 560px;
+  margin: auto;
+  border-radius: 16px;
+  background: var(--but);
+  color: var(--ink);
+  box-shadow: 0 3px 8px var(--shade);
   overflow: hidden;
 }
-.demo-notice[data-show] > span {
-  margin-right: 8px;
-  white-space: normal;
-  line-height: 16px;
+.demo-tour > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 50px;
+  padding: 0 5px 2px 14px;
 }
-.demo-notice[data-show] button {
-  position: relative;
-  width: 40px;
-  padding: 0;
+.demo-tour p {
+  flex: 1;
+  font-size: 14px;
+  line-height: 17px;
+  font-weight: 600;
+  text-wrap: balance;
+  animation: demo-says 0.3s ease-out;
+}
+@keyframes demo-says {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+.demo-tour > div button {
+  flex: none;
+  width: 44px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--sheet);
   display: grid;
   place-items: center;
 }
-.demo-notice .turned svg {
-  transform: scaleX(-1);
-}
-.demo-notice > i {
+.demo-tour > i {
   position: absolute;
-  inset: auto 0 0;
+  left: 0;
+  right: 0;
+  top: 47px;
   height: 3px;
   background: var(--ink);
   transform-origin: 0 0;
   transition: transform 0.4s ease-out;
+}
+.demo-tour small {
+  display: block;
+  padding: 8px 14px 0;
+  font-size: 14px;
+  line-height: 18px;
+}
+.demo-tour nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 8px;
+}
+.demo-tour nav button {
+  height: 44px;
+  border-radius: 12px;
+  background: var(--sheet);
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.demo-over .turned svg {
+  transform: scaleX(-1);
+}
+.demo-shield {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+/* A finger, where it is, and how it presses. */
+.demo-over > .demo-hand {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.demo-hand i {
+  position: absolute;
+  inset: -23px;
+  border-radius: 50%;
+  background: rgba(37, 36, 63, 0.2);
+  border: 3px solid #fbfbfd;
+  box-shadow: 0 3px 10px rgba(23, 23, 42, 0.45);
+  opacity: 0;
+  transform: scale(1.25);
+  transition:
+    opacity 0.25s,
+    transform 0.16s ease-out,
+    background-color 0.16s;
+}
+.demo-hand[data-on] i {
+  opacity: 1;
+}
+.demo-hand[data-down] i {
+  transform: scale(0.86);
+  background: rgba(37, 36, 63, 0.5);
+}
+.demo-stage button[data-press] {
+  scale: 0.96;
+}
+.demo-stage :is(.card-open, .row-open, .episode-open)[data-press] {
+  scale: none;
+}
+/* Between two pages of the story: a sheet from below, over everything, and on upwards. */
+.demo-over > .demo-cover {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -44px;
+  bottom: -44px;
+  display: flex;
+  flex-direction: column;
+  transform: translateY(-101%);
+  visibility: hidden;
+  color: var(--ink);
+  transition:
+    transform 0.6s cubic-bezier(0.5, 0, 0.2, 1),
+    visibility 0s 0.6s;
+  filter: drop-shadow(0 -4px 8px var(--shade));
+}
+.demo-cover[data-on] {
+  transform: none;
+  visibility: visible;
+  transition:
+    transform 0.6s cubic-bezier(0.5, 0, 0.2, 1),
+    visibility 0s;
+  animation: demo-rise 0.6s cubic-bezier(0.5, 0, 0.2, 1);
+}
+@keyframes demo-rise {
+  from {
+    transform: translateY(101%);
+  }
+}
+.demo-cover .edge {
+  flex: none;
+  margin-bottom: -1px;
+}
+.demo-cover .edge:last-child {
+  transform: scaleY(-1);
+  margin: -1px 0 0;
+}
+.demo-cover > div {
+  flex: 1;
+  background: var(--peri);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 0 32px;
+  text-align: center;
+}
+.demo-cover h2 {
+  font-size: 34px;
+  line-height: 40px;
+  margin-top: 6px;
+  text-wrap: balance;
+}
+.demo-cover p {
+  font-size: 17px;
+  line-height: 24px;
+  text-wrap: balance;
 }
 /* At the edge, halfway up: over nothing that has to be looked at at the bottom or the top. */
 .demo-guide {
@@ -114,9 +269,6 @@
 }
 .demo-guide button:hover {
   background: var(--sheet);
-}
-.demo-guide .turned svg {
-  transform: scaleX(-1);
 }
 .demo-guide small {
   font-size: 12px;
@@ -156,9 +308,22 @@
   gap: 4px;
   padding-bottom: 8px;
 }
-.demo-list section {
+.demo-list section,
+.demo-list details {
   display: grid;
   gap: 4px;
+}
+.demo-list details[open] > button {
+  width: 100%;
+  margin-top: 4px;
+}
+.demo-list summary {
+  min-height: 44px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--lil) 40%, var(--sheet));
+  font-weight: 700;
+  cursor: pointer;
 }
 .demo-list h3 {
   font: 400 19px/24px var(--font-name);
@@ -192,11 +357,16 @@
   color: var(--soft);
 }
 @media (min-width: 900px) {
-  :root[data-demo] {
+  :root[data-demo],
+  :root[data-tour],
+  :root[data-demo][data-tour] {
     --top: max(env(safe-area-inset-top, 0px), var(--inset-top, 0px));
   }
   :root[data-demo] .app {
     top: 48px;
+  }
+  :root[data-tour] .app {
+    top: 64px;
   }
   :root[data-demo] .cascade {
     position: fixed;

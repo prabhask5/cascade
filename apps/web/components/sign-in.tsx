@@ -2,6 +2,7 @@
 // The one hidden owner is let in by the PIN.
 import type { Instance } from "@cascade/shared/api";
 import { useCallback, useEffect, useState } from "react";
+import { hop } from "@/lib/client/hop";
 import { ask, Refused } from "@/lib/client/api";
 import { keepPin } from "@/lib/client/keep-pin";
 import { deviceName, home, installed, note, recall } from "@/lib/client/device";
@@ -52,7 +53,7 @@ export function SignIn() {
         device: { name: deviceName(), kind: installed() ? "pwa" : "web" },
       });
       await keepPin(value);
-      location.replace(home());
+      hop(home(), true);
     } catch (error) {
       setPin("");
       setWrong((n) => n + 1);

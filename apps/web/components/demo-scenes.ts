@@ -36,7 +36,7 @@ export interface Scene {
   theme?: "night";
 }
 
-const titled = (app: App, title: string): Item =>
+export const titled = (app: App, title: string): Item =>
   [...app.store.snapshot.items.values()].find((i) => i.title === title) as Item;
 const cardOf = (title: string) =>
   [...document.querySelectorAll<HTMLElement>(".tab[data-on] .card")].find(
@@ -151,7 +151,7 @@ const connect = async (s: Stage, address: string, anon: string, service: string)
   await s.type("Anon key", anon);
   await s.type("Service role key", service);
 };
-const at =
+export const at =
   (stage: "connect" | "database" | "pin" | "complete", more = {}) =>
   () => {
     world.setup = { stage, secret_from: "file", ...more };

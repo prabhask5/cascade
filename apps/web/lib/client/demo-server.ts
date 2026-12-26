@@ -1,6 +1,7 @@
 // The server, as the demo has it: in the page. Setup, signing in, the lock and Connection ask it
 // what they would ask the real one, and it can be told to be unwell. While it stands in, no
 // request for data leaves the browser.
+import type { Begin } from "./demo";
 import type {
   Connection,
   ConnectResponse,
@@ -29,9 +30,14 @@ export const world = {
   /** How the first filling of the library goes. */
   library: "well" as "well" | "one fails" | "stays",
   began: 0,
+  /** How the app begins that setup, or signing in, leads to. */
+  arrives: {} as Begin,
+  /** So many times as fast: a journey that is gone through only to get somewhere. */
+  hurry: 1,
 };
 const asNew = { ...world };
-export const reset = (): void => void Object.assign(world, asNew, { setup: {}, connection: {} });
+export const reset = (): void =>
+  void Object.assign(world, asNew, { setup: {}, connection: {}, arrives: {} });
 
 const setupState = (): SetupState => ({
   stage: "complete",
@@ -47,7 +53,7 @@ const setupState = (): SetupState => ({
   ...world.setup,
 });
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms / world.hurry));
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -190,7 +196,7 @@ function migrating(): Response {
 }
 
 function library(): LibraryState {
-  const t = world.library === "stays" ? 3 : (Date.now() - world.began) / 1000;
+  const t = world.library === "stays" ? 3 : ((Date.now() - world.began) / 1000) * world.hurry;
   const whole = {
     wiki: [52679, 7],
     scp: [9990, 3.5],

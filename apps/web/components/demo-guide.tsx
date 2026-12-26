@@ -1,62 +1,73 @@
-// What lies over the demo: the notice that says so, the guide through every scene, and their list.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+// What lies over the demo: the notice that says so, the journeys with their hand, and the guide
+// through every single scene.
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { exitDemo } from "@/lib/client/demo-switch";
+import { JOURNEYS } from "./demo-journeys";
 import type { Scene, SCENES } from "./demo-scenes";
+import { minutes, type Now, stepsOf, type Tour } from "./demo-tour";
 import { Sheet } from "./menu";
-import { Icon, Pause, Play } from "./paper";
+import { Boat, Edge, Icon, Pause, Play } from "./paper";
 
 type Groups = typeof SCENES;
+const none = () => () => {};
+const NOWHERE: Now = { journey: null, step: 0, paused: false, cover: null };
 
 export function Guide({
   groups,
   all,
   at,
   scene,
-  show,
+  tour,
   aside,
   setAside,
   begin,
   go,
-  play,
-  stop,
 }: {
   groups: Groups;
   all: readonly Scene[];
   at: number | null;
   scene: Scene | null;
-  /** They play one after the other. */
-  show: boolean;
+  tour: Tour | null;
   aside: boolean;
   setAside: (aside: boolean) => void;
   begin: (n: number | null) => void;
   go: (by: number) => void;
-  /** Begins the show, or goes on with it. */
-  play: (from: number) => void;
-  stop: () => void;
 }) {
   const [listed, setListed] = useState(false);
   const shut = useCallback(() => setListed(false), []);
+  const now = useSyncExternalStore(
+    tour?.subscribe ?? none,
+    tour?.snapshot ?? (() => NOWHERE),
+    () => NOWHERE,
+  );
+  const list = listed && (
+    <List
+      groups={groups}
+      at={at}
+      begin={(n) => {
+        shut();
+        tour?.stop();
+        begin(n);
+      }}
+      play={(n) => {
+        shut();
+        void tour?.play(n);
+      }}
+      close={shut}
+    />
+  );
+  if (tour && (now.journey !== null || now.cover))
+    return (
+      <>
+        <Playing tour={tour} now={now} all={() => (tour.pause(), setListed(true))} />
+        {list}
+      </>
+    );
   if (aside)
     return (
       <button type="button" className="demo-tab" onClick={() => setAside(false)}>
         Demo
       </button>
-    );
-  if (show && scene)
-    return (
-      <div className="demo-notice" data-show>
-        <span>
-          <strong>{(at as number) + 1}</strong>
-          {scene.name}
-        </span>
-        <button type="button" aria-label="Stop here" onClick={stop}>
-          <Pause size={20} />
-        </button>
-        <button type="button" aria-label="The next one" className="turned" onClick={() => go(1)}>
-          <Icon name="back" size={20} />
-        </button>
-        <i style={{ transform: `scaleX(${((at as number) + 1) / all.length})` }} />
-      </div>
     );
   return (
     <>
@@ -69,28 +80,26 @@ export function Guide({
           Exit
         </button>
       </div>
-      <nav
-        className="demo-guide"
-        aria-label="Every screen and movement"
-        data-on={scene ? "" : undefined}
-      >
+      <nav className="demo-guide" aria-label="Guide" data-on={scene ? "" : undefined}>
         <button
           type="button"
-          aria-label="Every screen"
-          title="Every screen"
+          aria-label="Journeys and screens"
+          title="Journeys and screens"
           onClick={() => setListed(true)}
         >
           <Icon name="list" size={20} />
         </button>
-        <button
-          type="button"
-          aria-label={scene ? "Play on from here" : "Play everything"}
-          title={scene ? "Play on from here" : "Play everything"}
-          disabled={!all.length}
-          onClick={() => play(at ?? 0)}
-        >
-          <Play size={20} />
-        </button>
+        {!scene && (
+          <button
+            type="button"
+            aria-label="Play every journey"
+            title="Play every journey"
+            disabled={!tour}
+            onClick={() => void tour?.play(0)}
+          >
+            <Play size={20} />
+          </button>
+        )}
         {scene && (
           <>
             <button type="button" aria-label="The one before" onClick={() => go(-1)}>
@@ -121,20 +130,84 @@ export function Guide({
           <Icon name="x" size={20} />
         </button>
       </nav>
-      {listed && (
-        <List
-          groups={groups}
-          at={at}
-          begin={(n) => {
-            shut();
-            begin(n);
-          }}
-          play={() => {
-            shut();
-            play(0);
-          }}
-          close={shut}
-        />
+      {list}
+    </>
+  );
+}
+
+/** A journey that plays: what happens next, in words; the hand; and nothing in the way of either. */
+function Playing({ tour, now, all }: { tour: Tour; now: Now; all: () => void }) {
+  const { journey: n, step, paused, cover } = now;
+  const journey = n === null ? undefined : JOURNEYS[n];
+  const steps = journey ? stepsOf(journey) : [];
+  useEffect(() => {
+    document.documentElement.dataset.tour = "";
+    return () => void delete document.documentElement.dataset.tour;
+  }, []);
+  // What was written on the sheet is there until it has gone.
+  const last = useRef(cover);
+  if (cover) last.current = cover;
+  const words = cover ?? last.current;
+  return (
+    <>
+      {/* A touch on the app only stops the journey: it never does something by accident. */}
+      <div className="demo-shield" onPointerDown={() => tour.pause()} aria-hidden />
+      <div className="demo-hand" aria-hidden>
+        <i />
+      </div>
+      <div className="demo-cover" data-on={cover ? "" : undefined} aria-hidden={!cover}>
+        <Edge seed={6} height={44} fill="var(--peri)" />
+        <div>
+          <Boat scale={1.2} />
+          {words?.n !== undefined && (
+            <p className="from">
+              {words.n + 1} of {JOURNEYS.length}
+            </p>
+          )}
+          <h2>{words?.title}</h2>
+          <p>{words?.says}</p>
+        </div>
+        <Edge seed={4} height={44} fill="var(--peri)" />
+      </div>
+      {journey && (
+        <section className="demo-tour" data-paused={paused || undefined} aria-label="Journey">
+          <div>
+            <p role="status" key={step}>
+              {steps[step]?.says}
+            </p>
+            <button
+              type="button"
+              aria-label={paused ? "Go on" : "Stop here"}
+              onClick={() => (paused ? tour.goOn() : tour.pause())}
+            >
+              {paused ? <Play size={22} /> : <Pause size={22} />}
+            </button>
+          </div>
+          <i style={{ transform: `scaleX(${(step + 1) / steps.length})` }} />
+          {paused && (
+            <>
+              <small>
+                {journey.name}, step {step + 1} of {steps.length}
+              </small>
+              <nav aria-label="This journey">
+                <button type="button" onClick={() => tour.go(-1)}>
+                  <Icon name="back" size={18} />
+                  Step back
+                </button>
+                <button type="button" className="turned" onClick={() => tour.go(1)}>
+                  Step on
+                  <Icon name="back" size={18} />
+                </button>
+                <button type="button" onClick={() => tour.stop()}>
+                  Try it here
+                </button>
+                <button type="button" onClick={all}>
+                  All journeys
+                </button>
+              </nav>
+            </>
+          )}
+        </section>
       )}
     </>
   );
@@ -150,7 +223,7 @@ function List({
   groups: Groups;
   at: number | null;
   begin: (n: number | null) => void;
-  play: () => void;
+  play: (n: number) => void;
   close: () => void;
 }) {
   const groups = useMemo(() => {
@@ -163,22 +236,36 @@ function List({
   const now = useRef<HTMLButtonElement>(null);
   useEffect(() => void now.current?.scrollIntoView({ block: "center" }), []);
   return (
-    <Sheet title="Every screen and movement" close={close}>
+    <Sheet title="The demo" close={close}>
       <div className="demo-list">
-        <button type="button" className="demo-all" onClick={play}>
+        <button type="button" className="demo-all" onClick={() => play(0)}>
           <Play size={22} />
           <span>
-            <strong>Play everything</strong>
-            <small>By itself, about 11 minutes. Touch the app to stop it</small>
+            <strong>Play every journey</strong>
+            <small>
+              All of Cascade, by itself, in about {minutes(JOURNEYS)} minutes. A touch stops it
+            </small>
           </span>
         </button>
         <button type="button" onClick={() => begin(null)}>
           <strong>Just the app</strong>
           <small>From the beginning, to use as you like</small>
         </button>
+        <section>
+          <h3>Journeys</h3>
+          {JOURNEYS.map((journey, n) => (
+            <button key={journey.name} type="button" onClick={() => play(n)}>
+              <strong>{journey.name}</strong>
+              <small>
+                {journey.says}, {minutes([journey])} min
+              </small>
+            </button>
+          ))}
+        </section>
+        <h3 className="demo-single">Every screen by itself</h3>
         {groups.map(({ name, scenes }) => (
-          <section key={name}>
-            <h3>{name}</h3>
+          <details key={name} open={scenes.some((s) => s.n === at)}>
+            <summary>{name}</summary>
             {scenes.map((scene) => (
               <button
                 key={scene.n}
@@ -191,7 +278,7 @@ function List({
                 {scene.says && <small>{scene.says}</small>}
               </button>
             ))}
-          </section>
+          </details>
         ))}
       </div>
     </Sheet>

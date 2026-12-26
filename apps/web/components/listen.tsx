@@ -91,6 +91,7 @@ export function Listen() {
     let frame = 0;
     const see = () => {
       frame = 0;
+      el.toggleAttribute("data-down", el.scrollTop > 60);
       const top = Math.floor((el.scrollTop - 800) / 400) * 400;
       setSpan((was) => (was[0] === top ? was : [top, top + el.clientHeight + 2000]));
     };
@@ -398,7 +399,7 @@ const Strip = memo(function Strip({
             transform: `translateX(${((step === "coming" ? (download?.part ?? 0) : 0) * 100 - 100).toFixed(2)}%)`,
           }}
         >
-          <Tide />
+          <Tide boat={step === "coming"} />
         </span>
       )}
       <button
@@ -491,8 +492,9 @@ const Bin = () => (
   </svg>
 );
 
-/** The water in a strip, with the boat at its bow. */
-const Tide = () => (
+/** The water in a strip, with the boat at its bow. Nothing has come yet: the boat is not here
+ *  either, and does not lie over the number. */
+const Tide = ({ boat = true }: { boat?: boolean }) => (
   <>
     <svg viewBox="0 0 430 92" preserveAspectRatio="xMaxYMid slice" aria-hidden>
       <path
@@ -500,7 +502,7 @@ const Tide = () => (
         fill="var(--colour)"
       />
     </svg>
-    <Boat scale={0.72} />
+    {boat && <Boat scale={0.72} />}
   </>
 );
 

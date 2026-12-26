@@ -1,6 +1,7 @@
 // What rises from the bottom for a moment: the toast with its Undo, and the strip that says
 // there is no signal, or that it is back.
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { hop } from "@/lib/client/hop";
 import { home } from "@/lib/client/device";
 import { close, open, useApp, useStore, useView } from "@/lib/client/go";
 import { move, ms } from "@/lib/motion";
@@ -156,7 +157,7 @@ export function NoSources() {
         title="What do you like?"
         text="Nothing is switched on yet, so there is nothing to put on the table."
         act="Choose"
-        onAct={() => location.assign(home("setup"))}
+        onAct={() => hop(home("setup"))}
       >
         <Boat scale={1.1} style={{ position: "absolute", left: "60%", top: 18 }} />
       </Block>
@@ -172,7 +173,7 @@ export function SignedOut() {
       <span>
         This device was signed out. What you did here is kept, and is sent when you are back in.
       </span>
-      <button type="button" className="act" onClick={() => location.assign(home("signin"))}>
+      <button type="button" className="act" onClick={() => hop(home("signin"))}>
         Sign in
       </button>
       <button type="button" className="act" onClick={() => app.view.set({ signedOut: false })}>

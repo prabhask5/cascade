@@ -10,6 +10,7 @@ import type {
   SetupState,
 } from "@cascade/shared/api";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { hop } from "@/lib/client/hop";
 import { ask, call, forgetSession } from "@/lib/client/api";
 import { deviceName, home, installed } from "@/lib/client/device";
 import { forgetDevice } from "@/lib/client/app";
@@ -280,7 +281,7 @@ function Done({ state, asks }: { state: SetupState; asks: boolean }) {
           </li>
         )}
       </ul>
-      <Go onClick={() => location.assign(home())}>Open Cascade</Go>
+      <Go onClick={() => hop(home())}>Open Cascade</Go>
     </Page>
   );
 }
@@ -423,6 +424,8 @@ function Connect({
       )}
       <form
         className="fields"
+        // The server knows better what an address is: it understands one with no https as well.
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
           setBusy(true);
