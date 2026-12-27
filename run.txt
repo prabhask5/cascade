@@ -1,0 +1,98 @@
+/Applications/Xcode_26.0.1.app
+/Applications/Xcode_26.0.app
+/Applications/Xcode_26.1.1.app
+/Applications/Xcode_26.1.app
+/Applications/Xcode_26.2.0.app
+/Applications/Xcode_26.2.app
+/Applications/Xcode_26.3.0.app
+/Applications/Xcode_26.3.app
+/Applications/Xcode_26.4.1.app
+/Applications/Xcode_26.4.app
+/Applications/Xcode_26.5.0.app
+/Applications/Xcode_26.5.app
+/Applications/Xcode_26.6.0.app
+/Applications/Xcode_26.6.app
+/Applications/Xcode.app
+== Runtimes ==
+iOS 26.2 (26.2 - 23C54) - com.apple.CoreSimulator.SimRuntime.iOS-26-2
+iOS 26.4 (26.4.1 - 23E254a) - com.apple.CoreSimulator.SimRuntime.iOS-26-4
+iOS 26.5 (26.5 - 23F77) - com.apple.CoreSimulator.SimRuntime.iOS-26-5
+tvOS 26.2 (26.2 - 23K51) - com.apple.CoreSimulator.SimRuntime.tvOS-26-2
+tvOS 26.4 (26.4 - 23L243a) - com.apple.CoreSimulator.SimRuntime.tvOS-26-4
+tvOS 26.5 (26.5 - 23L470) - com.apple.CoreSimulator.SimRuntime.tvOS-26-5
+watchOS 26.2 (26.2 - 23S303) - com.apple.CoreSimulator.SimRuntime.watchOS-26-2
+watchOS 26.4 (26.4 - 23T240b) - com.apple.CoreSimulator.SimRuntime.watchOS-26-4
+watchOS 26.5 (26.5 - 23T570) - com.apple.CoreSimulator.SimRuntime.watchOS-26-5
+visionOS 26.2 (26.2 - 23N301) - com.apple.CoreSimulator.SimRuntime.xrOS-26-2
+visionOS 26.4 (26.4.1 - 23O249a) - com.apple.CoreSimulator.SimRuntime.xrOS-26-4
+visionOS 26.5 (26.5 - 23O470) - com.apple.CoreSimulator.SimRuntime.xrOS-26-5
+[32m==>[0m [1mDownloading bottle manifests[0m
+✔︎ Bottle Manifest xcodegen (2.49.1)
+[32m==>[0m [1mFetching downloads for: [32mxcodegen[39m[0m
+✔︎ Bottle xcodegen (2.49.1)
+307
+com.apple.CoreSimulator.SimRuntime.iOS-26-5 iPhone 17 Pro
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /Users/runner/work/cascade/cascade/ios-proof/Proof.xcodeproj
+    t =   312.36s Find the Cell (First Match)
+    t =   312.73s Find the "actionGroupCell" Cell
+    t =   313.11s Find the "actionGroupCell" Cell
+    t =   313.61s Find the "actionGroupCell" Cell
+    t =   313.99s Find the "actionGroupCell" Cell
+    t =   314.62s Tap "actionGroupCell" Cell
+    t =   314.62s     Wait for com.apple.mobilesafari to idle
+    t =   314.75s     Find the "actionGroupCell" Cell
+    t =   315.12s     Check for interrupting elements affecting "actionGroupCell" Cell
+    t =   315.33s     Synthesize event
+    t =   315.76s     Wait for com.apple.mobilesafari to idle
+    t =   320.30s Checking existence of `Button (First Match)`
+    t =   321.02s Find the Button (First Match)
+    t =   321.48s Tap "Add" Button
+    t =   321.49s     Wait for com.apple.mobilesafari to idle
+    t =   321.51s     Find the "Add" Button
+    t =   322.02s     Check for interrupting elements affecting "Add" Button
+    t =   322.30s     Synthesize event
+    t =   322.84s     Wait for com.apple.mobilesafari to idle
+    t =   328.50s Pressing Home button
+    t =   331.14s Checking existence of `"NewIcon" Icon`
+    t =   335.88s Find the "NewIcon" Icon
+    t =   336.95s Swipe left Application 'com.apple.springboard'
+    t =   336.99s     Wait for com.apple.springboard to idle
+    t =   337.70s     Find the Application 'com.apple.springboard'
+    t =   337.97s     Check for interrupting elements affecting " " Application
+    t =   338.07s     Synthesize event
+    t =   338.50s     Wait for com.apple.springboard to idle
+    t =   339.98s Checking existence of `"NewIcon" Icon`
+    t =   340.06s Find the "NewIcon" Icon
+    t =   340.15s Checking existence of `"NewIcon" Icon`
+    t =   340.22s Find the "NewIcon" Icon
+    t =   340.33s Checking existence of `"NewIcon" Icon`
+    t =   340.40s Find the "NewIcon" Icon
+    t =   340.49s Checking existence of `"NewIcon" Icon`
+    t =   340.58s Tap "NewIcon" Icon
+    t =   340.58s     Wait for com.apple.springboard to idle
+    t =   340.58s     Find the "NewIcon" Icon
+    t =   340.65s     Check for interrupting elements affecting "NewIcon" Icon
+    t =   340.70s     Synthesize event
+    t =   341.45s     Wait for com.apple.springboard to idle
+    t =   351.31s Pressing Home button
+    t =   353.96s Tear Down
+Test Case '-[UITests.Proof testAll]' passed (354.971 seconds).
+Test Suite 'Proof' passed at 2026-12-27 04:18:40.817.
+	 Executed 1 test, with 0 failures (0 unexpected) in 354.971 (354.974) seconds
+Test Suite 'UITests.xctest' passed at 2026-12-27 04:18:40.818.
+	 Executed 1 test, with 0 failures (0 unexpected) in 354.971 (354.975) seconds
+Test Suite 'All tests' passed at 2026-12-27 04:18:40.818.
+	 Executed 1 test, with 0 failures (0 unexpected) in 354.971 (354.976) seconds
+2026-12-27 04:18:46.136 xcodebuild[3225:15646] [MT] IDETestOperationsObserverDebug: 428.046 elapsed -- Testing started completed.
+2026-12-27 04:18:46.136 xcodebuild[3225:15646] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-27 04:18:46.136 xcodebuild[3225:15646] [MT] IDETestOperationsObserverDebug: 428.046 sec, +428.046 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/Library/Developer/Xcode/DerivedData/Proof-biyxagiqjkdrslgyqnapsenxexiw/Logs/Test/Test-Proof-2026.12.27_04-10-53-+0000.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started
