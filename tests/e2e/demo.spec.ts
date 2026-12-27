@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
   page.on("websocket", (socket) => outside.push(socket.url()));
   await page.goto("/demo");
   await expect(page.getByRole("heading", { name: "Try the demo" })).toBeVisible();
-  await page.getByRole("switch", { name: "Demo mode" }).click();
+  await page.getByRole("button", { name: "Open the demo" }).click();
   await expect(page.locator(".card").first()).toBeVisible();
   await expect(page.locator(".demo-notice")).toBeVisible();
   await expect(page).toHaveURL("/demo");

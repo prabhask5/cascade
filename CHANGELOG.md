@@ -17,6 +17,7 @@ What changed for whoever uses Cascade or builds on it. The newest is on top.
 - One bookmark saves a story: out of Browse, and in Saved until you take it out. What was "for later" or "kept" is all in Saved.
 - A download can be removed where it is.
 - The demo has journeys: Cascade is used from setup to the last page while you watch. A touch stops it, and you can go on from there yourself.
+- The demo opens with a button in place of a switch that nobody ever saw switched on.
 - Sources has a row at its top that leads to each of its parts, and Connection is among the settings, after the API tokens.
 - Sources, Connection shows what goes over the connection as it happens, on both sides of the server.
 

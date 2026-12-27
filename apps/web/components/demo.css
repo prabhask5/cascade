@@ -1,18 +1,9 @@
 /* Demo mode alone: its notice, its journeys, its guide, and the room they take. */
+.welcome .setup-note a {
+  white-space: nowrap;
+}
 :root[data-demo] {
   --top: calc(max(env(safe-area-inset-top, 0px), var(--inset-top, 0px)) + 44px);
-}
-.demo-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  background: var(--sheet);
-  border-radius: 16px;
-  padding: 10px 8px 10px 16px;
-}
-.demo-row strong {
-  display: block;
 }
 .demo-over {
   position: fixed;

@@ -33,7 +33,7 @@ const COUNT = 14;
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/demo");
-  await page.getByRole("switch", { name: "Demo mode" }).click();
+  await page.getByRole("button", { name: "Open the demo" }).click();
   await expect(page.locator(".card").first()).toBeVisible();
   await page.waitForFunction(() => "tour" in window);
 });
