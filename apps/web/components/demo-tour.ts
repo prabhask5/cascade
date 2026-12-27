@@ -175,7 +175,10 @@ export class Tour {
         clock,
         { title: "That was all of it", says: "Now it is yours to try" },
         2600,
-        () => this.make({}, null),
+        () => {
+          this.set({ step: -1 });
+          this.make({}, null);
+        },
       );
       this.stop();
     } catch (error) {

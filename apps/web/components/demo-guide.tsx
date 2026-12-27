@@ -169,11 +169,11 @@ function Playing({ tour, now, all }: { tour: Tour; now: Now; all: () => void }) 
         </div>
         <Edge seed={4} height={44} fill="var(--peri)" />
       </div>
-      {journey && !cover && (
+      {journey && steps[step] && !cover && (
         <section className="demo-tour" data-paused={paused || undefined} aria-label="Journey">
           <div>
             <p role="status" key={step}>
-              {steps[step]?.says}
+              {steps[step].says}
             </p>
             <button
               type="button"
