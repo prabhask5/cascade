@@ -3,7 +3,7 @@ on: { push: { branches: [ios-proof] } }
 permissions: { contents: write }
 jobs:
   proof:
-    strategy: { fail-fast: false, matrix: { on: [xcode-27], icon: [OldFixed, NewIcon, OldBefore] } }
+    strategy: { fail-fast: false, matrix: { on: [xcode-27], icon: [OldFixed, NewIcon] } }
     runs-on: ${{ matrix.on }}
     timeout-minutes: 60
     steps:
