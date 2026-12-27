@@ -1,0 +1,7 @@
+name: Proof
+options: { bundleIdPrefix: test.proof }
+targets:
+  App: { type: application, platform: iOS, deploymentTarget: "18.0", sources: [App], settings: { GENERATE_INFOPLIST_FILE: YES, CODE_SIGNING_ALLOWED: NO } }
+  UITests: { type: bundle.ui-testing, platform: iOS, deploymentTarget: "18.0", sources: [UITests], dependencies: [{ target: App }], settings: { GENERATE_INFOPLIST_FILE: YES, CODE_SIGNING_ALLOWED: NO } }
+schemes:
+  Proof: { build: { targets: { App: all, UITests: [test] } }, test: { targets: [UITests] } }
