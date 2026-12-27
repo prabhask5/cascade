@@ -22,7 +22,7 @@ test("with the demo on, every page is led to its like under /demo", async ({ req
   }
   for (const page of ["/demo", "/demo/signin", "/demo/setup"])
     expect((await request.get(page, { headers: ON, maxRedirects: 0 })).status(), page).toBe(200);
-  // Off, there is only its switch.
+  // Off, there is only the way in.
   for (const page of ["/demo/signin", "/demo/setup", "/demo/app"])
     expect((await request.get(page, { maxRedirects: 0 })).headers().location, page).toMatch(
       /\/demo$/,

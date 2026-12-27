@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { DemoSwitch } from "@/components/demo-switch";
+import { DemoDoor } from "@/components/demo-door";
 import "@/components/demo.css";
 
 export const dynamic = "force-static";
@@ -9,5 +9,5 @@ export const metadata: Metadata = {
   description: "Try Cascade with sample things. Nothing you do is saved.",
 };
 export default function Page() {
-  return <DemoSwitch />;
+  return <DemoDoor />;
 }

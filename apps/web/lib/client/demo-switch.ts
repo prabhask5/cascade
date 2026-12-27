@@ -1,6 +1,6 @@
 // Demo mode: the real app on made-up things that live in this page alone.
 //
-// The switch is one cookie. While it is there `/demo` is the app itself, every other page leads there
+// What switches it on is one cookie. While it is there `/demo` is the app itself, every other page leads there
 // (proxy.ts), and that page never asks the server for anything: every request for data is answered
 // in the page (demo-server.ts), and what the app remembers is kept in memory (device.ts).
 import { DEMO_COOKIE } from "@/lib/server/cookies";
