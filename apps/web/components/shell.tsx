@@ -1,6 +1,7 @@
 "use client";
 // The app on the screen: three tabs that stay as they were left, and layers over them.
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { again, late } from "@/lib/client/again";
 import { App, type Layer, type Tab } from "@/lib/client/app";
 import {
   AppContext,
@@ -31,24 +32,24 @@ const PARTS = [
   () => import("./lock"),
   () => import("./connection"),
 ] as const;
-const Reader = lazy(() => PARTS[0]().then((m) => ({ default: m.Reader })));
-const PlayerSheet = lazy(() => PARTS[1]().then((m) => ({ default: m.PlayerSheet })));
-const DeskPlayer = lazy(() => PARTS[1]().then((m) => ({ default: m.DeskPlayer })));
-const Saved = lazy(() => PARTS[2]().then((m) => ({ default: m.Saved })));
-const Listen = lazy(() => PARTS[5]().then((m) => ({ default: m.Listen })));
-const Menu = lazy(() => PARTS[6]().then((m) => ({ default: m.Menu })));
-const Toast = lazy(() => PARTS[7]().then((m) => ({ default: m.Toast })));
-const SignalStrip = lazy(() => PARTS[7]().then((m) => ({ default: m.SignalStrip })));
-const Mini = lazy(() => PARTS[7]().then((m) => ({ default: m.Mini })));
-const Keys = lazy(() => PARTS[7]().then((m) => ({ default: m.Keys })));
-const NoSources = lazy(() => PARTS[7]().then((m) => ({ default: m.NoSources })));
-const SignedOut = lazy(() => PARTS[7]().then((m) => ({ default: m.SignedOut })));
-const Lock = lazy(() => PARTS[8]().then((m) => ({ default: m.Lock })));
-const FirstOpen = lazy(() => import("./first").then((m) => ({ default: m.FirstOpen })));
-const Search = lazy(() => PARTS[3]().then((m) => ({ default: m.Search })));
-const Sources = lazy(() => PARTS[4]().then((m) => ({ default: m.Sources })));
+const Reader = late(PARTS[0], "Reader");
+const PlayerSheet = late(PARTS[1], "PlayerSheet");
+const DeskPlayer = late(PARTS[1], "DeskPlayer");
+const Saved = late(PARTS[2], "Saved");
+const Listen = late(PARTS[5], "Listen");
+const Menu = late(PARTS[6], "Menu");
+const Toast = late(PARTS[7], "Toast");
+const SignalStrip = late(PARTS[7], "SignalStrip");
+const Mini = late(PARTS[7], "Mini");
+const Keys = late(PARTS[7], "Keys");
+const NoSources = late(PARTS[7], "NoSources");
+const SignedOut = late(PARTS[7], "SignedOut");
+const Lock = late(PARTS[8], "Lock");
+const FirstOpen = late(() => import("./first"), "FirstOpen");
+const Search = late(PARTS[3], "Search");
+const Sources = late(PARTS[4], "Sources");
 
-const Connection = lazy(() => PARTS[9]().then((m) => ({ default: m.Connection })));
+const Connection = late(PARTS[9], "Connection");
 
 const TABS: readonly [Tab, IconName, string][] = [
   ["browse", "cards", "Browse"],
@@ -63,8 +64,7 @@ export function Shell({ make }: { make?: () => App }) {
     const stop = followHistory(app);
     setOn(true);
     void app.start();
-    for (const part of PARTS) void part().catch(() => {});
-    void fetchEffects().catch(() => {});
+    for (const part of [...PARTS, fetchEffects]) void again<unknown>(part);
     // For the tests and for whoever looks for trouble: what the page works with.
     (window as { cascade?: App }).cascade = app;
     return () => {
@@ -102,7 +102,7 @@ function Screen() {
   const under = top === "reader" || top === "player";
   // A tab is made when it is first wanted, and then stays as it was left.
   const [made, setMade] = useState<readonly Tab[]>(["browse"]);
-  useEffect(() => setMade((m) => (m.includes(tab) ? m : [...m, tab])), [tab]);
+  useEffect(() => setMade((m) => [...m, tab]), [tab]);
   useEffect(() => {
     const id = setTimeout(() => setMade(["browse", "listen", "saved"]), 1500);
     return () => clearTimeout(id);
@@ -130,9 +130,6 @@ function Screen() {
           <Bar />
         </div>
       </div>
-      <Suspense>
-        <Keys />
-      </Suspense>
       <div className="scrim" aria-hidden />
       {layers.includes("reader") && (
         <Layer on={top === "reader"}>
@@ -162,7 +159,10 @@ function Screen() {
           <FirstOpen />
         </Suspense>
       )}
-      <Suspense>{signedOut && <SignedOut />}</Suspense>
+      <Suspense>
+        <Keys />
+        {signedOut && <SignedOut />}
+      </Suspense>
     </div>
   );
 }

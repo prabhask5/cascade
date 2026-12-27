@@ -36,3 +36,4 @@ What changed for whoever uses Cascade or builds on it. The newest is on top.
 - What scrolls in the player went away along a straight line, and now does behind the cut edge.
 - On a short phone, the sheets of paper during setup covered the words above them.
 - Search, Sources and Connection come up as a sheet of paper with a cut edge. Before, what lay under them looked chopped off on the way.
+- A part of the app or a picture that does not arrive is asked for again. Before, one missing part took the whole page with it.

@@ -10,10 +10,10 @@ import type {
   ItemKind,
   Settings,
 } from "@cascade/shared/api";
-import { keeps, type NewNote, Store, Sync, type Transport } from "@cascade/local";
+import { type NewNote, Store, Sync, type Transport } from "@cascade/local";
+import { again } from "./again";
 import { ask, call, currentSession, forgetSession, type Method, reach, Refused } from "./api";
-import { artUrl, episodeArt } from "./art";
-import { deviceName, home, isDemo, note, recall } from "./device";
+import { deviceName, home, isDemo, note, PICTURES, recall } from "./device";
 import { DownloadShelf, fileAddress } from "./downloads";
 import { Live } from "./live";
 import { Player } from "./player";
@@ -76,7 +76,7 @@ const real: Backend = {
   },
 };
 
-const PICTURES = "cr-pictures";
+const pictures = () => again(() => import("./pictures"));
 /** New things are dealt when the app is opened, this long after the last time. */
 const DEAL_AFTER = 4 * 36e5;
 
@@ -145,7 +145,7 @@ export class App {
   async start(): Promise<void> {
     if (!recall("device", "")) note("device", Math.random().toString(36).slice(2, 5));
     this.sync = new Sync(this.store, this.backend.transport, {
-      onTexts: (bodies) => void this.keepPictures(bodies.flatMap((b) => picturesOf(b.html))),
+      onTexts: (bodies) => this.keepPictures(bodies.map((b) => b.html)),
       onAuth: () => this.view.set({ signedOut: true }),
       onRun: (run) => void this.heardFrom(run),
     });
@@ -177,7 +177,7 @@ export class App {
     }
     this.shelf.onHere = () => {
       void this.sync.kick();
-      void this.keepArt();
+      this.keepArt();
     };
     this.shelf.start();
 
@@ -225,7 +225,7 @@ export class App {
     this.shelf.tidy(this.store.snapshot.listens, this.player.live.value.episode?.number ?? null);
     if (!ok) return;
     this.shelf.carryOn();
-    void this.keepArt();
+    this.keepArt();
     const table = [...this.store.snapshot.items.values()].filter((i) => i.state === "table").length;
     // A device that has just joined shows what is there: it is no reason to deal more.
     const last = recall<number | null>("dealt", null);
@@ -297,39 +297,12 @@ export class App {
   }
 
   // ── pictures ─────────────────────────────────────────────────────────────
-  private async keepPictures(urls: string[]): Promise<void> {
-    if (typeof caches === "undefined" || this.backend.demo) return;
-    const cache = await caches.open(PICTURES);
-    const line = [...new Set(urls)];
-    await Promise.all(
-      Array.from({ length: 4 }, async () => {
-        for (let url = line.shift(); url && this.view.value.signal; url = line.shift()) {
-          try {
-            if (await cache.match(url)) continue;
-            const response = await fetch(url);
-            if (response.ok) await cache.put(url, response);
-          } catch {
-            // One picture less; the text says what it can without it.
-          }
-        }
-      }),
-    );
+  private keepPictures(texts: string[]): void {
+    if (!this.backend.demo) void pictures().then((m) => m.keepIn(this, texts));
   }
   /** The paper of everything on the table, and none of what has gone. */
-  async keepArt(): Promise<void> {
-    if (typeof caches === "undefined" || this.backend.demo) return;
-    const { items } = this.store.snapshot;
-    const wanted = [...items.values()]
-      .filter(keeps)
-      .flatMap((i) => [artUrl(i.art, "card"), artUrl(i.art, "wide")]);
-    for (const number of this.shelf.live.value.all.keys()) wanted.push(episodeArt(number));
-    await this.keepPictures(wanted);
-    const cache = await caches.open(PICTURES);
-    const keep = new Set(wanted);
-    for (const request of await cache.keys()) {
-      const { pathname } = new URL(request.url);
-      if (/^(\/api\/v1)?\/art\//.test(pathname) && !keep.has(pathname)) await cache.delete(request);
-    }
+  keepArt(): void {
+    if (!this.backend.demo) void pictures().then((m) => m.keepArt(this));
   }
 
   // ── acting ───────────────────────────────────────────────────────────────
@@ -426,7 +399,7 @@ export class App {
       note("dealt", Date.now());
       await this.sync.kick();
       // A run that was under way may have looked before the deal: it goes once more by itself.
-      if (dealt) void this.keepArt();
+      if (dealt) this.keepArt();
       else if (!quiet) this.say("Nothing new is ready yet. More is being fetched.");
     } catch (error) {
       if (!quiet)
@@ -454,7 +427,7 @@ export class App {
     if (here) return here;
     const { body } = await this.backend.call<{ body: Body }>("GET", `/items/${id}`);
     await this.store.keepTexts([body]);
-    void this.keepPictures(picturesOf(body.html));
+    this.keepPictures([body.html]);
     return body;
   }
 
@@ -519,5 +492,3 @@ export async function forgetDevice(): Promise<void> {
 }
 
 const short = (title: string) => (title.length > 26 ? `${title.slice(0, 24).trimEnd()}…` : title);
-const picturesOf = (html: string): string[] =>
-  [...html.matchAll(/\/api\/v1\/pictures\/[0-9a-f]+/g)].map((m) => m[0]);
