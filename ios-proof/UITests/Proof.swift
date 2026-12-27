@@ -11,31 +11,34 @@ final class Proof: XCTestCase {
     return nil
   }
   func hit(_ e: XCUIElement?) -> Bool { guard let e else { return false }; if e.isHittable { e.tap() } else { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }; return true }
-  func add(_ name: String, _ port: Int) {
-    safari.launch(); sleep(2)
-    safari.open(URL(string: "http://localhost:\(port)/demo")!); sleep(9)
+  func warm() { safari.launch(); sleep(15); safari.open(URL(string: "http://localhost:3105/demo")!); sleep(25); shot("warm"); safari.terminate() }
+  func add(_ name: String, _ port: Int) -> Bool {
+    safari.terminate(); safari.launch(); sleep(5)
+    safari.open(URL(string: "http://localhost:\(port)/demo")!); sleep(12)
     for t in ["Continue", "Not Now", "Close"] { if let b = find(safari, [t], wait: 1), b.isHittable { b.tap(); sleep(1) } }
     shot("\(name)-1-safari")
     var share = find(safari, ["ShareButton", "Share", "Share…"], wait: 2)
     if share == nil { if hit(find(safari, ["MoreMenuButton", "More", "Page Menu", "PageFormatMenuButton"], wait: 2)) { sleep(2); shot("\(name)-2-more"); share = find(safari, ["ShareButton", "Share", "Share…"], wait: 3) } }
-    guard hit(share) else { dump("\(name)-noshare", safari); shot("\(name)-noshare"); return }
-    sleep(3); shot("\(name)-3-share")
+    guard hit(share) else { dump("\(name)-noshare", safari); shot("\(name)-noshare"); return false }
+    sleep(6); shot("\(name)-3-share")
     var to = find(safari, ["Add to Home Screen"], wait: 2)
     if to == nil { _ = hit(find(safari, ["View More", "More", "Show More"], wait: 1)); sleep(2); to = find(safari, ["Add to Home Screen"], wait: 1) }
     for _ in 0..<4 where to == nil || !to!.isHittable { safari.swipeUp(); sleep(1); to = find(safari, ["Add to Home Screen"], wait: 1) }
-    guard hit(to) else { dump("\(name)-noadd", safari); shot("\(name)-noadd"); return }
-    sleep(3); shot("\(name)-4-add")
-    guard hit(find(safari, ["Add"], wait: 5)) else { dump("\(name)-noconfirm", safari); return }
-    sleep(3)
+    guard hit(to) else { dump("\(name)-noadd", safari); shot("\(name)-noadd"); return false }
+    let ok = safari.buttons["Add"].firstMatch
+    for _ in 0..<30 where !(ok.exists && ok.isEnabled) { sleep(1) }
+    sleep(2); shot("\(name)-4-add")
+    guard ok.exists && ok.isEnabled else { dump("\(name)-noconfirm", safari); return false }
+    ok.tap(); sleep(6); return true
   }
   func open(_ name: String) {
     XCUIDevice.shared.press(.home); sleep(2)
     var icon = board.icons[name].firstMatch
     for _ in 0..<4 where !(icon.exists && icon.isHittable) { board.swipeLeft(); sleep(1); icon = board.icons[name].firstMatch }
     guard icon.exists else { dump("\(name)-noicon", board); shot("\(name)-noicon"); return }
-    icon.tap(); usleep(900_000); shot("\(name)-5-first"); sleep(8); shot("\(name)-6-open")
+    icon.tap(); usleep(900_000); shot("\(name)-5-first"); sleep(6); shot("\(name)-6-door"); sleep(20); shot("\(name)-7-open")
     XCUIDevice.shared.press(.home); sleep(2)
   }
-  func testAll() { continueAfterFailure = true
-    for (n, p) in [("OldBefore", 3108), ("OldFixed", 3106), ("NewIcon", 3107)] { add(n, p); open(n) } }
+  func testAll() { continueAfterFailure = true; warm()
+    for (n, p) in [("OldBefore", 3108), ("OldFixed", 3106), ("NewIcon", 3107)] { for _ in 0..<3 { if add(n, p) { break } }; open(n) } }
 }

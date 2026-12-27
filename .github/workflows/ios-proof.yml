@@ -3,7 +3,8 @@ on: { push: { branches: [ios-proof] } }
 permissions: { contents: write }
 jobs:
   proof:
-    runs-on: macos-26
+    strategy: { fail-fast: false, matrix: { on: [macos-26, xcode-27] } }
+    runs-on: ${{ matrix.on }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -26,4 +27,4 @@ jobs:
           cd ios-proof && xcodegen && xcodebuild test -project Proof.xcodeproj -scheme Proof -destination "id=$ID" 2>&1 | grep -vE "^\s*(cd|export|builtin)" | tail -60
       - if: always()
         run: |
-          git config user.name proof; git config user.email proof@localhost; git checkout --orphan ios-proof-out; git rm -rqf --cached . ; mkdir -p /tmp/o && cd /tmp/o && git init -q && cp -r /tmp/shots/. . ; for f in *.png; do sips -Z 1300 $f >/dev/null; done; git config user.name proof; git config user.email p@localhost; git add -A; git commit -qm out; git push -f https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} HEAD:refs/heads/ios-proof-out
+          git config user.name proof; git config user.email proof@localhost; mkdir -p /tmp/o && cd /tmp/o && git init -q && cp -r /tmp/shots/. . ; for f in *.png; do sips -Z 1300 $f >/dev/null; done; git config user.name proof; git config user.email p@localhost; git add -A; git commit -qm out; git push -f https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} HEAD:refs/heads/ios-proof-out-${{ matrix.on }}
