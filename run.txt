@@ -1,0 +1,48 @@
+/Applications/Xcode_27.0.0.app
+/Applications/Xcode_27.0.app
+/Applications/Xcode_27.1.0.app
+/Applications/Xcode_27.1.app
+/Applications/Xcode_27.2.0.app
+/Applications/Xcode_27.2.app
+/Applications/Xcode_27.3_Release_Candidate.app
+/Applications/Xcode_27.3.0.app
+/Applications/Xcode_27.3.app
+/Applications/Xcode_27.app
+/Applications/Xcode.app
+== Runtimes ==
+iOS 27.0 (27.0 - 24A434) - com.apple.CoreSimulator.SimRuntime.iOS-27-0
+iOS 27.1 (27.1 - 24A94425) - com.apple.CoreSimulator.SimRuntime.iOS-27-1
+iOS 27.2 (27.2 - 24B8117) - com.apple.CoreSimulator.SimRuntime.iOS-27-2
+iOS 27.2 (27.2 - 24B91016s) - com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4
+tvOS 27.0 (27.0 - 24J360) - com.apple.CoreSimulator.SimRuntime.tvOS-27-0
+tvOS 27.2 (27.2 - 24K150) - com.apple.CoreSimulator.SimRuntime.tvOS-27-2
+watchOS 27.0 (27.0 - 24R362) - com.apple.CoreSimulator.SimRuntime.watchOS-27-0
+watchOS 27.2 (27.2 - 24S118) - com.apple.CoreSimulator.SimRuntime.watchOS-27-2
+visionOS 27.0 (27.0 - 24M362) - com.apple.CoreSimulator.SimRuntime.xrOS-27-0
+visionOS 27.2 (27.2 - 24N120) - com.apple.CoreSimulator.SimRuntime.xrOS-27-2
+[32m==>[0m [1mDownloading bottle manifests[0m
+✔︎ Bottle Manifest xcodegen (2.49.1)
+[32m==>[0m [1mFetching downloads for: [32mxcodegen[39m[0m
+✔︎ Bottle xcodegen (2.49.1)
+307
+com.apple.CoreSimulator.SimRuntime.iOS-27-2 iPhone 18 Pro
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /Users/runner/work/cascade/cascade/ios-proof/Proof.xcodeproj
+== attempt 1
+Test Suite 'All tests' passed at 2026-12-27 06:58:01.835.
+	 Executed 1 test, with 0 failures (0 unexpected) in 245.490 (245.517) seconds
+2026-12-27 06:58:02.220 xcodebuild[3021:14372] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-27 06:58:02.251 xcodebuild[3021:14372] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-27 06:58:02.284 xcodebuild[3021:14372] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-27 06:58:02.705 xcodebuild[3021:14372] [MT] IDETestOperationsObserverDebug: 284.850 elapsed -- Testing started completed.
+2026-12-27 06:58:02.705 xcodebuild[3021:14372] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-27 06:58:02.705 xcodebuild[3021:14372] [MT] IDETestOperationsObserverDebug: 284.850 sec, +284.850 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/Library/Developer/Xcode/DerivedData/Proof-biyxagiqjkdrslgyqnapsenxexiw/Logs/Test/Test-Proof-2026.12.27_06-52-41-+0000.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started

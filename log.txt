@@ -1,0 +1,5 @@
+NewIcon 239ms {"standalone":false,"path":"/demo","inner":714,"screen":874,"top":"0px","bottom":"0px","scroll":0,"docScroll":714}
+NewIcon 240ms {"standalone":true,"path":"/demo","inner":874,"screen":874,"top":"0px","bottom":"0px","scroll":0,"docScroll":874}
+NewIcon 842ms {"standalone":true,"path":"/demo","inner":812,"screen":874,"top":"0px","bottom":"0px","scroll":0,"docScroll":812}
+NewIcon 946ms {"standalone":true,"path":"/demo","inner":812,"screen":874,"top":"0px","bottom":"34px","scroll":0,"docScroll":812}
+NewIcon 224ms {"standalone":true,"path":"/demo","inner":812,"screen":874,"top":"0px","bottom":"34px","nav":[704,812],"scroll":0,"docScroll":812}
