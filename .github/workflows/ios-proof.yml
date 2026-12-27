@@ -3,9 +3,9 @@ on: { push: { branches: [ios-proof] } }
 permissions: { contents: write }
 jobs:
   proof:
-    strategy: { fail-fast: false, matrix: { on: [macos-26, xcode-27] } }
+    strategy: { fail-fast: false, matrix: { on: [xcode-27], icon: [OldFixed, NewIcon, OldBefore] } }
     runs-on: ${{ matrix.on }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,8 +23,12 @@ jobs:
               for n in ('iPhone 18 Pro','iPhone 17 Pro','iPhone 16 Pro'):
                   for x in d[r]:
                       if x['name']==n: print(x['udid']); print(r,n,file=sys.stderr); sys.exit()")
-          xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b >/dev/null
-          cd ios-proof && xcodegen && xcodebuild test -project Proof.xcodeproj -scheme Proof -destination "id=$ID" 2>&1 | grep -vE "^\s*(cd|export|builtin)" | tail -60
+          echo ${{ matrix.icon }} > /tmp/icon.txt; cd ios-proof && xcodegen
+          for n in 1 2 3; do
+            echo "== attempt $n"; xcrun simctl shutdown $ID || true; xcrun simctl erase $ID; xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b >/dev/null; sleep 60
+            xcodebuild test -project Proof.xcodeproj -scheme Proof -destination "id=$ID" 2>&1 | grep -vE "^\s*(cd|export|builtin)" | tail -15 || true
+            grep '"standalone":true' /tmp/shots/log.txt | grep -q '"nav":\[' && break
+          done
       - if: always()
         run: |
-          git config user.name proof; git config user.email proof@localhost; mkdir -p /tmp/o && cd /tmp/o && git init -q && cp -r /tmp/shots/. . ; for f in *.png; do sips -Z 1300 $f >/dev/null; done; git config user.name proof; git config user.email p@localhost; git add -A; git commit -qm out; git push -f https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} HEAD:refs/heads/ios-proof-out-${{ matrix.on }}
+          git config user.name proof; git config user.email proof@localhost; mkdir -p /tmp/o && cd /tmp/o && git init -q && cp -r /tmp/shots/. . ; for f in *.png; do sips -Z 1300 $f >/dev/null; done; git config user.name proof; git config user.email p@localhost; git add -A; git commit -qm out; git push -f https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} HEAD:refs/heads/ios-proof-out-${{ matrix.icon }}

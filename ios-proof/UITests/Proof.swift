@@ -36,12 +36,15 @@ final class Proof: XCTestCase {
     var icon = board.icons[name].firstMatch
     for _ in 0..<4 where !(icon.exists && icon.isHittable) { board.swipeLeft(); sleep(1); icon = board.icons[name].firstMatch }
     guard icon.exists else { dump("\(name)-noicon", board); shot("\(name)-noicon"); return }
-    icon.tap(); usleep(900_000); shot("\(name)-5-first"); sleep(6); shot("\(name)-6-door"); sleep(40); shot("\(name)-7-open")
+    icon.tap(); sleep(2); shot("\(name)-5-first")
+    let there = { ((try? String(contentsOfFile: "/tmp/shots/log.txt", encoding: .utf8)) ?? "").split(separator: "\n").contains { $0.contains("\"standalone\":true") && $0.contains("nav\":[") } }
+    for _ in 0..<150 where !there() { sleep(1) }
+    sleep(12); shot("\(name)-7-open")
     XCUIDevice.shared.press(.home); sleep(2)
   }
   func one(_ n: String, _ p: Int) { continueAfterFailure = true; for _ in 0..<3 { if add(n, p) { break } }; open(n) }
-  func test0() { continueAfterFailure = true; warm() }
-  func test1() { one("OldFixed", 3106) }
-  func test2() { one("NewIcon", 3107) }
-  func test3() { one("OldBefore", 3108) }
+  func testIcon() {
+    let n = try! String(contentsOfFile: "/tmp/icon.txt", encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+    continueAfterFailure = true; warm(); one(n, ["OldFixed": 3106, "NewIcon": 3107, "OldBefore": 3108][n]!)
+  }
 }
