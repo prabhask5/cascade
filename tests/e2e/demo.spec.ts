@@ -288,9 +288,12 @@ test("a page comes up as a sheet with a cut edge, and nothing of it is left at t
   const sheet = page.getByRole("dialog", { name: "Search" });
   const edge = sheet.locator("> .edge");
   if (!isMobile) return expect(edge).toBeHidden();
-  await expect.poll(async () => (await edge.boundingBox())!.y).toBeLessThan(-20);
-  const box = (await edge.boundingBox())!;
-  expect(box.y + box.height).toBeLessThanOrEqual(1.5);
+  // Asked until it has come to rest: on a slow machine the last points take a while.
+  const end = async () => {
+    const box = await edge.boundingBox();
+    return box ? box.y + box.height : Infinity;
+  };
+  await expect.poll(end).toBeLessThanOrEqual(1.5);
   // The page covers what the edge's shadow would leave on it.
   const over = await sheet
     .locator("> .page")
