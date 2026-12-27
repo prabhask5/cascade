@@ -9,7 +9,7 @@ import { place } from "@/lib/client/place";
 import { isSaved } from "./card";
 import { Chips, Icon, Passing, Round } from "./paper";
 import { openEntry, openItem } from "./reader-open";
-import { PanelHead, usePanel } from "./panel";
+import { Panel, PanelHead } from "./panel";
 
 type Which = "all" | "unread" | "here" | "read";
 interface Found {
@@ -37,7 +37,6 @@ const day = (at: string | null) =>
 
 export function Search() {
   const app = useApp();
-  const panel = usePanel("search");
   const input = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState("");
   const [which, setWhich] = useState<Which>("all");
@@ -211,7 +210,7 @@ export function Search() {
     else app.say(`Not on this ${place()}. It opens when there is signal.`);
   };
   return (
-    <div className="panel" ref={panel} role="dialog" aria-modal="true" aria-label="Search">
+    <Panel layer="search" name="Search">
       <div className="page">
         <PanelHead title="Search" />
         <div className="stick tall">
@@ -298,6 +297,6 @@ export function Search() {
             : `No signal: this searches what is on this ${place()}, and the names of the whole SCP library.`}
         </p>
       </div>
-    </div>
+    </Panel>
   );
 }

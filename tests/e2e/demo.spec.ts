@@ -280,6 +280,24 @@ test("iOS is left to paint its status bar in the colour of the page", async ({ p
   await expect.poll(colour).toEqual(["fixed", true, "rgb(251, 240, 198)"]);
 });
 
+test("a page comes up as a sheet with a cut edge, and nothing of it is left at the top", async ({
+  page,
+  isMobile,
+}) => {
+  await page.getByRole("button", { name: "Search", exact: true }).first().click();
+  const sheet = page.getByRole("dialog", { name: "Search" });
+  const edge = sheet.locator("> .edge");
+  if (!isMobile) return expect(edge).toBeHidden();
+  await expect.poll(async () => (await edge.boundingBox())!.y).toBeLessThan(-20);
+  const box = (await edge.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(1.5);
+  // The page covers what the edge's shadow would leave on it.
+  const over = await sheet
+    .locator("> .page")
+    .evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(over).not.toBe("rgba(0, 0, 0, 0)");
+});
+
 test("back closes one thing at a time", async ({ page }) => {
   await search(page, "antimem");
   await page.locator(".row-open").first().click();

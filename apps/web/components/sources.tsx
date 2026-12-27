@@ -23,7 +23,7 @@ import { useLive } from "@/lib/client/live";
 import { readLock, updateLock } from "@/lib/client/lock";
 import { still } from "@/lib/motion";
 import { Chips, Icon } from "./paper";
-import { PanelHead, usePanel } from "./panel";
+import { Panel, PanelHead } from "./panel";
 import { PinPad, PinSays } from "./pin-pad";
 import { Switch } from "./switch";
 
@@ -40,7 +40,6 @@ const colourOf = (kind: Source["kind"]) =>
 
 export function Sources() {
   const app = useApp();
-  const panel = usePanel("sources");
   const sources = useStore((s) => s.sources);
   const signal = useView((v) => v.signal);
   const [busy, setBusy] = useState<string | null>(null);
@@ -63,13 +62,7 @@ export function Sources() {
     [app],
   );
   return (
-    <div
-      className="panel"
-      ref={panel}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Sources and settings"
-    >
+    <Panel layer="sources" name="Sources and settings">
       <div className="page">
         <PanelHead title="Sources" />
         <Parts />
@@ -88,7 +81,7 @@ export function Sources() {
         <OnThisDevice />
         <Rest run={run} busy={busy} />
       </div>
-    </div>
+    </Panel>
   );
 }
 
