@@ -29,6 +29,7 @@ What changed for whoever uses Cascade or builds on it. The newest is on top.
 - What was done just before the app was closed could be lost on a slow device.
 - The button on an empty list was cut off where its title took two lines.
 - On an iPhone's Home Screen a dark blur lay over the top of the app, and a strip at its bottom stayed empty. iOS reads this only when the icon is made: take it away and add Cascade to the Home Screen once more.
+- With an icon that was made before that, the bar at the bottom now reaches the end of the screen too. The blur at the top goes only with a new icon.
 - Setup refused an address without `https://` that it had just understood, and went on saying that something was wrong once it was right.
 - Notices lay over the small player and its button.
 - What scrolls in the player went away along a straight line, and now does behind the cut edge.
