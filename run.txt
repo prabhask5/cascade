@@ -1,0 +1,92 @@
+/Applications/Xcode_27.0.0.app
+/Applications/Xcode_27.0.app
+/Applications/Xcode_27.1.0.app
+/Applications/Xcode_27.1.app
+/Applications/Xcode_27.2.0.app
+/Applications/Xcode_27.2.app
+/Applications/Xcode_27.3_Release_Candidate.app
+/Applications/Xcode_27.3.0.app
+/Applications/Xcode_27.3.app
+/Applications/Xcode_27.app
+/Applications/Xcode.app
+== Runtimes ==
+iOS 27.0 (27.0 - 24A434) - com.apple.CoreSimulator.SimRuntime.iOS-27-0
+iOS 27.1 (27.1 - 24A94425) - com.apple.CoreSimulator.SimRuntime.iOS-27-1
+iOS 27.2 (27.2 - 24B8117) - com.apple.CoreSimulator.SimRuntime.iOS-27-2
+iOS 27.2 (27.2 - 24B91016s) - com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4
+tvOS 27.0 (27.0 - 24J360) - com.apple.CoreSimulator.SimRuntime.tvOS-27-0
+tvOS 27.2 (27.2 - 24K150) - com.apple.CoreSimulator.SimRuntime.tvOS-27-2
+watchOS 27.0 (27.0 - 24R362) - com.apple.CoreSimulator.SimRuntime.watchOS-27-0
+watchOS 27.2 (27.2 - 24S118) - com.apple.CoreSimulator.SimRuntime.watchOS-27-2
+visionOS 27.0 (27.0 - 24M362) - com.apple.CoreSimulator.SimRuntime.xrOS-27-0
+visionOS 27.2 (27.2 - 24N120) - com.apple.CoreSimulator.SimRuntime.xrOS-27-2
+[32m==>[0m [1mDownloading bottle manifests[0m
+✔︎ Bottle Manifest xcodegen (2.49.1)
+[32m==>[0m [1mFetching downloads for: [32mxcodegen[39m[0m
+✔︎ Bottle xcodegen (2.49.1)
+307
+com.apple.CoreSimulator.SimRuntime.iOS-27-2 iPhone 18 Pro
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /Users/runner/work/cascade/cascade/ios-proof/Proof.xcodeproj
+    t =   288.95s Find the "Add" Button
+    t =   290.06s Checking existence of `"Add" Button`
+    t =   290.12s Find the "Add" Button
+    t =   293.77s Checking existence of `"Add" Button`
+    t =   293.86s Find the "Add" Button
+    t =   293.92s Requesting snapshot of accessibility hierarchy for app with pid 21689
+    t =   295.81s Requesting snapshot of accessibility hierarchy for app with pid 21689
+    t =   296.16s Pressing Home button
+    t =   298.72s Checking existence of `"OldBefore" Icon`
+    t =   299.06s Swipe left Application 'com.apple.springboard'
+    t =   299.06s     Wait for com.apple.springboard to idle
+    t =   299.07s     Find the Application 'com.apple.springboard'
+    t =   299.15s     Check for interrupting elements affecting " " Application
+    t =   299.23s     Synthesize event
+    t =   299.68s     Wait for com.apple.springboard to idle
+    t =   300.88s Checking existence of `"OldBefore" Icon`
+    t =   301.14s Swipe left Application 'com.apple.springboard'
+    t =   301.14s     Wait for com.apple.springboard to idle
+    t =   301.15s     Find the Application 'com.apple.springboard'
+    t =   301.24s     Check for interrupting elements affecting " " Application
+    t =   301.35s     Synthesize event
+    t =   301.79s     Wait for com.apple.springboard to idle
+    t =   302.99s Checking existence of `"OldBefore" Icon`
+    t =   303.17s Swipe left Application 'com.apple.springboard'
+    t =   303.17s     Wait for com.apple.springboard to idle
+    t =   303.18s     Find the Application 'com.apple.springboard'
+    t =   303.24s     Check for interrupting elements affecting " " Application
+    t =   303.32s     Synthesize event
+    t =   303.75s     Wait for com.apple.springboard to idle
+    t =   304.95s Checking existence of `"OldBefore" Icon`
+    t =   305.17s Swipe left Application 'com.apple.springboard'
+    t =   305.17s     Wait for com.apple.springboard to idle
+    t =   305.18s     Find the Application 'com.apple.springboard'
+    t =   305.24s     Check for interrupting elements affecting " " Application
+    t =   305.30s     Synthesize event
+    t =   305.74s     Wait for com.apple.springboard to idle
+    t =   306.93s Checking existence of `"OldBefore" Icon`
+    t =   307.13s Requesting snapshot of accessibility hierarchy for app with pid 2222
+    t =   307.80s Requesting snapshot of accessibility hierarchy for app with pid 2222
+    t =   308.35s Tear Down
+Test Case '-[UITests.Proof test3]' passed (309.124 seconds).
+Test Suite 'Proof' passed at 2026-12-27 05:33:42.351.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 884.976 (885.038) seconds
+Test Suite 'UITests.xctest' passed at 2026-12-27 05:33:42.359.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 884.976 (885.046) seconds
+Test Suite 'All tests' passed at 2026-12-27 05:33:42.360.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 884.976 (885.056) seconds
+2026-12-27 05:33:42.966 xcodebuild[2794:14084] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-27 05:33:42.977 xcodebuild[2794:14084] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-27 05:33:43.098 xcodebuild[2794:14084] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-27 05:33:43.580 xcodebuild[2794:14084] [MT] IDETestOperationsObserverDebug: 939.157 elapsed -- Testing started completed.
+2026-12-27 05:33:43.580 xcodebuild[2794:14084] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-27 05:33:43.580 xcodebuild[2794:14084] [MT] IDETestOperationsObserverDebug: 939.157 sec, +939.157 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/Library/Developer/Xcode/DerivedData/Proof-biyxagiqjkdrslgyqnapsenxexiw/Logs/Test/Test-Proof-2026.12.27_05-16-53-+0000.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started
