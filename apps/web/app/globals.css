@@ -2148,6 +2148,12 @@ main {
   background: var(--ground);
   z-index: 8;
 }
+/* Over the top of the window once the page is there, so it is only seen on its way. */
+.panel > .edge {
+  position: absolute;
+  bottom: 100%;
+  filter: drop-shadow(0 -4px 8px var(--shade));
+}
 .stick.tall {
   display: grid;
   gap: 14px;
@@ -3481,6 +3487,9 @@ main {
   }
   .panel {
     left: 208px;
+  }
+  .panel > .edge {
+    display: none;
   }
   .panel > .page {
     padding-right: 72px;

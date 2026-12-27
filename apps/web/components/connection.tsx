@@ -15,7 +15,7 @@ import { type Asked, watch } from "@/lib/client/watch";
 import { move } from "@/lib/motion";
 import { Manual } from "./manual";
 import { Boat, Icon, Water } from "./paper";
-import { PanelHead, usePanel } from "./panel";
+import { Panel, PanelHead } from "./panel";
 import { isWide } from "./table";
 
 const ASK = 3000;
@@ -93,7 +93,6 @@ function lastTrouble(traffic: Traffic | null, now: number) {
 export function Connection() {
   const app = useApp();
   const { backend } = app;
-  const panel = usePanel("connection");
   const signal = useView((v) => v.signal);
   const waiting = useStore((s) => s.waiting);
   const [traffic, setTraffic] = useState<Traffic | null>(null);
@@ -157,7 +156,7 @@ export function Connection() {
   const lag = recent.at(-1)?.ms;
 
   return (
-    <div className="panel" ref={panel} role="dialog" aria-modal="true" aria-label="Connection">
+    <Panel layer="connection" name="Connection">
       <div className="page watched">
         <PanelHead title="Connection">
           <span className="head-says" role="status">
@@ -252,7 +251,7 @@ export function Connection() {
           />
         </Section>
       </div>
-    </div>
+    </Panel>
   );
 }
 
