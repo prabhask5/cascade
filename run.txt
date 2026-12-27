@@ -1,0 +1,98 @@
+/Applications/Xcode_26.0.1.app
+/Applications/Xcode_26.0.app
+/Applications/Xcode_26.1.1.app
+/Applications/Xcode_26.1.app
+/Applications/Xcode_26.2.0.app
+/Applications/Xcode_26.2.app
+/Applications/Xcode_26.3.0.app
+/Applications/Xcode_26.3.app
+/Applications/Xcode_26.4.1.app
+/Applications/Xcode_26.4.app
+/Applications/Xcode_26.5.0.app
+/Applications/Xcode_26.5.app
+/Applications/Xcode_26.6.0.app
+/Applications/Xcode_26.6.app
+/Applications/Xcode.app
+== Runtimes ==
+iOS 26.2 (26.2 - 23C54) - com.apple.CoreSimulator.SimRuntime.iOS-26-2
+iOS 26.4 (26.4.1 - 23E254a) - com.apple.CoreSimulator.SimRuntime.iOS-26-4
+iOS 26.5 (26.5 - 23F77) - com.apple.CoreSimulator.SimRuntime.iOS-26-5
+tvOS 26.2 (26.2 - 23K51) - com.apple.CoreSimulator.SimRuntime.tvOS-26-2
+tvOS 26.4 (26.4 - 23L243a) - com.apple.CoreSimulator.SimRuntime.tvOS-26-4
+tvOS 26.5 (26.5 - 23L470) - com.apple.CoreSimulator.SimRuntime.tvOS-26-5
+watchOS 26.2 (26.2 - 23S303) - com.apple.CoreSimulator.SimRuntime.watchOS-26-2
+watchOS 26.4 (26.4 - 23T240b) - com.apple.CoreSimulator.SimRuntime.watchOS-26-4
+watchOS 26.5 (26.5 - 23T570) - com.apple.CoreSimulator.SimRuntime.watchOS-26-5
+visionOS 26.2 (26.2 - 23N301) - com.apple.CoreSimulator.SimRuntime.xrOS-26-2
+visionOS 26.4 (26.4.1 - 23O249a) - com.apple.CoreSimulator.SimRuntime.xrOS-26-4
+visionOS 26.5 (26.5 - 23O470) - com.apple.CoreSimulator.SimRuntime.xrOS-26-5
+[32m==>[0m [1mDownloading bottle manifests[0m
+✔︎ Bottle Manifest xcodegen (2.49.1)
+[32m==>[0m [1mFetching downloads for: [32mxcodegen[39m[0m
+✔︎ Bottle xcodegen (2.49.1)
+307
+com.apple.CoreSimulator.SimRuntime.iOS-26-5 iPhone 17 Pro
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /Users/runner/work/cascade/cascade/ios-proof/Proof.xcodeproj
+    t =   168.96s Find the "Add" Button
+    t =   169.29s Checking existence of `"Add" Button`
+    t =   169.65s Find the "Add" Button
+    t =   172.70s Checking existence of `"Add" Button`
+    t =   173.14s Find the "Add" Button
+    t =   173.54s Tap "Add" Button
+    t =   173.54s     Wait for com.apple.mobilesafari to idle
+    t =   173.55s     Find the "Add" Button
+    t =   173.99s     Check for interrupting elements affecting "Add" Button
+    t =   174.39s     Synthesize event
+    t =   174.95s     Wait for com.apple.mobilesafari to idle
+    t =   182.00s Pressing Home button
+    t =   184.53s Checking existence of `"OldBefore" Icon`
+    t =   185.35s Find the "OldBefore" Icon
+    t =   185.45s Swipe left Application 'com.apple.springboard'
+    t =   185.45s     Wait for com.apple.springboard to idle
+    t =   185.46s     Find the Application 'com.apple.springboard'
+    t =   185.63s     Check for interrupting elements affecting " " Application
+    t =   185.75s     Synthesize event
+    t =   186.20s     Wait for com.apple.springboard to idle
+    t =   187.68s Checking existence of `"OldBefore" Icon`
+    t =   187.77s Find the "OldBefore" Icon
+    t =   187.89s Checking existence of `"OldBefore" Icon`
+    t =   187.99s Find the "OldBefore" Icon
+    t =   188.10s Checking existence of `"OldBefore" Icon`
+    t =   188.18s Find the "OldBefore" Icon
+    t =   188.26s Checking existence of `"OldBefore" Icon`
+    t =   188.34s Tap "OldBefore" Icon
+    t =   188.34s     Wait for com.apple.springboard to idle
+    t =   188.35s     Find the "OldBefore" Icon
+    t =   188.43s     Check for interrupting elements affecting "OldBefore" Icon
+    t =   188.50s     Synthesize event
+    t =   189.20s     Wait for com.apple.springboard to idle
+    t =   217.66s Pressing Home button
+    t =   220.37s Terminate com.apple.mobilesafari:8741
+    t =   221.57s Open com.apple.mobilesafari
+    t =   221.57s     Launch com.apple.mobilesafari
+/Users/runner/work/cascade/cascade/ios-proof/UITests/Proof.swift:16: error: -[UITests.Proof testAll] : Failed to launch com.apple.mobilesafari: Timed out attempting to launch app.
+    t =   285.98s Tear Down
+Test Case '-[UITests.Proof testAll]' failed (296.959 seconds).
+Test Suite 'Proof' failed at 2026-12-27 05:01:03.282.
+	 Executed 1 test, with 1 failure (0 unexpected) in 296.959 (296.964) seconds
+Test Suite 'UITests.xctest' failed at 2026-12-27 05:01:03.284.
+	 Executed 1 test, with 1 failure (0 unexpected) in 296.959 (296.966) seconds
+Test Suite 'All tests' failed at 2026-12-27 05:01:03.285.
+	 Executed 1 test, with 1 failure (0 unexpected) in 296.959 (296.968) seconds
+2026-12-27 05:01:17.191109+0000 UITests-Runner[7221:34520] [Default] Xcode took 13.66 seconds to acknowledge that testing finished.
+2026-12-27 05:05:55.151 xcodebuild[3396:17046] [MT] IDETestOperationsObserverDebug: 765.792 elapsed -- Testing started completed.
+2026-12-27 05:05:55.152 xcodebuild[3396:17046] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-27 05:05:55.152 xcodebuild[3396:17046] [MT] IDETestOperationsObserverDebug: 765.792 sec, +765.792 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/Library/Developer/Xcode/DerivedData/Proof-biyxagiqjkdrslgyqnapsenxexiw/Logs/Test/Test-Proof-2026.12.27_04-52-22-+0000.xcresult
+
+Failing tests:
+	Proof.testAll()
+
+** TEST FAILED **
+
+Testing started
