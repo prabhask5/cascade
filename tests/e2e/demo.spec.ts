@@ -298,6 +298,44 @@ test("a page comes up as a sheet with a cut edge, and nothing of it is left at t
   expect(over).not.toBe("rgba(0, 0, 0, 0)");
 });
 
+test("what does not arrive is asked for again, and the app goes on meanwhile", async ({
+  browser,
+  page,
+}) => {
+  // The same demo in a window that nothing was fetched for yet, on a line that drops things.
+  const fresh = await browser.newContext({
+    storageState: await page.context().storageState(),
+    serviceWorkers: "block",
+  });
+  const poor = await fresh.newPage();
+  const asked = new Map<string, number>();
+  let first = "";
+  await poor.route(/\/_next\/static\/chunks\/.*\.js|\/art\//, (route) => {
+    const url = route.request().url();
+    const n = (asked.get(url) ?? 0) + 1;
+    asked.set(url, n);
+    if (first.includes(url.split("/").pop() as string)) return route.continue();
+    return n <= (url.includes("/art/") ? 1 : 5) ? route.abort() : route.continue();
+  });
+  await poor.route("**/demo", async (route) => {
+    const answer = await route.fetch();
+    first = await answer.text();
+    await route.fulfill({ response: answer, body: first });
+  });
+  await poor.goto("/demo");
+  const card = poor.locator(".card").first();
+  await expect(card).toBeVisible();
+  await poor.getByRole("button", { name: "Search", exact: true }).first().click();
+  await expect(poor.getByRole("dialog", { name: "Search" })).toBeVisible({ timeout: 30_000 });
+  await expect
+    .poll(() => card.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth), {
+      timeout: 30_000,
+    })
+    .toBeGreaterThan(0);
+  expect([...asked.values()].some((n) => n > 5)).toBe(true);
+  await fresh.close();
+});
+
 test("back closes one thing at a time", async ({ page }) => {
   await search(page, "antimem");
   await page.locator(".row-open").first().click();

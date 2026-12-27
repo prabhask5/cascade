@@ -455,7 +455,7 @@ function OnThisDevice() {
           onClick={() => {
             app.shelf.carryOn();
             void app.sync.kick().then((ok) => {
-              void app.keepArt();
+              app.keepArt();
               app.say(
                 ok
                   ? `${app.store.snapshot.texts.size} stories are here for the ride`
