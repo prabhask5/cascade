@@ -1,6 +1,7 @@
 // The player: the paper drifts while it plays and settles when it stops; the river shows the
 // parts of the episode and how far it is heard.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { cutOut } from "@cascade/paper/cut";
+import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { clock, megabytes } from "@cascade/shared";
 import type { Episode } from "@cascade/shared/api";
 import type { Download } from "@/lib/client/downloads";
@@ -176,7 +177,15 @@ export function PlayerSheet() {
               </Round>
             </div>
           </div>
-          <div className="player-sheet">
+          <div
+            className="player-sheet"
+            style={
+              {
+                "--cut": `${wide ? 54 : 34}px`,
+                "--wave": wide ? CUT.wide : CUT.tall,
+              } as CSSProperties
+            }
+          >
             <Edge seed={9} parts={wide ? 3 : 2} height={wide ? 54 : 34} fill="var(--ground)" />
             <div>
               <h1>{episode.title}</h1>
@@ -341,6 +350,7 @@ export function PlayerSheet() {
   );
 }
 
+const CUT = { wide: cutOut(9, 54, 3), tall: cutOut(9, 34, 2) };
 const WIDE = { width: 956, height: 124, line: 26, heard: 7, knob: 15, swing: 0.33, inset: 14 };
 const TALL = { width: 350, height: 84, line: 20, heard: 5, knob: 12, swing: 0.27, inset: 14 };
 const aired = (day: string) =>

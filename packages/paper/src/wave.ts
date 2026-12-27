@@ -15,17 +15,22 @@ const DRAWN: Record<number, readonly number[]> = {
 
 const f = (n: number) => n.toFixed(1);
 
-/** The line of a cut edge across `width`, in `parts` bends. Close it with ` L…` to fill below. */
-export function wave(seed: number, height = 44, width = 390, parts = 3): string {
+/** Where a cut edge turns, across `width`. */
+export function turns(seed: number, height: number, width: number, parts: number) {
   const drawn = parts < 5 ? DRAWN[seed] : undefined;
   const next = random(seed * 7919 + 13);
-  const points = Array.from({ length: parts + 1 }, (_, i) => {
+  return Array.from({ length: parts + 1 }, (_, i) => {
     const side = (i + seed) % 2 ? 1 : -1;
     return [
       (width * i) / parts,
       height * (0.5 + 0.42 * side * (drawn?.[i] ?? 0.45 + 0.55 * next())),
     ] as const;
   });
+}
+
+/** The line of a cut edge across `width`, in `parts` bends. Close it with ` L…` to fill below. */
+export function wave(seed: number, height = 44, width = 390, parts = 3): string {
+  const points = turns(seed, height, width, parts);
   const [first] = points as [readonly [number, number]];
   let d = `M0 ${f(first[1])}`;
   for (let i = 1; i < points.length; i++) {

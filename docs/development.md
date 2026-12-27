@@ -8,7 +8,7 @@ pnpm stack:up     # a small Supabase on http://127.0.0.1:24521 (see dev/README.m
 pnpm dev          # http://localhost:3000, paste the keys of dev/supabase/dev.env in setup
 ```
 
-`http://localhost:3000/demo` needs neither Docker nor a setup. A new screen, state or movement gets a scene in `apps/web/components/demo-scenes.ts`, with `lasts` when there is something to see for more than two seconds and `through` when the page is long.
+`http://localhost:3000/demo` needs neither Docker nor a setup. A new screen, state or movement gets a scene in `apps/web/components/demo-scenes.ts`, and a step that shows it in one of the journeys (`demo-journeys.ts`), where it comes up in the story by itself. A test fails while a scene is in none.
 
 ## Tests
 
@@ -23,7 +23,7 @@ pnpm dev          # http://localhost:3000, paste the keys of dev/supabase/dev.en
 | `pnpm test:live`                 | The real sites, to notice when one changes its pages. Needs the internet              |
 | `pnpm test:server`               | A Cascade that is in use, at `CASCADE_URL`, with an API token in `CASCADE_TOKEN`      |
 
-`pnpm test:server` changes nothing for good: it switches a few things over and back, and says so if anything is not as it was. What it can't see, how it looks and moves, is in the demo: every screen, state and movement is in the list at its edge.
+`pnpm test:server` changes nothing for good: it switches a few things over and back, and says so if anything is not as it was. What it can't see, how it looks and moves, is in the demo: its journeys go through every screen, state and movement.
 
 No other test touches the internet: `tests/support/internet.ts` pretends to be it.
 

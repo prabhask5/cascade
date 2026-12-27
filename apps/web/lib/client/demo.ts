@@ -12,11 +12,13 @@ import type {
 } from "@cascade/shared/api";
 import { DEFAULTS } from "@cascade/local";
 import { ask, type Method } from "./api";
-import { recall } from "./device";
+import { home, recall } from "./device";
 import { App, type Backend } from "./app";
+import { world } from "./demo-server";
+import { hop } from "./hop";
 
-const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-type Sample = [
+export const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+export type Sample = [
   kind: ItemKind,
   title: string,
   label: string,
@@ -51,7 +53,7 @@ const SAMPLES: Sample[] = [
     "",
     14,
     "f-tale1",
-    "<p>[The story’s own text goes here. A tale is set like a short story: larger margins, no containment box, no class, its author first, and the next part of the same series offered at the end.]</p>",
+    "<p>Marion had the note in her own handwriting, and no memory of writing it. It said: you have asked about this before, and you were right to. Behind the door the meeting had already begun, and she was late for something that nobody had told her of.</p>",
   ],
   [
     "wiki",
@@ -118,9 +120,7 @@ const itemOf = (sample: Sample, n: number): Item & { html: string } => {
     dealt: 1000 - n,
     at: "2026-12-20T08:00:00Z",
     finished_at: null,
-    html:
-      words ??
-      `<p>${blurb || "The story goes here."}</p><p>[In this demo only some of the stories have their text.]</p>`,
+    html: words ?? "",
   };
 };
 
@@ -182,7 +182,12 @@ const LISTENS = [
   heard(218, 6),
   heard(241, 7),
 ];
-const source = (n: number, kind: Source["kind"], title: string, subtitle: string): Source => ({
+export const source = (
+  n: number,
+  kind: Source["kind"],
+  title: string,
+  subtitle: string,
+): Source => ({
   id: id(900 + n),
   kind,
   title,
@@ -262,8 +267,9 @@ const LIBRARY = [
 
 /** How the demo begins, when it is not with everything in its place. */
 export interface Begin {
-  /** Nothing has been read from the device yet, or nothing has ever come. */
-  bare?: "unread" | "empty";
+  /** Nothing has been read from the device yet, or nothing has ever come. `held`: it waits until
+   *  `table.come` is called. */
+  bare?: "unread" | "empty" | "held";
   /** The first time on this device. */
   first?: boolean;
   episodes?: "none" | "unread";
@@ -276,22 +282,32 @@ export const table = {
   /** How a text that is not on the device comes. */
   text: "slowly" as "slowly" | "never" | "not here",
   search: "well" as "well" | "slowly",
+  signal: true,
+  /** What the app begins with comes now. */
+  come: () => {},
 };
 export const DEMO_SOURCES = (): Source[] => SOURCES;
 
 export function demoApp(begin: Begin = {}): App {
-  Object.assign(table, { deals: "well", text: "slowly", search: "well" });
+  Object.assign(table, {
+    deals: "well",
+    text: "slowly",
+    search: "well",
+    signal: true,
+  });
   const wait = <T>(value: T, ms = 700): Promise<T> =>
-    new Promise((resolve) => setTimeout(() => resolve(value), ms));
+    new Promise((resolve) => setTimeout(() => resolve(value), ms / world.hurry));
+  /** Underground nothing gets through. */
+  const line = <T>(value: T): Promise<T> =>
+    table.signal ? Promise.resolve(value) : Promise.reject(new TypeError("Failed to fetch"));
   let app: App | null = null;
   let more = 0;
   const backend: Backend = {
     demo: true,
     transport: {
-      notes: (notes) =>
-        Promise.resolve(notes.map((n) => ({ id: n.id, status: "applied" as const }))),
-      changes: (after) => Promise.resolve({ seq: after, more: false }),
-      bodies: (ids) => Promise.resolve({ bodies: [], missing: ids }),
+      notes: (notes) => line(notes.map((n) => ({ id: n.id, status: "applied" as const }))),
+      changes: (after) => line({ seq: after, more: false }),
+      bodies: () => line({ bodies: [], missing: [] }),
       body: () => Promise.reject(new Error("There is no more in the demo.")),
       titles: () => Promise.resolve({ version: "demo", titles: [] }),
     },
@@ -305,10 +321,11 @@ export function demoApp(begin: Begin = {}): App {
         }
         if (table.deals === "nothing")
           return wait({ dealt: 0, ready: 0 } satisfies DealResponse as T, 900);
-        const dealt = Array.from({ length: Math.min(count, 6) }, () => {
+        const { MORE } = await import("./demo-more");
+        const dealt = Array.from({ length: Math.min(count, 4) }, () => {
           const n = SAMPLES.length + 20 + more++;
           return {
-            ...itemOf(SAMPLES[more % SAMPLES.length] as Sample, n),
+            ...itemOf(MORE[more % MORE.length] as Sample, n),
             dealt: below ? -n : 1000 + n,
           };
         });
@@ -320,14 +337,19 @@ export function demoApp(begin: Begin = {}): App {
       if (path.startsWith("/catalogue/counts")) return { counts: COUNTS } as T;
       if (path.startsWith("/catalogue/fetch")) {
         const { key } = body as { key: string };
+        const { FETCHED } = await import("./demo-more");
         const { title, class: cls } = LIBRARY.find((e) => e.key === key) ?? {};
         const made = itemOf(SAMPLES[key.includes("scp-") ? 6 : 2] as Sample, 300 + more++);
         const found = {
           ...made,
           ...(title && { title }),
           ...(cls && { class: cls, label: `SCP page, ${cls}` }),
+          ...FETCHED[key],
         };
-        return wait({ item: found, body: { id: found.id, html: found.html, words: 100 } } as T);
+        return wait(
+          { item: found, body: { id: found.id, html: found.html, words: 100 } } as T,
+          2600,
+        );
       }
       if (path.endsWith("/next")) {
         const mine = path.includes(id(3));
@@ -371,7 +393,10 @@ export function demoApp(begin: Begin = {}): App {
             },
           ],
         } as T;
-      if (path === "/tokens" && method === "GET") return { tokens: [] } as T;
+      if (/^\/(tokens|sources|episodes\/list)/.test(path)) {
+        const { settle } = await import("./demo-more");
+        return (await settle(app as App, method, path, body)) as T;
+      }
       if (path === "/storage")
         return { episodes: [], pictures_bytes: 4e6, library_bytes: 9e7 } as T;
       if (/^\/items\/[^/]+$/.test(path)) {
@@ -387,17 +412,6 @@ export function demoApp(begin: Begin = {}): App {
           },
         } as T;
       }
-      if (path === "/tokens" || path.startsWith("/sources"))
-        return wait(
-          {
-            token: "cr_demo_4f1c9a72e6b05d38",
-            title: "Example",
-            added: 2,
-            already: 0,
-            failed: [],
-          } as T,
-          700,
-        );
       return ask<T>(method as Method, path, body);
     },
   };
@@ -415,10 +429,17 @@ export function demoApp(begin: Begin = {}): App {
       sources: begin.sources ?? SOURCES,
       settings: { ...DEFAULTS, speed: 1.2, theme: recall("theme", DEFAULTS.theme) },
     });
-    void store.keepTexts(items.map((i) => ({ id: i.id, html: i.html, words: 100 })));
+    const keep = (all: { id: string; html: string }[]) =>
+      void store.keepTexts(all.map(({ id, html }) => ({ id, html, words: 100 })));
+    keep(items.filter((i) => i.html));
+    void import("./demo-more").then(({ TEXTS }) =>
+      keep(items.flatMap((i) => (i.html ? [] : { id: i.id, html: TEXTS[i.title] ?? "" }))),
+    );
   };
-  if (begin.bare === "unread" || begin.first) setTimeout(fill, begin.first ? 3600 : 4500);
-  else fill();
+  table.come = fill;
+  if (begin.bare === "unread" || begin.first)
+    setTimeout(fill, (begin.first ? 3600 : 4500) / world.hurry);
+  else if (begin.bare !== "held") fill();
   shelf.live.set({
     known: true,
     lasting: true,
@@ -480,18 +501,23 @@ export function demoApp(begin: Begin = {}): App {
     const id = setInterval(() => {
       put((part += 0.03));
       if (part >= 1) clearInterval(id);
-    }, 130);
+    }, 130 / world.hurry);
   };
   shelf.drop = (number) => {
     const all = new Map(shelf.live.value.all);
     all.delete(number);
     shelf.live.set({ all });
   };
+  app.signOut = () => {
+    app?.stop();
+    hop(home("signin"));
+    return Promise.resolve();
+  };
   if (begin.first) {
     view.set({ first: 0 });
-    setTimeout(() => view.set({ first: 1 }), 1400);
-    setTimeout(() => view.set({ first: 2 }), 4200);
-    setTimeout(() => view.set({ first: null }), 5400);
+    setTimeout(() => view.set({ first: 1 }), 1400 / world.hurry);
+    setTimeout(() => view.set({ first: 2 }), 4200 / world.hurry);
+    setTimeout(() => view.set({ first: null }), 5400 / world.hurry);
   } else view.set({ first: null });
   return app;
 }

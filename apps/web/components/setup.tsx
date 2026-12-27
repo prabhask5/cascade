@@ -10,11 +10,12 @@ import type {
   SetupState,
 } from "@cascade/shared/api";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { hop } from "@/lib/client/hop";
 import { ask, call, forgetSession } from "@/lib/client/api";
 import { deviceName, home, installed } from "@/lib/client/device";
 import { forgetDevice } from "@/lib/client/app";
 import { keepPin } from "@/lib/client/keep-pin";
-import { EASE, move } from "@/lib/motion";
+import { EASE, move, still } from "@/lib/motion";
 import { type Layer, Layers } from "./layers";
 import { Manual } from "./manual";
 import { Edge, Icon, Round } from "./paper";
@@ -280,7 +281,7 @@ function Done({ state, asks }: { state: SetupState; asks: boolean }) {
           </li>
         )}
       </ul>
-      <Go onClick={() => location.assign(home())}>Open Cascade</Go>
+      <Go onClick={() => hop(home())}>Open Cascade</Go>
     </Page>
   );
 }
@@ -383,6 +384,14 @@ function Connect({
   const turn = useRef(0);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
+  // What is said comes where the button was, and pushes it down: both stay in sight.
+  useEffect(() => {
+    if (said)
+      document.querySelector(".setup-go")?.scrollIntoView({
+        block: "nearest",
+        behavior: still() ? "auto" : "smooth",
+      });
+  }, [said]);
   const fixed: Record<keyof Fields, boolean> = {
     supabase_url: state.from_env.supabase_url,
     anon_key: state.from_env.anon_key,
@@ -423,6 +432,8 @@ function Connect({
       )}
       <form
         className="fields"
+        // The server knows better what an address is: it understands one with no https as well.
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
           setBusy(true);
@@ -475,7 +486,11 @@ function Connect({
                   spellCheck={false}
                   aria-describedby={bad ? `${name}-says` : undefined}
                   aria-invalid={bad ? true : undefined}
-                  onChange={(e) => setFields((f) => ({ ...f, [name]: e.target.value }))}
+                  onChange={(e) => {
+                    setFields((f) => ({ ...f, [name]: e.target.value }));
+                    // It was about what stood here before.
+                    setSaid(null);
+                  }}
                   onBlur={left}
                 />
                 {good && <Icon name="check" size={20} width={2.4} />}

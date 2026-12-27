@@ -380,7 +380,10 @@ test("My list is taken as numbers, in their order", async ({ page }) => {
   // Back, as a browser does it: on a computer the page has no button for it.
   await page.goBack();
   await tab(page, "Listen");
-  await page.getByRole("button", { name: /^My list/ }).click();
+  await page
+    .locator(".listen")
+    .getByRole("button", { name: /^My list/ })
+    .click();
   await expect(page.locator(".episode .number").first()).toHaveText("513");
 });
 

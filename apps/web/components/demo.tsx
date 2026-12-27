@@ -1,15 +1,18 @@
 "use client";
 // Demo mode: the whole app with made-up things, in this page alone; the notice at the top that
-// says so, and the guide, which goes through every screen, state and movement there is.
+// says so, and the guide: journeys through all of it, played by a hand that can be seen, and every
+// single screen, state and movement there is.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { App } from "@/lib/client/app";
 import { type Begin, demoApp } from "@/lib/client/demo";
-import { DEMO_PIN, reset, standIn } from "@/lib/client/demo-server";
+import { DEMO_PIN, reset, standIn, world } from "@/lib/client/demo-server";
 import { forgetful, home, recall } from "@/lib/client/device";
+import { onHop } from "@/lib/client/hop";
 import { stampSeen, writeLock } from "@/lib/client/lock";
 import { applyTheme } from "@/lib/client/theme";
 import { makeVerifier } from "@/lib/client/verifier";
 import type { Scene, SCENES, Stage } from "./demo-scenes";
+import type { Tour, Where } from "./demo-tour";
 
 import { Shell } from "./shell";
 
@@ -55,35 +58,17 @@ function lockable(): void {
   stampSeen();
 }
 
+/** What is on the page: the app, or one of the pages before it. */
+interface Page extends Where {
+  /** Which scene it is, when it is one. */
+  at: number | null;
+  turn: number;
+}
 function Stand({ plain }: { plain: boolean }) {
-  // Which scene, and how often one was begun: each time everything is made anew.
-  const [{ at, turn }, setNow] = useState<{ at: number | null; turn: number }>({
-    at: null,
-    turn: 0,
-  });
-  // One after the other, by themselves, until somebody touches the app.
-  const [show, setShow] = useState(false);
-  const showing = useRef(false);
-  const playOn = (on: boolean) => {
-    showing.current = on;
-    setShow(on);
-    void import("./demo-show").then((m) => m.awake(on));
-  };
-  useEffect(() => {
-    const hidden = () => document.hidden && showing.current && playOn(false);
-    // A hand, not the scene's own: from here on it is theirs.
-    const touched = (e: PointerEvent) => {
-      if (e.isTrusted && showing.current && !(e.target as Element).closest?.(".demo-over"))
-        playOn(false);
-    };
-    document.addEventListener("visibilitychange", hidden);
-    addEventListener("pointerdown", touched, true);
-    return () => {
-      document.removeEventListener("visibilitychange", hidden);
-      removeEventListener("pointerdown", touched, true);
-    };
-  }, []);
-  /** The colours that were there before a scene, or the show, asked for its own. */
+  // Each time something begins, everything is made anew.
+  const [page, setPage] = useState<Page>({ at: null, turn: 0 });
+  const { at, turn } = page;
+  /** The colours that were there before a scene, or a journey, asked for its own. */
   const own = useRef<Theme | null>(null);
   // Out of the way: the app is then as it is without the demo, to the pixel.
   const [aside, setAside] = useState(plain);
@@ -91,23 +76,10 @@ function Stand({ plain }: { plain: boolean }) {
     if (aside) delete document.documentElement.dataset.demo;
     else document.documentElement.dataset.demo = "";
   }, [aside]);
-  // The scenes come after the app: nobody waits for them who only wants to look around.
-  const [groups, setGroups] = useState<Groups>([]);
-  useEffect(() => {
-    void import("./demo-scenes").then((m) => {
-      setGroups(m.SCENES);
-      // `/demo/signin` and `/demo/setup` begin with theirs.
-      const page = /^\/demo\/(signin|setup)$/.exec(location.pathname)?.[1];
-      const first = m.SCENES.flatMap(([, scenes]) => scenes).findIndex((s) => s.on === page);
-      if (page && first >= 0) enter.current(first, m.SCENES);
-    });
-  }, []);
-  const all = useMemo(() => groups.flatMap(([, scenes]) => scenes), [groups]);
-  const scene = at === null ? null : (all[at] as Scene);
-  const begin = (n: number | null, from = groups) => {
-    const next = n === null ? null : (from.flatMap(([, scenes]) => scenes)[n] as Scene);
+  const make = useRef((where: Where, theme: Theme | null, n: number | null) => {
+    const { hurry } = world;
     reset();
-    const theme = next?.theme ?? (showing.current ? "day" : null);
+    world.hurry = hurry;
     if (theme) {
       own.current ??= recall<Theme>("theme", "system");
       applyTheme(theme);
@@ -117,42 +89,85 @@ function Stand({ plain }: { plain: boolean }) {
     }
     if (verifier) lockable();
     delete document.documentElement.dataset.lock;
-    history.replaceState(null, "", home(next?.on && next.on !== "app" ? next.on : ""));
-    next?.before?.();
-    setNow((s) => ({ at: n, turn: s.turn + 1 }));
+    // Whatever lies over the tabs goes with the app it was opened in.
+    history.replaceState(null, "", home(where.on && where.on !== "app" ? where.on : ""));
+    where.before?.();
+    setPage((p) => ({ ...where, at: n, turn: p.turn + 1 }));
+  }).current;
+  // From setup or signing in to the app, and back: in this page, with the server as it is.
+  useEffect(() => {
+    onHop((to) => {
+      const on = /\/(signin|setup)$/.exec(to)?.[1] as Where["on"];
+      delete document.documentElement.dataset.lock;
+      history.replaceState(null, "", to);
+      setPage((p) => ({
+        on: on ?? "app",
+        begin: p.on === "setup" ? { first: true } : {},
+        at: null,
+        turn: p.turn + 1,
+      }));
+    });
+    return () => onHop(null);
+  }, []);
+
+  const box = useRef<HTMLDivElement>(null);
+  // The scenes and the journeys come after the app: nobody waits for them who only wants to look
+  // around.
+  const [groups, setGroups] = useState<Groups>([]);
+  const [tour, setTour] = useState<Tour | null>(null);
+  useEffect(() => {
+    void Promise.all([import("./demo-scenes"), import("./demo-tour")]).then(([m, t]) => {
+      setGroups(m.SCENES);
+      const mine = new t.Tour(
+        (where, theme) => make(where, theme, null),
+        () => box.current as HTMLElement,
+      );
+      setTour(mine);
+      // From one page to the next with no wait for it.
+      void import("./setup");
+      void import("./sign-in");
+      (window as { tour?: Tour }).tour = mine;
+      // `/demo/signin` and `/demo/setup` begin with theirs.
+      const on = /^\/demo\/(signin|setup)$/.exec(location.pathname)?.[1];
+      const all = m.SCENES.flatMap(([, scenes]) => scenes);
+      const first = all.findIndex((s) => s.on === on);
+      if (on && first >= 0) make(all[first] as Scene, null, first);
+    });
+  }, [make]);
+  useEffect(() => {
+    if (!tour) return;
+    const hidden = () => document.visibilityState === "hidden" && tour.pause();
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      tour.stop();
+    };
+  }, [tour]);
+  const all = useMemo(() => groups.flatMap(([, scenes]) => scenes), [groups]);
+  const scene = at === null ? null : (all[at] as Scene);
+  const begin = (n: number | null) => {
+    const next = n === null ? undefined : all[n];
+    make(next ?? {}, next?.theme ?? null, n);
   };
-  const enter = useRef(begin);
   const go = (by: number) => begin(((at ?? (by > 0 ? -1 : 0)) + by + all.length) % all.length);
-  const over = () => {
-    if (at !== null && at < all.length - 1) return go(1);
-    playOn(false);
-    begin(null);
-  };
-  const on = scene?.on ?? "app";
+  const on = page.on ?? "app";
   return (
     <>
-      <Playing key={turn} scene={scene} showing={showing} over={over}>
+      <Playing key={turn} scene={scene} box={box}>
         <Suspense>
           {on === "setup" ? (
             <Setup />
           ) : on === "signin" ? (
             <SignIn />
           ) : (
-            <Opened {...(scene?.begin ? { begin: scene.begin } : {})} />
+            <Opened {...(page.begin ? { begin: page.begin } : {})} />
           )}
         </Suspense>
       </Playing>
       {!plain && (
         <div className="demo-over">
           <Suspense>
-            <Guide
-              {...{ groups, all, at, scene, show, aside, setAside, begin, go }}
-              play={(from) => {
-                playOn(true);
-                begin(from);
-              }}
-              stop={() => playOn(false)}
-            />
+            <Guide {...{ groups, all, at, scene, tour, aside, setAside, begin, go }} />
           </Suspense>
         </div>
       )}
@@ -165,19 +180,13 @@ const Opened = ({ begin }: { begin?: Begin }) => <Shell make={() => demoApp(begi
 /** Plays one scene over what is on the page, and stops when another begins. */
 function Playing({
   scene,
-  showing,
-  over,
+  box,
   children,
 }: {
   scene: Scene | null;
-  showing: React.RefObject<boolean>;
-  /** In the show: it was looked at long enough. */
-  over: () => void;
+  box: React.RefObject<HTMLDivElement | null>;
   children: React.ReactNode;
 }) {
-  const box = useRef<HTMLDivElement>(null);
-  const next = useRef(over);
-  next.current = over;
   useEffect(() => {
     const html = document.documentElement;
     if (!scene) return void delete html.dataset.scene;
@@ -227,20 +236,14 @@ function Playing({
       await wait(scene.on && scene.on !== "app" ? 900 : 700);
       const app = (window as { cascade?: App }).cascade as App;
       await scene.play?.({ ...stage, app });
-      if (!on) return;
-      html.dataset.scene = "over";
-      if (!showing.current) return;
-      const { LOOK, through } = await import("./demo-show");
-      await wait(scene.lasts ?? LOOK);
-      if (scene.through) await through(() => on && showing.current, wait);
-      if (showing.current) next.current();
+      if (on) html.dataset.scene = "over";
     })().catch((error) => {
       if (error === stopped) return;
       html.dataset.scene = "failed";
       console.error("[demo]", scene.name, error);
     });
     return () => void (on = false);
-  }, [scene, showing]);
+  }, [scene, box]);
   return (
     <div ref={box} className="demo-stage">
       {children}

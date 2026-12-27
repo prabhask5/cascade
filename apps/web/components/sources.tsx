@@ -11,6 +11,7 @@ import type {
   Source,
 } from "@cascade/shared/api";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { hop } from "@/lib/client/hop";
 import { forgetDevice } from "@/lib/client/app";
 import { deviceName, home, installed } from "@/lib/client/device";
 import { place } from "@/lib/client/place";
@@ -21,7 +22,7 @@ import { enterDemo } from "@/lib/client/demo-switch";
 import { useLive } from "@/lib/client/live";
 import { readLock, updateLock } from "@/lib/client/lock";
 import { still } from "@/lib/motion";
-import { Icon } from "./paper";
+import { Chips, Icon } from "./paper";
 import { PanelHead, usePanel } from "./panel";
 import { PinPad, PinSays } from "./pin-pad";
 import { Switch } from "./switch";
@@ -71,8 +72,11 @@ export function Sources() {
     >
       <div className="page">
         <PanelHead title="Sources" />
-        <p className="under-head">Wider means more of it in Browse. Drag an edge.</p>
-        <Mix />
+        <Parts />
+        <div data-part="mix">
+          <p className="under-head">Wider means more of it in Browse. Drag an edge.</p>
+          <Mix />
+        </div>
         <ul className="rows sources">
           {sources
             .filter((s) => !s.removed)
@@ -87,6 +91,94 @@ export function Sources() {
     </div>
   );
 }
+
+// ── from part to part ──────────────────────────────────────────────────────
+const PARTS = [
+  ["mix", "Sources"],
+  ["looks", "Looks"],
+  ["list", "My list"],
+  ["pin", "PIN and lock"],
+  ["tokens", "API tokens"],
+  ["connection", "Connection"],
+  ["files", "In and out"],
+  ["device", "This device"],
+] as const;
+type Part = (typeof PARTS)[number][0] | "here";
+const names = (): readonly (readonly [Part, string])[] => [
+  PARTS[0],
+  ["here", `On this ${place()}`],
+  ...PARTS.slice(1),
+];
+/** A long page: its parts by name, and the one that is being looked at. */
+function Parts() {
+  const [on, setOn] = useState<Part>("mix");
+  const row = useRef<HTMLDivElement>(null);
+  /** Where a touch on a name leads: until it is there, and while it stays there, that name is lit. */
+  const going = useRef<{ to: number; until: number } | null>(null);
+  const page = () => row.current?.closest(".page") as HTMLElement;
+  const from = () =>
+    (row.current?.offsetHeight ?? 0) +
+    (parseFloat(getComputedStyle(row.current as Element).top) || 0);
+  useEffect(() => {
+    const el = page();
+    let frame = 0;
+    let late: ReturnType<typeof setTimeout> | undefined;
+    const see = () => {
+      clearTimeout(late);
+      frame = 0;
+      const { to = -1, until = 0 } = going.current ?? {};
+      if (performance.now() < until) return void (late = setTimeout(see, 200));
+      if (Math.abs(el.scrollTop - to) < 4) return;
+      going.current = null;
+      const line = el.getBoundingClientRect().top + from() + 60;
+      const parts = [...el.querySelectorAll<HTMLElement>("[data-part]")];
+      const past = parts.filter((p) => p.getBoundingClientRect().top <= line);
+      const end = el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+      const at = (end ? parts : past).at(-1);
+      setOn((at?.dataset.part as Part | undefined) ?? "mix");
+    };
+    const moved = () => (frame ||= requestAnimationFrame(see));
+    el.addEventListener("scroll", moved, { passive: true });
+    return () => {
+      clearTimeout(late);
+      cancelAnimationFrame(frame);
+      el.removeEventListener("scroll", moved);
+    };
+  }, []);
+  // The name of the part is in sight too.
+  useEffect(() => {
+    const chips = row.current?.firstElementChild;
+    const chip = chips?.querySelector<HTMLElement>(`[aria-pressed="true"]`);
+    if (!chips || !chip) return;
+    chips.scrollTo({
+      left: chip.offsetLeft - (chips.clientWidth - chip.offsetWidth) / 2,
+      behavior: still() ? "auto" : "smooth",
+    });
+  }, [on]);
+  return (
+    <div className="stick parts" ref={row}>
+      <Chips
+        label="Parts of this page"
+        items={names()}
+        on={on}
+        pick={(id) => {
+          const el = page();
+          const part = el.querySelector(`[data-part="${id}"]`);
+          if (!part) return;
+          const line = el.getBoundingClientRect().top + from();
+          const top = Math.min(
+            id === "mix" ? 0 : el.scrollTop + part.getBoundingClientRect().top - line,
+            el.scrollHeight - el.clientHeight,
+          );
+          going.current = { to: top, until: performance.now() + 700 };
+          setOn(id);
+          el.scrollTo({ top, behavior: still() ? "auto" : "smooth" });
+        }}
+      />
+    </div>
+  );
+}
+
 type Run = <T>(
   name: string,
   act: () => Promise<T>,
@@ -346,7 +438,7 @@ function OnThisDevice() {
   }, [app, audio, count]);
   const whole = (stories ?? 0) + audio;
   return (
-    <section className="holds">
+    <section className="holds" data-part="here">
       <div>
         <strong>On this {place()}</strong>
         <strong>{stories === null ? "" : megabytes(whole)}</strong>
@@ -407,9 +499,9 @@ const THEMES = [
   ["day", "Day"],
   ["night", "Night"],
 ] as const;
-function Group({ title, children }: { title: string; children: ReactNode }) {
+function Group({ title, id, children }: { title: string; id?: Part; children: ReactNode }) {
   return (
-    <section className="group">
+    <section className="group" data-part={id}>
       <h2>{title}</h2>
       {children}
     </section>
@@ -458,7 +550,7 @@ function Rest({ run, busy }: { run: Run; busy: string | null }) {
   const { call } = app.backend;
   return (
     <>
-      <Group title="Looks">
+      <Group title="Looks" id="looks">
         <div className="segments three" role="group" aria-label="Day or night">
           {THEMES.map(([id, text]) => (
             <button
@@ -472,7 +564,7 @@ function Rest({ run, busy }: { run: Run; busy: string | null }) {
           ))}
         </div>
       </Group>
-      <Group title="My list of episodes">
+      <Group title="My list of episodes" id="list">
         <form
           className="line"
           onSubmit={(e) => {
@@ -509,7 +601,12 @@ function Rest({ run, busy }: { run: Run; busy: string | null }) {
           </button>
         </form>
       </Group>
-      <Group title="In and out">
+      <Pin />
+      <LockChoice />
+      <Devices run={run} />
+      <Tokens run={run} />
+      <Connection />
+      <Group title="In and out" id="files">
         <p>Your feeds as OPML, and everything you did as one file.</p>
         <div className="buttons">
           <File
@@ -589,11 +686,6 @@ function Rest({ run, busy }: { run: Run; busy: string | null }) {
         </div>
       </Group>
       <Server run={run} busy={busy} />
-      <Devices run={run} />
-      <Tokens run={run} />
-      <Pin />
-      <LockChoice />
-      <Connection />
       {!app.backend.demo && (
         <Group title="Demo mode">
           <p>
@@ -607,7 +699,7 @@ function Rest({ run, busy }: { run: Run; busy: string | null }) {
           </div>
         </Group>
       )}
-      <Group title="This device">
+      <Group title="This device" id="device">
         <div className="buttons">
           <Sure
             label="Sign out"
@@ -623,7 +715,7 @@ function Rest({ run, busy }: { run: Run; busy: string | null }) {
                 app.stop();
                 app.store.close();
                 await forgetDevice();
-                location.assign(home("signin"));
+                hop(home("signin"));
               })
             }
           />
@@ -738,7 +830,7 @@ function Tokens({ run }: { run: Run }) {
   useEffect(look, [look]);
   void say;
   return (
-    <Group title="API tokens">
+    <Group title="API tokens" id="tokens">
       <p>
         For Shortcuts, scripts and other clients. The API is described at{" "}
         <a className="alone" href="/api/v1/openapi.json" target="_blank" rel="noreferrer">
@@ -833,7 +925,7 @@ function Pin() {
   }, [asking]);
   if (step === "no")
     return (
-      <Group title="PIN">
+      <Group title="PIN" id="pin">
         <div className="buttons">
           <button type="button" className="act" onClick={() => go("current")}>
             Change the PIN
@@ -869,7 +961,7 @@ function Pin() {
     }
   };
   return (
-    <Group title="PIN">
+    <Group title="PIN" id="pin">
       <PinSays trouble={trouble}>{ASKS[step]}</PinSays>
       <div ref={pad}>
         <PinPad
@@ -1000,7 +1092,7 @@ function Connection() {
   );
   const behind = now?.reachable && (now.schema_version ?? 0) < now.latest_version;
   return (
-    <Group title="Connection">
+    <Group title="Connection" id="connection">
       <button type="button" className="onward" onClick={() => open(app, "connection")}>
         <span>
           <strong>

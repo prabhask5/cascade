@@ -12,6 +12,7 @@ import {
   wave,
 } from "@cascade/paper";
 import { cutPaper } from "@cascade/paper/art";
+import { cutOut } from "@cascade/paper/cut";
 import { describe, expect, it } from "vitest";
 
 const numbers = (d: string) => [...d.matchAll(/-?\d+(\.\d+)?/g)].map((m) => Number(m[0]));
@@ -20,6 +21,16 @@ describe("the cut edges", () => {
   it("are those of the board, to the tenth of a pixel", () => {
     // wave(5, 24, 390, 3): the edge of the bar at the bottom of every screen on the board.
     expect(wave(5, 24, 390, 3)).toMatch(/^M0 20\.0 C62\.4 20\.0 67\.6 3\.4 130\.0 3\.4/);
+  });
+  it("are the same line where a page is cut out along them", () => {
+    const line = numbers(cutOut(9, 34, 2).split(", 100% 100%")[0] as string);
+    // The ends and the middle, where the edge turns: x in percent, y in pixels.
+    const [x0, y0, c0] = numbers(wave(9, 32, 100, 2)) as [number, number, number];
+    expect(line[0]).toBe(x0);
+    expect(line[1]).toBeCloseTo(y0, 0);
+    expect(c0).toBe(24);
+    expect(line.slice(-2)[0]).toBe(100);
+    expect(line.slice(-1)[0]).toBeCloseTo(numbers(wave(9, 32, 100, 2)).at(-1) as number, 0);
   });
   it("stay within their height, for any number", () => {
     for (let seed = 0; seed < 60; seed++)

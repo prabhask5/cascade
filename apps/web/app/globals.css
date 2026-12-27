@@ -339,10 +339,17 @@ img {
 }
 
 /* ── the frame ── */
+/* An iPhone paints its status bar in the colour of the fixed thing that is at the top of the
+   page. That is this one: nothing of it is ever seen, everything in it lies over it. */
 .app {
   position: fixed;
   inset: 0;
   overflow: clip;
+  background: var(--strip, var(--ground));
+}
+.app[data-top="player"],
+.app:not([data-top]):has(.tab[data-on] > .listen:not([data-down])) {
+  --strip: #fbf0c6;
 }
 .stage,
 .tab,
@@ -454,6 +461,30 @@ main {
   bottom: 100%;
   height: var(--top);
   background: var(--ground);
+}
+/* A page with nothing that sticks has only this. */
+.watched::before,
+.listen::before {
+  content: "";
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  display: block;
+  height: var(--top);
+  margin: 0 -16px calc(-1 * var(--top));
+  background: var(--ground);
+}
+.listen::before {
+  margin-inline: 0;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.listen[data-down]::before {
+  opacity: 1;
+}
+.parts {
+  padding-bottom: 14px;
+  margin-bottom: 2px;
 }
 .head {
   position: relative;
@@ -1325,7 +1356,7 @@ main {
 
 /* ── listen ── */
 .listen {
-  padding: 0 0 calc(var(--bar) + 90px);
+  padding: 0;
 }
 .listen-art {
   position: absolute;
@@ -1357,8 +1388,8 @@ main {
 }
 .listen-sheet > div {
   background: var(--ground);
-  padding: 11px 16px 0;
-  min-height: 70vh;
+  padding: 11px 16px calc(var(--bar) + 90px);
+  min-height: 100vh;
 }
 .stick.low {
   background: none;
@@ -1695,12 +1726,15 @@ main {
   flex: none;
   filter: drop-shadow(0 -4px 8px var(--shade));
 }
+/* It begins with its cut edge: what is read goes away behind that, not along a ruler. */
 .player-sheet > div {
   position: relative;
   flex: 1;
   min-height: 0;
   background: var(--ground);
-  padding: 2px 24px calc(max(var(--bottom), 12px) + 124px);
+  margin-top: calc(-1 * var(--cut));
+  clip-path: var(--wave);
+  padding: calc(var(--cut) + 2px) 24px calc(max(var(--bottom), 12px) + 124px);
   overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
@@ -1969,6 +2003,11 @@ main {
   bottom: calc(var(--bar) + 4px);
   z-index: 20;
   pointer-events: none;
+  transition: translate var(--ms-settle) var(--lively);
+}
+/* Over the small player, whose button is still wanted, and not on it. */
+.app:not([data-top="reader"], [data-top="player"]):has(.mini[data-on]) .lower {
+  translate: 0 -70px;
 }
 .toast-place,
 .strip-place {
@@ -2579,7 +2618,11 @@ main {
 .fields .setup-trouble {
   margin-top: 0;
 }
+.setup-trouble + .fields {
+  margin-top: 16px;
+}
 .setup-go {
+  scroll-margin-bottom: 24px;
   margin-top: auto;
   padding-top: 18px;
 }
@@ -2839,7 +2882,9 @@ main {
 }
 .signin {
   overflow: hidden;
-  background: light-dark(#e4eafb, #202140);
+  background: light-dark(#e4eafb, #202140)
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 46'><path d='M32 3 L46 27 H18Z' fill='%23FBFBFD'/><path d='M32 3 L46 27 H32Z' fill='%23D9DBEA'/><path d='M3 24 L32 28 L61 24 L49 42 Q48 44 46 44 H18 Q16 44 15 42Z' fill='%23F1C4CC'/><path d='M32 28 L61 24 L49 42 Q48 44 46 44 H32Z' fill='%23DD9BAA'/></svg>")
+    50% 42%/86px no-repeat;
 }
 /* Locked, or out of sight with the lock on: nothing of the app is drawn, or can be reached. */
 [data-lock] .app {
@@ -2847,8 +2892,13 @@ main {
   opacity: 0;
   pointer-events: none;
 }
+/* Among the open apps: a boat, and nothing of what was read. */
 [data-lock] body {
-  background: light-dark(#e4eafb, #202140);
+  background-color: light-dark(#e4eafb, #202140);
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 46'><path d='M32 3 46 27H18Z' fill='%23FBFBFD'/><path d='M32 3 46 27H32Z' fill='%23D9DBEA'/><path d='M3 24 32 28 61 24 49 42Q48 44 46 44H18Q16 44 15 42Z' fill='%23F1C4CC'/><path d='M32 28 61 24 49 42Q48 44 46 44H32Z' fill='%23DD9BAA'/></svg>");
+  background-position: 50% 42%;
+  background-size: 86px;
+  background-repeat: no-repeat;
 }
 .lock {
   position: fixed;
@@ -3444,6 +3494,12 @@ main {
   .panel .chips {
     max-width: 720px;
   }
+  .stick.low {
+    padding-inline: 24px;
+  }
+  .panel .parts .chips {
+    max-width: none;
+  }
   .stick.tall {
     padding-top: 18px;
     gap: 16px;
@@ -3478,7 +3534,7 @@ main {
     right: -72px;
   }
   .listen {
-    padding: 0 0 136px;
+    padding: 0;
   }
   .listen .field,
   .listen .strips,
@@ -3489,7 +3545,7 @@ main {
     margin-top: 128px;
   }
   .listen-sheet > div {
-    padding: 11px 24px 0;
+    padding: 11px 24px 136px;
   }
   .listen-name {
     left: 28px;
@@ -3671,7 +3727,7 @@ main {
     height: 48px;
   }
   .player-sheet > div {
-    padding: 0 40px 130px;
+    padding: var(--cut) 40px 130px;
   }
   .player h1 {
     font-size: 46px;
@@ -3790,6 +3846,9 @@ main {
     inset: 0;
     color: var(--on-deep);
   }
+  .app .lower.lower {
+    translate: none;
+  }
   .lower {
     left: auto;
     right: 28px;
@@ -3823,6 +3882,13 @@ main {
     left: auto;
     right: 28px;
     width: 420px;
+  }
+}
+/* A phone on its side: the river stays as deep as it is upright. */
+@media (max-height: 500px) and (max-width: 899px) {
+  .player .river,
+  .player .times {
+    max-width: 520px;
   }
 }
 @media (max-height: 720px) and (max-width: 899px) {
