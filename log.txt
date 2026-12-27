@@ -1,0 +1,7 @@
+OldBefore 401ms {"standalone":false,"path":"/demo","inner":874,"screen":874,"top":"0px","bottom":"0px","scroll":0,"docScroll":874}
+OldBefore 583ms {"standalone":false,"path":"/demo","inner":714,"screen":874,"top":"0px","bottom":"0px","scroll":0,"docScroll":714}
+OldBefore 54ms {"standalone":true,"path":"/demo","inner":812,"screen":874,"top":"0px","bottom":"0px","scroll":0,"docScroll":812}
+OldBefore 207ms {"standalone":true,"path":"/demo","inner":812,"screen":874,"top":"62px","bottom":"34px","scroll":0,"docScroll":812}
+OldBefore 53ms {"standalone":true,"path":"/demo","inner":812,"screen":874,"top":"62px","bottom":"34px","scroll":0,"docScroll":812}
+OldBefore 7031ms {"standalone":true,"path":"/demo","inner":812,"screen":874,"top":"62px","bottom":"34px","nav":[704,812],"scroll":0,"docScroll":812}
+OldBefore 15286ms {"standalone":true,"path":"/demo","inner":812,"screen":874,"top":"62px","bottom":"34px","scroll":0,"docScroll":812}
