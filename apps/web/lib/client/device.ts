@@ -59,3 +59,6 @@ export function deviceName(): string {
           : "";
   return installed() ? what : browser ? `${what}, ${browser}` : what;
 }
+
+/** Where the pictures are kept, for the service worker too. */
+export const PICTURES = "cr-pictures";

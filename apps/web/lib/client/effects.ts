@@ -221,3 +221,17 @@ export const slip = (): HTMLDivElement => {
   el.className = "slip";
   return el;
 };
+
+/** A picture that did not arrive is asked for again, a few times, ever later. Begins with this part. */
+function mend(): void {
+  const times = new WeakMap<HTMLImageElement, number>();
+  const later = (img: HTMLImageElement) => {
+    const n = (times.get(img) ?? 0) + 1;
+    times.set(img, n);
+    if (n < 7)
+      setTimeout(() => img.isConnected && (img.src = img.currentSrc || img.src), 500 * 2 ** n);
+  };
+  addEventListener("error", (e) => e.target instanceof HTMLImageElement && later(e.target), true);
+  for (const img of document.images) if (img.complete && img.src && !img.naturalWidth) later(img);
+}
+if (typeof document !== "undefined") mend();

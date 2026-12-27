@@ -2,11 +2,12 @@
 // Demo mode: the whole app with made-up things, in this page alone; the notice at the top that
 // says so, and the guide: journeys through all of it, played by a hand that can be seen, and every
 // single screen, state and movement there is.
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { App } from "@/lib/client/app";
 import { type Begin, demoApp } from "@/lib/client/demo";
 import { DEMO_PIN, reset, standIn, world } from "@/lib/client/demo-server";
 import { forgetful, home, recall } from "@/lib/client/device";
+import { again, late } from "@/lib/client/again";
 import { onHop } from "@/lib/client/hop";
 import { stampSeen, writeLock } from "@/lib/client/lock";
 import { applyTheme } from "@/lib/client/theme";
@@ -16,9 +17,9 @@ import type { Tour, Where } from "./demo-tour";
 
 import { Shell } from "./shell";
 
-const Setup = lazy(() => import("./setup").then((m) => ({ default: m.Setup })));
-const SignIn = lazy(() => import("./sign-in").then((m) => ({ default: m.SignIn })));
-const Guide = lazy(() => import("./demo-guide").then((m) => ({ default: m.Guide })));
+const Setup = late(() => import("./setup"), "Setup");
+const SignIn = late(() => import("./sign-in"), "SignIn");
+const Guide = late(() => import("./demo-guide"), "Guide");
 type Groups = typeof SCENES;
 type Theme = Parameters<typeof applyTheme>[0];
 let verifier = "";
@@ -116,23 +117,25 @@ function Stand({ plain }: { plain: boolean }) {
   const [groups, setGroups] = useState<Groups>([]);
   const [tour, setTour] = useState<Tour | null>(null);
   useEffect(() => {
-    void Promise.all([import("./demo-scenes"), import("./demo-tour")]).then(([m, t]) => {
-      setGroups(m.SCENES);
-      const mine = new t.Tour(
-        (where, theme) => make(where, theme, null),
-        () => box.current as HTMLElement,
-      );
-      setTour(mine);
-      // From one page to the next with no wait for it.
-      void import("./setup");
-      void import("./sign-in");
-      (window as { tour?: Tour }).tour = mine;
-      // `/demo/signin` and `/demo/setup` begin with theirs.
-      const on = /^\/demo\/(signin|setup)$/.exec(location.pathname)?.[1];
-      const all = m.SCENES.flatMap(([, scenes]) => scenes);
-      const first = all.findIndex((s) => s.on === on);
-      if (on && first >= 0) make(all[first] as Scene, null, first);
-    });
+    void again(() => Promise.all([import("./demo-scenes"), import("./demo-tour")])).then(
+      ([m, t]) => {
+        setGroups(m.SCENES);
+        const mine = new t.Tour(
+          (where, theme) => make(where, theme, null),
+          () => box.current as HTMLElement,
+        );
+        setTour(mine);
+        // From one page to the next with no wait for it.
+        void import("./setup");
+        void import("./sign-in");
+        (window as { tour?: Tour }).tour = mine;
+        // `/demo/signin` and `/demo/setup` begin with theirs.
+        const on = /^\/demo\/(signin|setup)$/.exec(location.pathname)?.[1];
+        const all = m.SCENES.flatMap(([, scenes]) => scenes);
+        const first = all.findIndex((s) => s.on === on);
+        if (on && first >= 0) make(all[first] as Scene, null, first);
+      },
+    );
   }, [make]);
   useEffect(() => {
     if (!tour) return;
