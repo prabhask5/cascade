@@ -2154,6 +2154,10 @@ main {
   bottom: 100%;
   filter: drop-shadow(0 -4px 8px var(--shade));
 }
+/* Its own shadow falls on what is under the sheet, not on the sheet. */
+.panel > .page {
+  background: var(--ground);
+}
 .stick.tall {
   display: grid;
   gap: 14px;
