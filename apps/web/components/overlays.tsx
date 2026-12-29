@@ -4,6 +4,7 @@ import { hop } from "@/lib/client/hop";
 import { again } from "@/lib/client/again";
 import { home } from "@/lib/client/device";
 import { close, open, useApp, useStore, useView } from "@/lib/client/go";
+import { useLive } from "@/lib/client/live";
 import type { Slip } from "@/lib/client/messages";
 import { EASE, move, over } from "@/lib/motion";
 import { Block } from "./block";
@@ -69,6 +70,7 @@ function Box({
   onGone: () => void;
 }) {
   const waiting = useStore((s) => s.waiting);
+  useLive(useApp().shelf.live, (all) => all);
   const box = useRef<HTMLDivElement>(null);
   const latest = useRef({ folds, onFold, onGone });
   useLayoutEffect(() => {
@@ -217,8 +219,9 @@ export function Keys() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const typing = (e.target as Element | null)?.closest?.("input, textarea, [role=slider]");
-      const { layers, menu } = app.view.value;
-      if (document.documentElement.dataset.lock) return;
+      const { layers, menu, asked } = app.view.value;
+      // What is asked is answered first, also before its window has come.
+      if (document.documentElement.dataset.lock || asked) return;
       if (e.key === "Escape" && !menu && layers.length && !e.defaultPrevented) return close();
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "/" && !layers.includes("search")) {

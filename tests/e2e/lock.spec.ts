@@ -6,6 +6,7 @@ import {
   holds,
   opensOffline,
   passcode,
+  settings,
   setUp,
   signIn,
   test,
@@ -26,16 +27,9 @@ const comeBack = async (page: Page) => {
   await page.evaluate(() => sessionStorage.setItem("away", "1"));
   await page.reload();
 };
-const settings = async (page: Page) => {
-  await page
-    .getByRole("button", { name: /^Sources/ })
-    .first()
-    .click();
-  await page.getByRole("switch", { name: "Lock Cascade" }).scrollIntoViewIfNeeded();
-};
 /** Typed as soon as the pad is there. */
 const type = async (page: Page, passcode: string) => {
-  await expect(locked(page).locator(".passcode[data-ready]")).toBeVisible();
+  await expect(locked(page).locator(".code[data-ready]")).toBeVisible();
   await page.keyboard.type(passcode);
 };
 /** Chosen here, so that a test needs no other before it. */
@@ -61,12 +55,11 @@ test("off, until it is switched on; then only the passcode opens it, and what wa
   await expect(locked(page)).toHaveCount(0);
 
   await settings(page);
-  const lock = page.getByRole("switch", { name: "Lock Cascade" });
+  const lock = page.getByRole("switch", { name: "Lock" });
   await expect(lock).toHaveAttribute("aria-checked", "false");
   await lock.click();
-  await expect(page.getByRole("button", { name: "5 min" })).toHaveAttribute("aria-pressed", "true");
-  // It signed in here, so the device can check the passcode already.
-  await expect(page.getByText("Enter your passcode once")).toHaveCount(0);
+  await expect(lock).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("Asks for your passcode after five minutes away.")).toBeVisible();
 
   await comeBack(page);
   await expect(locked(page)).toBeVisible();
@@ -76,6 +69,8 @@ test("off, until it is switched on; then only the passcode opens it, and what wa
   await expect(page.locator(".app")).toHaveAttribute("inert", "");
   await expect(page.getByRole("button", { name: "Search" })).toHaveCount(0);
   await expect(page.locator("input:visible")).toHaveCount(0);
+  // It has no words: only the sea, the dots and the keys.
+  await expect(locked(page)).toHaveText(/^1234567890Delete$/);
   await page.keyboard.press("/");
   await type(page, "111111");
   await expect(page.getByText("Not that one.")).toBeVisible();
@@ -108,15 +103,15 @@ test("off, until it is switched on; then only the passcode opens it, and what wa
   await expect(locked(page)).toHaveCount(0);
 
   // At once.
-  await settings(page);
-  await page.getByRole("button", { name: "At once" }).click();
+  await settings(page, "Passcode");
+  await page.getByLabel("Ask for it when you come back after").selectOption("At once");
   await hide(true);
   await hide(false);
   await expect(locked(page)).toBeVisible();
   await type(page, passcode);
   await expect(locked(page)).toHaveCount(0);
   // Where it was left.
-  await expect(page.getByRole("dialog", { name: "Sources and settings" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Passcode" })).toBeVisible();
 });
 
 test("wrong again and again: it waits, also after it was closed", async ({ page }) => {
@@ -131,9 +126,9 @@ test("wrong again and again: it waits, also after it was closed", async ({ page 
       .toBe(i);
     await expect(page.locator(".dots [data-on]")).toHaveCount(0);
   }
-  await expect(page.getByText(/Too many tries. Again in \d+ seconds/)).toBeVisible();
+  await expect(page.locator(".code-said")).toHaveText(/^Too many tries\. Again in \d+ seconds\.$/);
   await page.reload();
-  await expect(page.getByText(/Too many tries. Again in \d+ seconds/)).toBeVisible();
+  await expect(page.locator(".code-said")).toHaveText(/^Too many tries\. Again in \d+ seconds\.$/);
   await type(page, passcode);
   await expect(page.locator(".dots [data-on]")).toHaveCount(0);
   await expect(locked(page)).toBeVisible();
@@ -173,7 +168,6 @@ test("a passcode that was changed on another device: the new one opens it, and i
     // No signal: the passcode that this device knows still opens it.
     await context.setOffline(true);
     await type(page, passcode);
-    await page.keyboard.press("Enter");
     await expect(locked(page)).toHaveCount(0);
     await context.setOffline(false);
     await comeBack(page);
@@ -183,7 +177,6 @@ test("a passcode that was changed on another device: the new one opens it, and i
   await page.reload();
   await expect(locked(page)).toBeVisible();
   await type(page, other);
-  await page.keyboard.press("Enter");
   await expect(locked(page)).toHaveCount(0);
   await expect.poll(stale).toBe(false);
   await change(other, passcode);
@@ -204,4 +197,23 @@ test("underground: locked and opened with no signal at all", async ({
   await type(page, passcode);
   await expect(locked(page)).toHaveCount(0);
   await expect(page.locator(".card").first()).toBeVisible();
+});
+
+test("a device that has the lock of before the update goes on, with no signal too", async ({
+  page,
+}) => {
+  await signIn(page);
+  await lockAtOnce(page);
+  // As it was kept until then: no passkeys, and the length under another name.
+  await page.evaluate(() => {
+    const { passkeys: _, ...before } = JSON.parse(localStorage.getItem("cr-lock") ?? "{}");
+    localStorage.setItem("cr-lock", JSON.stringify(before));
+    localStorage.removeItem("cr-passcode-length");
+  });
+  await page.route("**/api/v1/**", (route) => route.abort());
+  await comeBack(page);
+  await expect(locked(page)).toBeVisible();
+  await expect(locked(page).getByRole("button", { name: "Use a passkey" })).toHaveCount(0);
+  await type(page, passcode);
+  await expect(locked(page)).toHaveCount(0);
 });

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" class="" >
+<meta charset="utf-8">
+<title>Setup3</title>
+<link rel="stylesheet" href="/board/letters.css">
+<style>
+:root{--font-name: Caprasimo, Georgia, serif; --font-read: Newsreader, Georgia, serif; --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif; --ms-deal: .42s; --ms-open: .46s; --ms-done: 1.1s; --ms-undo: .5s; --ms-remove: .32s; --ms-settle: .5s; --ms-signal: .6s; --ms-play: .6s; --ms-night: .9s; --ms-press: .1s; --ms-still: .15s; --ms-wait: .12s;}
+:root{--ground: #f3f4f8; --chalk: #fbfbfd; --sheet: #fbfbfd; --ink: #25243f; --soft: #504f6e; --line: #dadce6; --peri: #b9c8f1; --rose: #f1c4cc; --lil: #d3c4ec; --apr: #f7d1b0; --pis: #c8e1bf; --but: #f5e8b2; --aqua: #b2dfde; --deep: #3d3a72; --on-deep: #fbfbfd; --shade: #25243f24; --art: none; --ink-art: none; --lightningcss-light: initial; --lightningcss-dark: ; color-scheme: light;}
+:root{--top: max(env(safe-area-inset-top,0px), var(--inset-top,0px)); --bottom: max(env(safe-area-inset-bottom,0px), var(--inset-bottom,0px)); --head: calc(max(var(--top), 9px) + 9px); --bar: calc(82px + max(var(--bottom) - 8px, 0px)); --reading: 19px; --card-shadow: 0 2px 3px #25243f1a, 0 10px 22px #25243f21; --lively: linear(0, .0306, .1056, .2051, .3143, .4224, .5226, .6107, .6852, .7462, .7944, .8316, .8594, .8797, 1); --side: 0px;}
+:root{--lively: linear(0, .043, .147, .281, .424, .561, .683, .786, .868, .931, .976, 1.006, 1.024, 1.032, 1.034, 1.031, 1.026, 1.02, 1.014, 1.009, 1.005, 1.002, 1);}
+*{box-sizing: border-box; -webkit-tap-highlight-color: transparent;}
+html, body{background: var(--ground); overscroll-behavior: none; height: 100%; margin: 0px; overflow: hidden;}
+body{color: var(--ink); font: 400 15px/21px var(--font-ui); -webkit-font-smoothing: antialiased; text-size-adjust: 100%;}
+h1, p{margin: 0px; padding: 0px;}
+h1{font-family: var(--font-name); font-weight: 400;}
+button{font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; user-select: none; background: 0px 0px; border: 0px; padding: 0px;}
+button{transition: scale var(--ms-press) ease-out;}
+ .app:not([data-top]):has(.tab[data-on] > .listen:not([data-down]))){--strip: #fbf0c6;}
+main{height: 100%;}
+.set::before{content: ""; z-index: 7; height: var(--top); margin: 0 -16px calc(-1 * var(--top)); background: var(--ground); display: block; position: sticky; top: 0px;}
+.switch{padding: 6px 8px;}
+.switch > span{background: color-mix(in srgb, var(--ink) 18%, transparent); border-radius: 16px; width: 52px; height: 32px; transition: background-color 0.25s; display: block; position: relative;}
+.switch i{background: var(--sheet); width: 26px; height: 26px; transition: transform .3s var(--lively), background-color .25s; border-radius: 13px; position: absolute; top: 3px; left: 3px;}
+.switch[aria-checked="true"] > span{background: var(--deep);}
+.switch[aria-checked="true"] i{background: var(--on-deep); transform: translate(20px);}
+
+.set{--side-gap: 20px; --good: var(--lightningcss-light,#2d7a58)var(--lightningcss-dark,#7fd3a8); --bad: var(--lightningcss-light,#8b2333)var(--lightningcss-dark,#f7b4a8); --small: var(--lightningcss-light,#e9ebf4)var(--lightningcss-dark,#35355a); padding-left: var(--side-gap); padding-right: var(--side-gap);}
+:is(.page, .setup).set > *{max-width: 640px; margin-left: auto; margin-right: auto;}
+.set h1{margin-top: 4px; margin-bottom: 8px; font-size: 36px; line-height: 42px;}
+.set .say{color: var(--soft); margin-bottom: 14px; font-size: 15px; line-height: 21px;}
+.set code{overflow-wrap: anywhere; font-size: 0.95em;}
+.set .row{background: var(--sheet); text-align: left; touch-action: pan-y; border-radius: 18px; align-items: center; gap: 12px; width: 100%; min-height: 62px; margin-bottom: 8px; padding: 11px 16px; text-decoration: none; display: flex; box-shadow: rgba(37, 36, 63, 0.07) 0px 1px 2px;}
+.set .row > span:first-child{flex: 1 1 0%; min-width: 0px;}
+.set .row strong{overflow-wrap: anywhere; font-size: 16px; font-weight: 600; line-height: 21px; display: block;}
+.set .row small{color: var(--soft); font-size: 13.5px; line-height: 18px; display: block;}
+.set .row .switch{margin: -6px -8px -6px 0px;}
+.key{background: var(--sheet); width: 100%; min-height: 54px; color: var(--ink); font: 600 15.5px/1.15 var(--font-ui); border-radius: 18px; justify-content: center; align-items: center; gap: 9px; padding: 8px 12px; display: flex; box-shadow: rgba(37, 36, 63, 0.05) 0px 1px 2px;}
+.key.main{background: var(--deep); color: var(--on-deep);}
+.key.square{flex: 0 0 56px; padding: 0px;}
+.two{gap: 10px; display: flex;}
+.two > .key:not(.square){flex: 1 1 0%; width: auto;}
+.panel-box{background: var(--peri); border-radius: 20px; margin-bottom: 14px; padding: 14px;}
+.panel-box > strong{font-size: 16px; line-height: 21px; display: block;}
+.panel-box > p{color: var(--soft); margin: 3px 0px 10px; font-size: 14px; line-height: 19px;}
+.setup{background: var(--ground); flex-direction: column; display: flex; position: fixed; inset: 0px; overflow: hidden auto;}
+.setup.set > .setup-page{width: 100%; padding: calc(max(var(--top), 9px) + 12px) 0 calc(max(var(--bottom), 20px) + 8px); flex-direction: column; flex: 1 0 auto; display: flex;}
+.setup-top{font: 600 15px/20px var(--font-ui); justify-content: space-between; gap: 12px; display: flex;}
+.setup-steps{gap: 5px; margin: 12px 0px 18px; display: flex;}
+.setup-steps i{background: color-mix(in srgb, var(--ink) 20%, transparent); border-radius: 2px; flex: 1 1 0%; height: 3px;}
+.setup-steps i[data-done]{background: var(--deep);}
+.setup-more{text-align: left; min-height: 44px; font: 600 13.5px/18px var(--font-ui); color: var(--soft); align-items: center; gap: 6px; display: flex;}
+.setup-more svg{flex: 0 0 auto; transition: rotate 0.2s;}
+.setup-server{margin-top: 8px;}
+.setup-server p{color: var(--ink); margin: 6px 0px 0px;}
+.setup-end{margin-top: auto; padding-top: 18px;}
+:root{--inset-top: 47px; --inset-bottom: 34px;}
+*,*::before,*::after{animation:none!important;transition:none!important}
+</style>
+<body class=""><!--$--><!--/$--><main class="setup set" aria-busy="false"><div class="setup-page"><div class="setup-top"><span>Setting up Cascade</span><span>3 of 3</span></div><div class="setup-steps" aria-hidden="true"><i data-done="true"></i><i data-done="true"></i><i data-done="true"></i></div><h1>What do you like?</h1><p class="say">All of it is optional, and can change later.</p><div class="row"><span><strong>Wikipedia</strong><small>The interesting part</small></span><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Wikipedia"><span><i></i></span></button></div><div class="row"><span><strong>SCP pages</strong><small>9,990 of them</small></span><button type="button" class="switch" role="switch" aria-checked="true" aria-label="SCP pages"><span><i></i></span></button></div><div class="row"><span><strong>SCP tales</strong><small>6,858 stories</small></span><button type="button" class="switch" role="switch" aria-checked="true" aria-label="SCP tales"><span><i></i></span></button></div><div class="row"><span><strong>This American Life</strong><small>Every episode since 1995</small></span><button type="button" class="switch" role="switch" aria-checked="true" aria-label="This American Life"><span><i></i></span></button></div><button type="button" class="setup-more" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>Bring your own feeds along?</button><div class="panel-box setup-server"><strong>Two things to do on your server</strong><p>Switch off sign-ups in Supabase: <code>GOTRUE_DISABLE_SIGNUP=true</code></p><p>Back up the <code>/data</code> folder. The key to your settings is in it.</p></div><div class="two setup-end"><button type="button" class="key square" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><button type="button" class="key main" data-go="true">Fill my table</button></div></div></main></body>
+</html>

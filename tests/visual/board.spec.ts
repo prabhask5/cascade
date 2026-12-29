@@ -119,7 +119,7 @@ for (const screen of SCREENS)
         }),
       );
     await screen.before?.(page);
-    if (!screen.path)
+    if (screen.path?.startsWith("/demo") ?? true)
       await page
         .context()
         .addCookies([{ name: "cr-demo", value: "1", url: info.project.use.baseURL as string }]);

@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { type APIRequestContext, request as playwrightRequest } from "@playwright/test";
 import { PORT } from "../playwright.config.ts";
-import { asNew, DATA, expect, passcode, SUPABASE, test } from "./support/app.ts";
+import { asNew, DATA, expect, passcode, settings, SUPABASE, test } from "./support/app.ts";
 
 test.skip(
   ({ isMobile, browserName }) => isMobile || browserName !== "chromium",
@@ -147,15 +147,14 @@ test("RESET_PASSCODE: only a new passcode is asked for, and it is said that RESE
   await page.goto(at);
   await expect(page.getByRole("heading", { name: "Choose a new passcode" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Back" })).toHaveCount(0);
-  for (const heading of ["Choose a new passcode", "Enter it again"]) {
+  for (const heading of ["Choose a new passcode", "Once more"]) {
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
     await page.keyboard.type(passcode);
-    await page.keyboard.press("Enter");
   }
-  await expect(page.getByText("Take RESET_PASSCODE away")).toBeVisible();
-  // Not "What do you like?" again: that was answered long ago.
-  await page.reload();
   await expect(page.getByText("Take RESET_PASSCODE away")).toBeVisible();
   await page.getByRole("button", { name: "Open Cascade" }).click();
   await expect(page).toHaveURL(`${at}/`);
+  // And Connection goes on saying it.
+  await settings(page, "Connection");
+  await expect(page.getByText("RESET_PASSCODE is still set on your server.")).toBeVisible();
 });

@@ -67,12 +67,15 @@ export function Demo() {
           )}
         </Suspense>
       </div>
-      <div className="demo-sign">
-        Demo
-        <button type="button" onClick={() => void exitDemo()}>
-          Exit
-        </button>
-      </div>
+      {/* `?plain`: without it, for the comparison with the board. */}
+      {!location.search.includes("plain") && (
+        <div className="demo-sign">
+          Demo
+          <button type="button" onClick={() => void exitDemo()}>
+            Exit
+          </button>
+        </div>
+      )}
     </>
   );
 }

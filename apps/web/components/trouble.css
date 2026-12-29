@@ -51,6 +51,10 @@
   .trouble-page {
     padding-top: 60px;
   }
+  /* Beside the app's own list, as the page is that it stands for. */
+  .trouble-page[data-over] {
+    left: var(--side);
+  }
   .trouble-art {
     height: 330px;
   }

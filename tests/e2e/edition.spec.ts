@@ -1,6 +1,5 @@
-// A new edition reaches a device that has the last one: by itself while the app is being opened, and
-// after a word at the bottom once somebody is using it. Without that, whoever only loads the page
-// again would go on seeing the old one.
+// A new version is said, always, also in an app that is open and in front the whole time; and it never
+// comes in by itself.
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
@@ -24,8 +23,11 @@ test.beforeAll(async ({ request, baseURL }) => {
         new URL(asked.url ?? "/", baseURL),
         { method, headers },
         (got) => {
-          if (!worker || !released)
+          if (!worker || !released) {
+            // The server that has the new one says so with every answer.
+            if (released) got.headers["cascade-build"] = "next";
             return void got.pipe(answer.writeHead(got.statusCode ?? 502, got.headers));
+          }
           let body = "";
           got.on("data", (part) => (body += part));
           got.on("end", () =>
@@ -48,7 +50,7 @@ test.afterAll(() => void (door.closeAllConnections(), door.close()));
 const inUse = async (page: Page) => {
   released = false;
   await page.goto(`${at}/signin`);
-  await page.locator(".passcode[data-ready]").waitFor();
+  await page.locator(".code[data-ready]").waitFor();
   await page.keyboard.type(passcode);
   await page.waitForURL(`${at}/`);
   await opensOffline(page);
@@ -80,20 +82,32 @@ const isNew = (page: Page) =>
     )
     .toBe("activated");
 
-test("it is said to whoever is using the app, and taken as it is opened the next time", async ({
+const word = (page: Page) =>
+  page.locator(".message").filter({ hasText: "A new version is ready." });
+
+test("it is said in an app that is open the whole time, and waits for its button", async ({
   page,
 }) => {
   await inUse(page);
-  await release(page);
-  const word = page.locator(".toast").filter({ hasText: "There is a new version" });
-  await expect(word).toBeVisible({ timeout: 30_000 });
-  // It stays until it is answered.
+  // Nobody looks for it: the next answer of the server is enough.
+  released = true;
+  await expect(word(page)).toBeVisible({ timeout: 45_000 });
   await page.waitForTimeout(6000);
-  await expect(word).toBeVisible();
+  await expect(word(page)).toBeVisible();
+  // Opened again it is still the one that is here, and says it once more.
   await page.reload();
-  await isNew(page);
   await expect(page.locator(".card").first()).toBeVisible();
-  await expect(word).toHaveCount(0);
+  await expect(word(page)).toBeVisible({ timeout: 30_000 });
+  expect(
+    await page.evaluate(
+      async () => (await navigator.serviceWorker.getRegistration())?.waiting?.state,
+    ),
+  ).toBe("installed");
+  // Put away, it is said the next time the app is looked at.
+  await word(page).getByRole("button", { name: "Put this away" }).click();
+  await expect(word(page)).toHaveCount(0);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(word(page)).toBeVisible();
 });
 
 test("and its button takes it at once", async ({ page, context }) => {
@@ -102,7 +116,6 @@ test("and its button takes it at once", async ({ page, context }) => {
   await page.getByRole("button", { name: "Reload" }).click({ timeout: 30_000 });
   await isNew(page);
   await expect(page.locator(".card").first()).toBeVisible();
-  await expect(page.locator(".toast").filter({ hasText: "new version" })).toHaveCount(0);
   // And it opens with no signal, as the one before it did.
   await opensOffline(page);
   await context.setOffline(true);

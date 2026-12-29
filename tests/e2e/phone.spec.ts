@@ -172,11 +172,12 @@ test("a token opens everything the phone needs, and nothing that is only the own
   expect((await request.get("/api/v1/tokens", { headers: owner })).ok()).toBe(true);
 });
 
-test("a token that is revoked ends the stream, and opens nothing more", async ({ request }) => {
-  test.setTimeout(90_000);
+test("a token that is stopped ends the stream at once, and opens nothing more", async ({
+  request,
+}) => {
   const phone = await listen();
   await ready(phone);
   expect((await request.delete(`/api/v1/tokens/${id}`, { headers: owner })).ok()).toBe(true);
-  await expect.poll(() => phone.state.over, { timeout: 60_000 }).toBe(true);
+  await expect.poll(() => phone.state.over, { timeout: 1000 }).toBe(true);
   expect((await listen()).response.status).toBe(401);
 });

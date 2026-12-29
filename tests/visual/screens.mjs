@@ -18,6 +18,21 @@ const heard = async (/** @type {import("@playwright/test").Page} */ p) => {
   await tab(p, "Listen");
 };
 
+/** Settings, and one of the pages behind it. */
+const settings = async (
+  /** @type {import("@playwright/test").Page} */ p,
+  /** @type {string | undefined} */ name = undefined,
+) => {
+  await p.getByRole("button", { name: "Settings" }).filter({ visible: true }).first().click();
+  await p.waitForTimeout(700);
+  if (!name) return;
+  await p
+    .locator(".row")
+    .filter({ has: p.getByText(name, { exact: true }) })
+    .click();
+  await p.waitForTimeout(700);
+};
+
 /** The board's sample counts, where the demo has fewer things than they say. */
 const says = (
   /** @type {import("@playwright/test").Page} */ p,
@@ -74,6 +89,7 @@ const at =
           secret_from: "file",
           passcode: null,
           passcode_version: 0,
+          passkeys: [],
           passcode_reset: false,
           reset_passcode_env: false,
           ...more,
@@ -130,15 +146,15 @@ export const SCREENS = [
       await says(p, { "Finished 1": "Finished 12" });
     },
   },
+  { name: "Settings", go: (p) => settings(p) },
+  { name: "Sources", go: (p) => settings(p, "Sources") },
+  { name: "Passcode", go: (p) => settings(p, "Passcode") },
+  // Asked first. (What lies under it is the page before this one.)
   {
-    name: "Sources",
+    name: "Asked",
     go: async (p) => {
-      await p.getByRole("button", { name: "Sources and settings" }).first().click();
-      await p.waitForTimeout(700);
-      await p.evaluate(() => {
-        for (const e of document.querySelectorAll(".holds > div:nth-child(3) span"))
-          e.textContent = e.textContent?.replace("11 stories", "42 stories") ?? "";
-      });
+      await settings(p, "Devices");
+      await p.getByRole("button", { name: "Sign out here" }).click();
     },
   },
   // The demo has read nothing yet, where the board shows a third of it read; and it names its source under the text.
@@ -256,64 +272,49 @@ export const SCREENS = [
       await p.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur());
     },
   },
+  { name: "DeskSettings", width: 1280, height: 860, go: (p) => settings(p) },
   // The boats are on their way, and the numbers go on.
   {
     name: "DeskConnection",
     width: 1280,
     height: 860,
     without: [
-      [232, 96, 1000, 214],
-      [232, 376, 230, 24],
-      [252, 630, 580, 122],
-      [1060, 490, 180, 250],
-      [208, 740, 1072, 120],
+      [424, 190, 640, 200],
+      [424, 390, 640, 470],
     ],
-    go: async (p) => {
-      await tab(p, "Sources", ".side");
-      await p.waitForTimeout(500);
-      await p.locator(".onward").click();
-      await p.waitForTimeout(700);
-    },
+    go: (p) => settings(p, "Connection"),
+  },
+  // The sea is never still.
+  {
+    name: "SignIn",
+    path: "/demo/signin?plain",
+    ready: ".code[data-ready]",
+    without: [[0, 0, 390, 345]],
+  },
+  {
+    name: "DeskSignIn",
+    path: "/demo/signin?plain",
+    ready: ".code[data-ready]",
+    width: 1280,
+    height: 860,
+    without: [[0, 0, 750, 860]],
   },
   {
     name: "Setup1",
     path: "/setup",
-    ready: ".welcome",
+    ready: ".entry",
     before: at("connect"),
     go: async (p) => {
-      await p.getByRole("button", { name: "Get started" }).click();
-      await p.getByLabel("Address").fill("https://supabase.example.com");
-      // Keys are not shown as they are typed; the board shows the beginning of one.
-      await p
-        .getByLabel("Anon key")
-        .evaluate((/** @type {HTMLInputElement} */ e) => e.classList.remove("hidden-letters"));
-      await p.getByLabel("Anon key").fill("eyJhbGciOi…");
+      await p.route("**/api/v1/setup/check", (r) => r.fulfill({ json: { ok: true, message: "" } }));
+      await p.getByLabel("Supabase address").fill("https://supabase.example.com");
+      await p.getByLabel("Anon key").fill("eyJhbGciOiJIUzI1NiJ9");
       await p.getByLabel("Service role key").focus();
       await p.waitForTimeout(300);
-      await p.evaluate(() => {
-        /** @type {HTMLElement} */ (document.activeElement)?.blur();
-        for (const e of document.querySelectorAll("input")) e.placeholder = "";
-      });
+      await p.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur());
     },
   },
-  {
-    name: "Setup2",
-    // The small print is in another letter on the board, which forgot to name one.
-    without: [
-      [30, 310, 340, 45],
-      [30, 430, 340, 50],
-      [30, 535, 340, 45],
-    ],
-    path: "/setup",
-    ready: ".likes",
-    before: at("complete"),
-    go: (p) =>
-      p
-        .evaluate(() =>
-          /** @type {HTMLElement} */ (document.querySelectorAll(".likes button")[3])?.click(),
-        )
-        .then(() => p.evaluate(() => document.querySelector(".feeds")?.remove())),
-  },
+  { name: "Setup2", path: "/setup", ready: ".choosing[data-ready]", before: at("passcode") },
+  { name: "Setup3", path: "/setup", ready: ".setup-server", before: at("complete") },
   {
     name: "SetupWork",
     // The dots are in the middle of a movement.
@@ -323,7 +324,7 @@ export const SCREENS = [
       [300, 544, 80, 50],
     ],
     path: "/setup",
-    ready: ".likes",
+    ready: ".setup-server",
     before: async (p) => {
       await at("complete")(p);
       const step = (
@@ -356,11 +357,5 @@ export const SCREENS = [
       await p.getByRole("button", { name: "Fill my table" }).click();
       await p.waitForTimeout(2000);
     },
-  },
-  {
-    name: "SetupDone",
-    path: "/setup?step=done",
-    ready: ".notes",
-    before: at("complete"),
   },
 ];

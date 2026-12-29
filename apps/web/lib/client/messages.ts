@@ -17,6 +17,8 @@ export interface Slip {
   stays?: number;
   /** It says how things are, and not what has happened: it gives way to whatever else there is to say. */
   state?: true;
+  /** Only a hint: it comes when there is nothing else at all. */
+  hint?: true;
   onAway?: () => void;
 }
 
@@ -45,7 +47,8 @@ export const words = {
   lost: (app: App): Slip => ({
     about: "signal",
     text: "No signal.",
-    more: here(app),
+    // Counted as it is shown: the downloads are not known yet when the app has only just opened.
+    more: () => here(app),
     dot: "lost",
     stays: STAYS_MS,
   }),
@@ -106,6 +109,7 @@ export const words = {
     about: "home screen",
     text: "Keep Cascade as an app.",
     more: "Share, then Add to Home Screen.",
+    hint: true,
   }),
 };
 
@@ -120,7 +124,7 @@ export function wantsHome(): boolean {
 }
 
 /** What can be undone comes first, then what there is to answer, and last how things are. */
-const rank = (slip: Slip) => (slip.state ? 2 : slip.stays === undefined ? 1 : 0);
+const rank = (slip: Slip) => (slip.hint ? 3 : slip.state ? 2 : slip.stays === undefined ? 1 : 0);
 /** Puts one among those that wait. What was just done is said at once, over whatever was. */
 export function queued(slips: readonly Slip[], next: Slip): Slip[] {
   const others = slips.filter((each) => each.about !== next.about);

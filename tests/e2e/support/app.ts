@@ -90,7 +90,7 @@ export async function setUp(
 
 export async function signIn(page: Page): Promise<void> {
   await page.goto("/signin");
-  await expect(page.locator(".passcode[data-ready]")).toBeVisible();
+  await expect(page.locator(".code[data-ready]")).toBeVisible();
   for (const digit of passcode)
     await page.locator(".keys").getByRole("button", { name: digit, exact: true }).click();
   await page.waitForURL("/");
@@ -230,6 +230,22 @@ export const test = base.extend<{ quiet: void }>({
   ],
 });
 export { expect };
+
+/** Settings, and one of the pages behind it. */
+export async function settings(page: Page, name?: string): Promise<void> {
+  await page
+    .locator(".side button, .head-buttons button")
+    .filter({ visible: true })
+    .and(page.getByRole("button", { name: "Settings" }))
+    .first()
+    .click();
+  if (name)
+    await page
+      .getByRole("dialog", { name: "Settings" })
+      .locator(".row")
+      .filter({ has: page.locator("strong", { hasText: new RegExp(`^${name}$`) }) })
+      .click();
+}
 
 /** Search, opened with its key and asked. The keys work once the parts behind the first page are here. */
 export async function search(page: Page, words: string): Promise<void> {
