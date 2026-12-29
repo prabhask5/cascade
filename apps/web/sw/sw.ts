@@ -73,7 +73,7 @@ worker.addEventListener("fetch", (event) => {
         return kept ?? answer(request);
       }
       const cache = await caches.open(CACHE);
-      if (navigating && isDemo) return (await cache.match("/demo")) ?? answer(request);
+      if (navigating && isDemo) return demo(cache, request);
       // Past the sign-in page in front of the server. With no signal the app opens all the same.
       // To sign in it is asked too: whoever is signed in already is led on to the app.
       if (navigating && (url.pathname === "/signin" || (await cache.delete(DOOR)))) {
@@ -106,6 +106,18 @@ worker.addEventListener("fetch", (event) => {
 async function knock(cache: Cache): Promise<void> {
   const answer = await fetch("/sw.js", { redirect: "manual", cache: "no-store" }).catch(() => null);
   if (answer?.type === "opaqueredirect") await cache.put(DOOR, new Response());
+}
+
+/**
+ * The demo is always the newest there is: it has nothing that a change of editions could lose, and is
+ * looked at to see what is new. With no signal, or a slow one, it is the one that was kept.
+ */
+async function demo(cache: Cache, request: Request): Promise<Response> {
+  const kept = await cache.match("/demo");
+  if (!kept) return answer(request);
+  const late = new Promise<Response>((done) => setTimeout(done, 2500, kept));
+  const came = await Promise.race([answer(request), late]);
+  return came.ok ? came : kept;
 }
 
 async function answer(request: Request): Promise<Response> {

@@ -1,0 +1,65 @@
+/* ── asking first ── */
+.asking {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+.asking-shade {
+  position: absolute;
+  inset: 0;
+  background: rgba(11, 10, 26, 0.5);
+}
+.asking-shade > .foot {
+  background: color-mix(in srgb, #0b0a1a, var(--last, var(--sheet)));
+}
+.app:is([data-top="player"], [data-top="reader"]) .asking {
+  --last: var(--deep);
+}
+.asking-box {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: max(14px, calc(var(--bottom) - 14px));
+  padding: 10px 22px 28px;
+  border-radius: 28px;
+  background: var(--ground);
+  box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.27);
+  outline: none;
+}
+.asking-box::before {
+  content: "";
+  display: block;
+  width: 38px;
+  height: 4px;
+  margin: 0 auto 20px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 26%, transparent);
+}
+.asking-box h2 {
+  font-size: 21px;
+  line-height: 27px;
+  margin-bottom: 6px;
+  text-wrap: balance;
+}
+.asking-box p {
+  font-size: 15px;
+  line-height: 21px;
+  color: var(--soft);
+  margin-bottom: 20px;
+}
+@media (min-width: 900px) {
+  .asking-box {
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    top: 50%;
+    width: 440px;
+    translate: -50% -50%;
+    padding: 26px;
+    border-radius: 20px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.4);
+  }
+  .asking-box::before {
+    display: none;
+  }
+}

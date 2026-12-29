@@ -16,14 +16,17 @@ test.beforeAll(async ({ request, baseURL }) => {
     .createServer((asked, answer) => {
       const headers = { ...asked.headers };
       const worker = asked.url === "/sw.js";
-      if (worker) for (const name of ["if-none-match", "if-modified-since"]) delete headers[name];
-      if (worker) headers["accept-encoding"] = "identity";
+      const demo = asked.url === "/demo";
+      if (worker || demo) {
+        for (const name of ["if-none-match", "if-modified-since"]) delete headers[name];
+        headers["accept-encoding"] = "identity";
+      }
       const { method = "GET" } = asked;
       const behind = http.request(
         new URL(asked.url ?? "/", baseURL),
         { method, headers },
         (got) => {
-          if (!worker || !released) {
+          if (!(worker || demo) || !released) {
             // The server that has the new one says so with every answer.
             if (released) got.headers["cascade-build"] = "next";
             return void got.pipe(answer.writeHead(got.statusCode ?? 502, got.headers));
@@ -32,8 +35,15 @@ test.beforeAll(async ({ request, baseURL }) => {
           got.on("data", (part) => (body += part));
           got.on("end", () =>
             answer
-              .writeHead(200, { "content-type": "text/javascript", "cache-control": "no-cache" })
-              .end(body.replace(/cascade-v2[^-]*-/, "$&next-")),
+              .writeHead(200, {
+                "content-type": demo ? "text/html" : "text/javascript",
+                "cache-control": "no-cache",
+              })
+              .end(
+                demo
+                  ? body.replace("<head>", '<head><meta name="edition" content="next">')
+                  : body.replace(/cascade-v2[^-]*-/, "$&next-"),
+              ),
           );
         },
       );
@@ -120,5 +130,22 @@ test("and its button takes it at once", async ({ page, context }) => {
   await opensOffline(page);
   await context.setOffline(true);
   await page.reload();
+  await expect(page.locator(".card").first()).toBeVisible();
+});
+
+test("the demo is the newest at once: it is opened to see what is new", async ({ page }) => {
+  released = false;
+  await page.goto(`${at}/demo`);
+  const kept = () =>
+    page.evaluate(async () => {
+      const own = await navigator.serviceWorker.getRegistration("/demo");
+      return own?.active?.state === "activated" && navigator.serviceWorker.controller !== null;
+    });
+  await expect.poll(kept, { timeout: 30_000 }).toBe(true);
+  const next = page.locator('meta[name="edition"]');
+  await expect(next).toHaveCount(0);
+  released = true;
+  await page.reload();
+  await expect(next).toHaveCount(1);
   await expect(page.locator(".card").first()).toBeVisible();
 });

@@ -159,20 +159,6 @@
   outline: 3px solid var(--deep);
   outline-offset: 2px;
 }
-.key {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  width: 100%;
-  min-height: 54px;
-  padding: 8px 12px;
-  border-radius: 18px;
-  background: var(--sheet);
-  color: var(--ink);
-  font: 600 15.5px/1.15 var(--font-ui);
-  box-shadow: 0 1px 2px rgba(37, 36, 63, 0.05);
-}
 .key.main {
   background: var(--deep);
   color: var(--on-deep);
@@ -340,70 +326,12 @@
   text-align: right;
   overflow-wrap: anywhere;
 }
-
-/* ── asking first ── */
-.asking {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-}
-.asking-shade {
-  position: absolute;
-  inset: 0;
-  background: rgba(11, 10, 26, 0.5);
-}
-.asking-box {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: max(8px, calc(var(--bottom) - 14px));
-  padding: 10px 22px 28px;
-  border-radius: 28px;
-  background: var(--ground);
-  box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.27);
-  outline: none;
-}
-.asking-box::before {
-  content: "";
-  display: block;
-  width: 38px;
-  height: 4px;
-  margin: 0 auto 20px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--ink) 26%, transparent);
-}
-.asking-box h2 {
-  font-size: 21px;
-  line-height: 27px;
-  margin-bottom: 6px;
-  text-wrap: balance;
-}
-.asking-box p {
-  font-size: 15px;
-  line-height: 21px;
-  color: var(--soft);
-  margin-bottom: 20px;
-}
 @media (min-width: 900px) {
   .set h1 {
     font-size: 36px;
   }
   .set-back {
     margin-top: 34px;
-  }
-  .asking-box {
-    left: 50%;
-    right: auto;
-    bottom: auto;
-    top: 50%;
-    width: 440px;
-    translate: -50% -50%;
-    padding: 26px;
-    border-radius: 20px;
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.4);
-  }
-  .asking-box::before {
-    display: none;
   }
 }
 @media (hover: hover) {

@@ -253,30 +253,34 @@ describe("the live stream", () => {
 });
 
 describe("who is let in", () => {
+  /** A path with something in its gaps that is not there. */
+  const at = (path: string) =>
+    `/api/v1${path.replace("{number}", "99999").replace(/\{\w+\}/g, randomUUID())}`;
+  const body = (method: string) => (method === "POST" || method === "PATCH" ? {} : undefined);
   it("nobody gets at anything of the owner's without a token, or with a wrong one", async () => {
-    const closed = ROUTES.filter((r) => r.method === "GET" && /owner|cookie/.test(r.auth));
-    expect(closed.length).toBeGreaterThan(20);
-    for (const { path } of closed) {
-      const at = `/api/v1${path.replace("{number}", "1").replace(/\{\w+\}/g, randomUUID())}`;
-      expect((await ask("GET", at, undefined, null)).status, path).toBe(401);
+    // (Whoever is not signed in can sign out: there is nothing to it.)
+    const closed = ROUTES.filter(
+      (r) => /owner|cookie|session/.test(r.auth) && r.path !== "/auth/logout",
+    );
+    expect(closed.length).toBeGreaterThan(40);
+    for (const { method, path } of closed) {
+      const answer = await ask(method, at(path), body(method), null);
+      expect(answer.status, `${method} ${path}`).toBe(401);
+      const { error } = (await answer.json()) as { error: { code: string; message: string } };
+      expect(error, `${method} ${path}`).toMatchObject({ code: "unauthorized" });
+      expect(error.message, `${method} ${path}`).toMatch(/\w \w.*\.$/);
     }
     // Once: whoever tries many is kept out for a while.
     expect((await ask("GET", "/api/v1/export", undefined, "cr_no-such-token")).status).toBe(401);
-    expect((await ask("PATCH", "/api/v1/settings", {}, null)).status).toBe(401);
   });
   it("a token gets at nothing that would let whoever found it get further", async () => {
-    // Each would be refused for what it says, too, if a token were let in: nothing can happen here.
-    for (const [method, path] of [
-      ["POST", "/tokens"],
-      ["DELETE", `/tokens/${randomUUID()}`],
-      ["POST", "/auth/passcode/change"],
-      ["POST", "/setup/sources"],
-      ["GET", "/setup/connection"],
-    ] as const)
-      expect(
-        (await ask(method, `/api/v1${path}`, method === "GET" ? undefined : {})).status,
-        path,
-      ).toBe(403);
+    // (The one that signs everything out is not tried: that could not be taken back.)
+    const further = ROUTES.filter(
+      (r) => r.auth === "session" && !/logout-everywhere$/.test(r.path),
+    );
+    expect(further.length).toBeGreaterThan(8);
+    for (const { method, path } of further)
+      expect((await ask(method, at(path), body(method))).status, `${method} ${path}`).toBe(403);
   });
   it("setup is over: nobody can begin it again", async () => {
     for (const path of ["connect", "migrate"])
@@ -286,7 +290,13 @@ describe("who is let in", () => {
     const answer = await ask("PATCH", "/api/v1/settings", { text_size: 900 });
     expect(answer.status).toBe(400);
     expect(((await answer.json()) as { error: { code: string } }).error.code).toMatch(/^\w+$/);
-    expect((await ask("GET", `/api/v1/items/${randomUUID()}`)).status).toBe(404);
+    // Something that is no object at all, to everything that takes one.
+    for (const { method, path } of ROUTES.filter((r) => r.auth === "owner" && r.request)) {
+      const no = await ask(method, at(path), "nonsense");
+      expect(no.status, `${method} ${path}`).toBe(400);
+    }
+    for (const path of ["/items/{id}", "/episodes/{number}", "/nothing-of-that-name"])
+      expect((await ask("GET", at(path))).status, path).toBe(404);
   });
 });
 

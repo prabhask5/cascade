@@ -35,7 +35,7 @@ A `client` is answered with `access_token`, `expires_at` (epoch seconds) and `re
 GET /api/v1/sync?after=0&limit=500
 ```
 
-Every row carries a number that only grows. Keep the `seq` of each answer and ask from there next time; go on while `more` is true. The first answer to `after=0` has `total`, how many rows there are in all. Tables that did not change are absent. Rows replace the ones you have with the same id. Nothing is ever deleted from the feed: a story that is finished or removed says so in `state`.
+Every row carries a number that only grows. Keep the `seq` of each answer and ask from there next time; go on while `more` is true. The first answer to `after=0` has `total`, how many stories and episodes there are in all (its few sources and places heard are not counted). Tables that did not change are absent. Rows replace the ones you have with the same id. Nothing is ever deleted from the feed: a story that is finished or removed says so in `state`.
 
 | `state`    | Where it is shown    |
 | ---------- | -------------------- |

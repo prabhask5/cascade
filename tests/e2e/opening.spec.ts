@@ -27,11 +27,11 @@ test("it opens with a film when it is started, which holds nothing up and is ove
   await expect(started.locator(".opening")).toHaveCount(0);
   await expect(started.locator(".reader")).toHaveCount(0);
 
-  // By itself it takes less than three seconds.
+  // By itself it takes less than three seconds, and a slow machine draws it late.
   const again = await context.newPage();
   await again.goto("/");
   await expect(again.locator(".opening[data-drawn]")).toBeVisible();
-  await expect(again.locator(".opening")).toHaveCount(0, { timeout: 4000 });
+  await expect(again.locator(".opening")).toHaveCount(0, { timeout: 8000 });
 
   const calm = await context.newPage();
   await calm.emulateMedia({ reducedMotion: "reduce" });

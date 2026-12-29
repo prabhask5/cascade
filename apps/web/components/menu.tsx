@@ -81,6 +81,7 @@ export function Sheet({
           {children}
         </div>
       </div>
+      <i className="foot" aria-hidden />
     </div>
   );
 }

@@ -104,7 +104,7 @@ export class Player {
           // From this device it is the sound that stopped: its speaker went away, for one.
           trouble: /^(blob|demo):/.test(audio.src)
             ? "The sound stopped. Press play to go on."
-            : "It could not be played. Try again when there is signal.",
+            : "It could not be played. Try again with signal.",
         });
     });
     this.screen((m) => m.controls(this));

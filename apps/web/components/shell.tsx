@@ -124,6 +124,8 @@ function Screen() {
   const panel = layers.findLast((l) => l === "search" || isSet(l));
   const asked = useView((v) => v.asked !== null);
   const under = top === "reader" || top === "player";
+  // It takes Safari a moment to follow, so that is told as they begin to leave.
+  const deep = useView((v) => under && !v.leaving);
   // A tab is made when it is first wanted, and then stays as it was left.
   const [made, setMade] = useState<readonly Tab[]>(["browse"]);
   useEffect(() => setMade((m) => [...m, tab]), [tab]);
@@ -163,7 +165,6 @@ function Screen() {
         </div>
       </div>
       <div className="scrim" aria-hidden />
-      <i className="foot" aria-hidden />
       {layers.includes("reader") && (
         <Layer id="reader" on={top === "reader"}>
           <Reader />
@@ -174,6 +175,9 @@ function Screen() {
           <PlayerSheet />
         </Layer>
       )}
+      {/* Over them: Safari finds nothing where a page lies on it. And another one for each colour, which
+          it looks at again. */}
+      <i key={deep ? "deep" : "sheet"} className="foot" data-deep={deep || undefined} aria-hidden />
       <div className="desk-strip" inert={top === "player"}>
         <Suspense>
           <DeskPlayer openPlayer={() => open(app, "player")} />

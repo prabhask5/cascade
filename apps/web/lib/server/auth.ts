@@ -639,7 +639,7 @@ export async function authenticate(req: NextRequest): Promise<Caller> {
       .eq("user_id", config.ownerUserId)
       .is("revoked_at", null)
       .maybeSingle();
-    if (!data) return refuse("That API token is not known, or was revoked.");
+    if (!data) return refuse("That API token is not known, or was stopped.");
     const last = data.last_used_at ? Date.parse(data.last_used_at as string) : 0;
     if (Date.now() - last > 60_000)
       await admin

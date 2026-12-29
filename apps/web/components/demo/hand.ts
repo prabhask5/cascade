@@ -202,12 +202,12 @@ export async function sight(target: Target): Promise<void> {
         await slide(box, a.left + a.width / 2 - (b.left + b.width / 2), "x");
     }
     if (!/auto|scroll/.test(overflowY) || box.scrollHeight <= box.clientHeight + 2) continue;
-    // Under the head that sticks, and over the bar, a message, and the keyboard.
+    // Under the head that sticks, and over the bar, the foot of a page, a message, and the keyboard.
     const stick = box.querySelector(".stick")?.getBoundingClientRect();
     const top = el.closest(".stick, .head")
       ? b.top
       : Math.max(b.top, stick ? stick.bottom : b.top + 70) + 8;
-    const over = [".mini[data-on]", ".message", ".demo-board"].flatMap((name) =>
+    const over = [".mini[data-on]", ".reader-foot > *", ".message", ".demo-board"].flatMap((name) =>
       [...document.querySelectorAll(name)].map((e) => e.getBoundingClientRect().top),
     );
     const foot =

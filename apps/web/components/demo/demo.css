@@ -31,6 +31,10 @@
   :root:has(.set-back) .demo-sign {
     translate: calc(-50% + max(0px, 222px - var(--at)));
   }
+  /* The player has a wider button at the right. */
+  :root:has(.player) .demo-sign {
+    translate: calc(-50% - max(0px, var(--at) - 162px));
+  }
 }
 .demo-sign .show {
   height: 44px;
@@ -192,12 +196,13 @@
   animation: demo-card 200ms ease-out;
 }
 .demo-card[data-gone] {
-  animation: demo-card-gone 220ms ease-in both;
+  opacity: 0;
+  animation: demo-card-gone 220ms ease-in;
   pointer-events: none;
 }
 @keyframes demo-card-gone {
-  to {
-    opacity: 0;
+  from {
+    opacity: 1;
   }
 }
 @keyframes demo-card {
@@ -314,11 +319,12 @@
   animation: demo-board 360ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .demo-board[data-down] {
-  animation: demo-board-down 300ms cubic-bezier(0.4, 0, 1, 1) both;
+  transform: translateY(100%);
+  animation: demo-board-down 300ms cubic-bezier(0.4, 0, 1, 1);
 }
 @keyframes demo-board-down {
-  to {
-    transform: translateY(100%);
+  from {
+    transform: none;
   }
 }
 @keyframes demo-board {

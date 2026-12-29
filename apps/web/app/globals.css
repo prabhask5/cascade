@@ -370,16 +370,29 @@ img {
   height: 12px;
   background: var(--sheet);
   pointer-events: none;
+  /* Over a page that lies on the tabs, and under a menu. */
+  z-index: 2;
 }
 .code > .foot {
   background: var(--ground);
 }
-.app:is([data-top="player"], [data-top="reader"]) > .foot {
+.foot[data-deep] {
   background: var(--deep);
 }
+/* A menu has one of its own. */
+.app:has(.over) > .foot {
+  display: none;
+}
+.cascade > .foot {
+  background: var(--w4);
+}
+@media (min-height: 772px) {
+  .cascade > .foot {
+    background: var(--w5);
+  }
+}
 @media (min-width: 900px) {
-  .app > .foot,
-  .code > .foot {
+  .foot {
     display: none;
   }
 }
@@ -1941,7 +1954,6 @@ main {
   opacity: 0;
   transform: scale(0.4) rotate(40deg);
 }
-.player-says,
 .ask {
   display: flex;
   align-items: center;
@@ -1952,7 +1964,6 @@ main {
   color: var(--soft);
   flex: none;
 }
-.player-says button,
 .ask button {
   height: 44px;
   padding: 0 14px;
@@ -2019,7 +2030,7 @@ main {
 }
 .sheet > div {
   background: var(--sheet);
-  padding: 0 16px calc(var(--bottom) + 4px);
+  padding: 0 16px max(14px, calc(var(--bottom) + 4px));
   max-height: 74vh;
   overflow-y: auto;
 }
@@ -2548,6 +2559,8 @@ main {
 .cascade-boat {
   position: absolute;
   left: 0;
+  /* Where it is when nothing is to move. */
+  transform: translateX(var(--from));
   animation:
     fall 0.9s linear both,
     drift 9s 0.9s ease-out forwards;
@@ -3370,4 +3383,20 @@ main {
 }
 .reader-picture:has(.reader-copy) {
   overflow: visible;
+}
+
+/* ── a button with words on it ── also on the page to sign in, which has none of the settings' styles ── */
+.key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 12px;
+  border-radius: 18px;
+  background: var(--sheet);
+  color: var(--ink);
+  font: 600 15.5px/1.15 var(--font-ui);
+  box-shadow: 0 1px 2px rgba(37, 36, 63, 0.05);
 }

@@ -200,9 +200,9 @@ export function Table({
           >
             <Bones colour={colour} height={art} width={grid.width} delay={i} />
             <span style={{ width: "52%", height: 9 }} />
-            <span style={{ width: "88%", height: 17, background: `var(--${colour})` }} />
-            <span style={{ width: "94%", height: 9 }} />
-            <span style={{ width: "70%", height: 9 }} />
+            <span style={{ width: "80%", height: 17, background: `var(--${colour})` }} />
+            <span style={{ width: "85%", height: 9 }} />
+            <span style={{ width: "64%", height: 9 }} />
           </div>
         );
       })}

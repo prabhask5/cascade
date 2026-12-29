@@ -64,6 +64,9 @@ export function Layers({ says, list }: { says: string; list: readonly Layer[] })
             </div>
           ))}
       </div>
+      {laid > 0 && (
+        <i className="foot" style={{ background: `var(--${list[0]?.colour})` }} aria-hidden />
+      )}
     </main>
   );
 }

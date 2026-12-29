@@ -189,9 +189,10 @@ export function PlayerSheet() {
             <Edge seed={9} parts={wide ? 3 : 2} height={wide ? 54 : 34} fill="var(--ground)" />
             <div>
               <h1>{episode.title}</h1>
-              <p className="from">
-                This American Life, episode {episode.number}
-                {wide && episode.aired && `. ${aired(episode.aired)}`}
+              {/* What is wrong takes its place, so that nothing under it moves. */}
+              <p className="from" aria-live="polite">
+                {trouble ||
+                  `This American Life, episode ${episode.number}${wide && episode.aired ? `. ${aired(episode.aired)}` : ""}`}
               </p>
               <LargeRiver
                 {...(wide ? WIDE : TALL)}
@@ -223,11 +224,6 @@ export function PlayerSheet() {
                     {clock(ask.there)}
                   </button>
                 </div>
-              )}
-              {trouble && (
-                <p className="player-says" role="status">
-                  {trouble}
-                </p>
               )}
               {parts.length > 0 && (
                 <div className="acts" data-many={parts.length > 5 || undefined}>

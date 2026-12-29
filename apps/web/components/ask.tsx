@@ -5,6 +5,7 @@ import type { Asked } from "@/lib/client/app";
 import { useApp, useView } from "@/lib/client/go";
 import { EASE, move, over } from "@/lib/motion";
 import "./settings/set.css";
+import "./ask.css";
 import { isWide } from "./table";
 
 export function Ask() {
@@ -54,7 +55,10 @@ function Window({ question, about, verb, answer }: Asked) {
   };
   return (
     <div className="asking">
-      <div className="asking-shade" ref={shade} onClick={() => void leave(false)} />
+      <div className="asking-shade" ref={shade} onClick={() => void leave(false)}>
+        {/* What is under the page is as dark. */}
+        <i className="foot" aria-hidden />
+      </div>
       <div
         className="asking-box"
         role="alertdialog"

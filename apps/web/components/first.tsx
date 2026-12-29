@@ -95,6 +95,7 @@ function Cascade({
         top={760}
         className="cut"
       />
+      <i className="foot" aria-hidden />
       <h1>Cascade</h1>
       <p key={says} role="status">
         {says}
