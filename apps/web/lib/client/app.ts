@@ -1,27 +1,45 @@
 // The app, apart from how it looks: what is on the device, what is on the screen, and
 // everything that can be done. The screens call this and draw what it says.
-import type {
-  Body,
-  CatalogueEntry,
-  Changes,
-  DealResponse,
-  Episode,
-  Item,
-  ItemKind,
-  Settings,
-} from "@cascade/shared/api";
-import { type NewNote, Store, Sync, type Transport } from "@cascade/local";
+import type { Body, CatalogueEntry, Changes, Episode, Item, Settings } from "@cascade/shared/api";
+import { type NewNote, type OnPage, Store, Sync, type Transport } from "@cascade/local";
+import type { Elsewhere } from "@cascade/local/elsewhere";
 import { again } from "./again";
-import { ask, call, currentSession, forgetSession, type Method, reach, Refused } from "./api";
-import { deviceName, home, isDemo, note, PICTURES, recall } from "./device";
+import { call, type Method, reach } from "./api";
+import { open } from "./go";
+import { deviceName, home, note, recall } from "./device";
 import { DownloadShelf, fileAddress } from "./downloads";
+import { hop } from "./hop";
 import { Live } from "./live";
 import { Player } from "./player";
+import type { Slip, Words } from "./messages";
 import { applyTheme } from "./theme";
-import { log, watch } from "./watch";
+import { watch } from "./watch";
 
 export type Tab = "browse" | "listen" | "saved";
-export type Layer = "reader" | "search" | "sources" | "connection" | "player";
+/** Settings, and the pages behind it. */
+export type SetLayer =
+  | "settings"
+  | "sources"
+  | "here"
+  | "looks"
+  | "passcode"
+  | "new-passcode"
+  | "devices"
+  | "tokens"
+  | "connection"
+  | "files"
+  | "about"
+  | "refused";
+export type Layer = "reader" | "search" | "player" | SetLayer;
+/** What cannot be undone, asked first. */
+export interface Question {
+  question: string;
+  /** What happens, in a line. */
+  about: string;
+  /** What the button says that does it: the verb itself. */
+  verb: string;
+}
+export type Asked = Question & { answer: (is: boolean) => void };
 export type Filter = "all" | "wiki" | "scp" | "tale" | "feed";
 export type Shelf = "saved" | "finished";
 export type Undo = () => void;
@@ -36,18 +54,17 @@ export interface View {
   shelf: Shelf;
   reading: { id: string | null; item: Item | null; entry: CatalogueEntry | null } | null;
   menu: { item: string } | { episode: number } | null;
-  /** With `act` its button does something else than undo, and it stays until it is answered. */
-  toast: { text: string; undo: Undo | null; act?: string; n: number } | null;
+  asked: Asked | null;
+  /** The address is of nothing: that is said in the place of a tab. */
+  lost: boolean;
+  /** What was last done on another device. */
+  news: Elsewhere | null;
+  /** What there is to say, the first of it on the page. */
+  slips: readonly Slip[];
   /** Whether the server can be reached. */
   signal: boolean;
-  strip:
-    | { kind: "off" }
-    | { kind: "on"; sent: number; fresh: number }
-    | { kind: "trouble"; text: string }
-    | null;
   dealing: boolean;
   /** Ids just put on the table by this device's asking: they are dealt in, not just there. */
-  signedOut: boolean;
   /** The first copy is still being fetched: 0 opening, 1 fetching, 2 ready. */
   first: 0 | 1 | 2 | null;
 }
@@ -77,11 +94,18 @@ const real: Backend = {
 };
 
 const pictures = () => again(() => import("./pictures"));
+/** Realtime may miss one: the open app asks besides. */
+const ASK_EVERY = 30_000;
+/** Out of sight for this long, it lets go of the stream. */
+const LET_GO = 30_000;
 /** New things are dealt when the app is opened, this long after the last time. */
 const DEAL_AFTER = 4 * 36e5;
 
 export class App {
-  store = new Store();
+  store = new Store({
+    onPage: (...all) => this.came(...all),
+    onRefused: () => void this.tell((w) => w.refused(() => open(this, "refused"))),
+  });
   view = new Live<View>({
     tab: "browse",
     layers: [],
@@ -91,11 +115,12 @@ export class App {
     shelf: "saved",
     reading: null,
     menu: null,
-    toast: null,
+    asked: null,
+    news: null,
+    lost: false,
+    slips: [],
     signal: true,
-    strip: null,
     dealing: false,
-    signedOut: false,
     first: null,
   });
   sync!: Sync;
@@ -103,9 +128,6 @@ export class App {
   shelf: DownloadShelf;
   backend: Backend;
   private stops: (() => void)[] = [];
-  private toasts = 0;
-  private toastTimer: ReturnType<typeof setTimeout> | undefined;
-  private stripTimer: ReturnType<typeof setTimeout> | undefined;
   private kickTimer: ReturnType<typeof setTimeout> | undefined;
   private reached: boolean | null = null;
   /** How often in a row the server was there and it did not go through. */
@@ -146,7 +168,7 @@ export class App {
     if (!recall("device", "")) note("device", Math.random().toString(36).slice(2, 5));
     this.sync = new Sync(this.store, this.backend.transport, {
       onTexts: (bodies) => this.keepPictures(bodies.map((b) => b.html)),
-      onAuth: () => this.view.set({ signedOut: true }),
+      onAuth: () => void this.tell((w) => w.signedOut(() => hop(home("signin")))),
       onRun: (run) => void this.heardFrom(run),
     });
     if (this.backend.demo) {
@@ -188,36 +210,55 @@ export class App {
     on(window, "online", () => void this.sync.kick());
     on(window, "offline", () => void this.missed());
     on(document, "visibilitychange", () => {
-      if (document.visibilityState === "visible") void this.arrive();
+      clearTimeout(this.leaving);
+      if (document.hidden) {
+        // Out of sight, nobody hears it.
+        this.leaving = setTimeout(() => this.deafen(), LET_GO);
+        return;
+      }
+      this.hear();
+      this.seen = false;
+      void this.arrive();
     });
-    void import("@cascade/local/realtime").then(({ listen }) => {
-      const access = async () => {
-        const s = await currentSession();
-        return {
-          url: s.supabase_url,
-          anonKey: s.anon_key,
-          token: s.access_token,
-          expiresAt: s.expires_at,
-        };
-      };
-      this.stops.push(
-        listen(access, () => document.visibilityState === "visible" && void this.sync.kick(), {
-          on: (on) => (watch.live = { ...watch.live, on }),
-          heard: (table, { state, kept, device }) => {
-            const at = Date.now();
-            watch.live = { on: true, heard: watch.live.heard + 1, last: at };
-            const path = `${table} ${kept && state === "later" ? "saved" : (state ?? "")} ${device ?? ""}`;
-            log({ at, method: "LIVE", path, status: null, ms: 0 });
-          },
-        }),
-      );
-    });
+    this.hear();
+    // A safety net: Realtime is a hint, and not a promise.
+    const asking = setInterval(() => !document.hidden && void this.sync.kick(), ASK_EVERY);
+    this.stops.push(() => (clearInterval(asking), this.deafen()));
     await this.arrive();
   }
   stop(): void {
     for (const stop of this.stops.splice(0)) stop();
     this.sync?.stop();
   }
+
+  private unhear: (() => void) | null = null;
+  private leaving: ReturnType<typeof setTimeout> | undefined;
+  /** Hears of changes as they happen, for as long as somebody looks. */
+  private hear(): void {
+    if (this.unhear) return;
+    let gone = false;
+    let stop = () => {};
+    this.unhear = () => ((gone = true), stop());
+    void again(() => import("./hear")).then(({ hear }) => {
+      if (!gone) stop = hear(() => !document.hidden && void this.sync.kick());
+    });
+  }
+  private deafen(): void {
+    this.unhear?.();
+    this.unhear = null;
+    watch.live = { ...watch.live, on: false };
+  }
+
+  /** It has caught up since it was last out of sight: what comes from now on is news. */
+  private seen = false;
+  /** This device has asked for new things: they are no news. */
+  mine = 0;
+  /** Something that was done on another device has come. */
+  private came: OnPage = (page, was, now) => {
+    if (!this.seen || document.hidden) return;
+    const mine = this.mine > 0;
+    void again(() => import("./news")).then((m) => m.news(this, page, was, now, mine));
+  };
 
   /** The app was opened, or came back to the front. */
   private async arrive(): Promise<void> {
@@ -245,13 +286,16 @@ export class App {
     if (!this.online() && (await reach()) === "no") return;
     const was = this.reached;
     this.reached = true;
-    this.misses = 0;
     this.view.set({ signal: true });
     this.sentAway += run.sent;
-    if (was === false) {
-      this.show({ kind: "on", sent: this.sentAway, fresh: run.fresh });
+    this.unsay("signed out");
+    if (was === false || this.misses > 1) {
+      const { sentAway } = this;
+      void this.tell((w) => w.back(sentAway));
       this.shelf.carryOn();
     }
+    this.misses = 0;
+    this.seen = true;
     this.sentAway = 0;
   }
   /** Something did not go through. That there is no signal is said when nothing answers at all. */
@@ -265,25 +309,29 @@ export class App {
     }
     if (answers === "no") {
       if (this.reached !== false) this.lost();
-    } else if (error && ++this.misses === 3)
-      this.show({
-        kind: "trouble",
-        text:
-          answers === "well" && error instanceof Error
-            ? error.message
-            : "It does not answer as it should. It is asked again by itself.",
-      });
+    } else if (error && ++this.misses === 2)
+      void this.tell((w) => w.server(() => void this.sync.kick()));
   }
   private lost(): void {
     this.reached = false;
     this.sentAway = 0;
     this.view.set({ signal: false });
-    this.show({ kind: "off" });
+    void this.tell((w) => w.lost(this));
   }
-  show(strip: View["strip"]): void {
-    clearTimeout(this.stripTimer);
-    this.view.set({ strip });
-    if (strip) this.stripTimer = setTimeout(() => this.view.set({ strip: null }), 6000);
+  // ── messages ─────────────────────────────────────────────────────────────
+  /** Says something, at once or when what is being said has been. The words come after the page. */
+  tell(say: (words: Words) => Slip): Promise<void> {
+    return again(() => import("./messages")).then(({ queued, words }) =>
+      this.view.set({ slips: queued(this.view.value.slips, say(words)) }),
+    );
+  }
+  unsay(about: string): void {
+    const { slips } = this.view.value;
+    if (slips.some((each) => each.about === about))
+      this.view.set({ slips: slips.filter((each) => each.about !== about) });
+  }
+  say(text: string, undo: Undo | null = null): void {
+    void this.tell((w) => (undo ? w.undo(text, undo) : w.said(text)));
   }
 
   private applied: Settings | null = null;
@@ -297,7 +345,7 @@ export class App {
   }
 
   // ── pictures ─────────────────────────────────────────────────────────────
-  private keepPictures(texts: string[]): void {
+  keepPictures(texts: string[]): void {
     if (!this.backend.demo) void pictures().then((m) => m.keepIn(this, texts));
   }
   /** The paper of everything on the table, and none of what has gone. */
@@ -313,15 +361,9 @@ export class App {
     if (this.sync) this.kickTimer = setTimeout(() => void this.sync.kick(), within);
   }
 
-  say(text: string, undo: Undo | null = null, act?: string): void {
-    clearTimeout(this.toastTimer);
-    this.view.set({ toast: { text, undo, ...(act && { act }), n: ++this.toasts }, strip: null });
-    if (!act) this.toastTimer = setTimeout(() => this.view.set({ toast: null }), 5000);
-  }
-  hush = (): void => {
-    clearTimeout(this.toastTimer);
-    this.view.set({ toast: null });
-  };
+  /** Asks in a window of its own, and answers whether to go on. */
+  ask = (question: Question): Promise<boolean> =>
+    new Promise((answer) => this.view.set({ asked: { ...question, answer } }));
 
   item = (id: string): Item | undefined =>
     this.store.snapshot.items.get(id) ??
@@ -330,7 +372,6 @@ export class App {
   /** Puts an item where it was. */
   private back(item: Item): Undo {
     return () => {
-      this.hush();
       this.act({ kind: "undo", item: item.id, state: item.state, kept: item.kept });
     };
   }
@@ -374,62 +415,15 @@ export class App {
     this.say("Back on the table", this.back(item));
   }
 
-  private asked = 0;
-  async deal({
-    count = 12,
-    below = false,
-    quiet = false,
-  }: { count?: number; below?: boolean; quiet?: boolean } = {}): Promise<void> {
-    if (this.view.value.dealing) return;
-    if (!this.view.value.signal && (quiet || !(await this.sync.kick()))) {
-      if (!quiet) this.show({ kind: "off" });
-      return;
-    }
-    const mine = ++this.asked;
-    const { filter, part } = this.view.value;
-    const kind: ItemKind | undefined =
-      filter === "all" ? undefined : filter === "scp" ? part : filter;
-    this.view.set({ dealing: true });
-    try {
-      const { dealt } = await this.backend.call<DealResponse>("POST", "/table/deal", {
-        count,
-        below,
-        ...(kind ? { kind } : {}),
-      });
-      note("dealt", Date.now());
-      await this.sync.kick();
-      // A run that was under way may have looked before the deal: it goes once more by itself.
-      if (dealt) this.keepArt();
-      else if (!quiet) this.say("Nothing new is ready yet. More is being fetched.");
-    } catch (error) {
-      if (!quiet)
-        this.say(
-          error instanceof Refused
-            ? error.message
-            : "The server was not reached. What you have is all here.",
-        );
-    } finally {
-      if (mine === this.asked) this.view.set({ dealing: false });
-    }
-  }
+  /** New things on the table: on top, or under what is there. */
+  deal = (what: { count?: number; below?: boolean; quiet?: boolean } = {}): Promise<void> =>
+    again(() => import("./deal")).then((m) => m.deal(this, what));
 
   /** Fetches something of the catalogue: with its text, and onto the table. */
-  async fetchEntry(key: string): Promise<{ item: Item; body: Body }> {
-    const got = await this.backend.call<{ item: Item; body: Body }>("POST", "/catalogue/fetch", {
-      key,
-    });
-    await this.store.keepTexts([got.body]);
-    void this.sync.kick();
-    return got;
-  }
-  async textOf(id: string): Promise<Body> {
-    const here = await this.store.text(id);
-    if (here) return here;
-    const { body } = await this.backend.call<{ body: Body }>("GET", `/items/${id}`);
-    await this.store.keepTexts([body]);
-    this.keepPictures([body.html]);
-    return body;
-  }
+  fetchEntry = (key: string): Promise<{ item: Item; body: Body }> =>
+    again(() => import("./deal")).then((m) => m.fetchEntry(this, key));
+  textOf = (id: string): Promise<Body> =>
+    again(() => import("./deal")).then((m) => m.textOf(this, id));
 
   settings(changes: Partial<Settings>): void {
     this.act({ kind: "settings", changes });
@@ -466,29 +460,6 @@ export class App {
     const full = await this.withActs(episode);
     if (this.player.live.value.episode?.number === number) this.player.live.set({ episode: full });
   }
-
-  async signOut(): Promise<void> {
-    // By its cookie, which goes with it: a token would only end the session.
-    await ask("POST", "/auth/logout").catch(() => {});
-    forgetSession();
-    this.stop();
-    this.store.close();
-    await forgetDevice();
-    location.assign(home("signin"));
-  }
-}
-
-/** Takes everything of the owner's off this device. */
-export async function forgetDevice(): Promise<void> {
-  // What is here is the owner's, and not the demo's to take.
-  if (isDemo()) return;
-  indexedDB.deleteDatabase("cascade");
-  if (typeof caches !== "undefined") await caches.delete(PICTURES);
-  for (const name of ["wants", "pinned", "dealt", "counts", "lock", "lock-seen"]) note(name, null);
-  await navigator.storage
-    ?.getDirectory?.()
-    .then((dir) => dir.removeEntry("episodes", { recursive: true }))
-    .catch(() => {});
 }
 
 const short = (title: string) => (title.length > 26 ? `${title.slice(0, 24).trimEnd()}…` : title);

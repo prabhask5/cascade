@@ -4,7 +4,7 @@ import { useMemo, useRef } from "react";
 import type { Shelf } from "@/lib/client/app";
 import { open, useApp, useStore, useView } from "@/lib/client/go";
 import type { Laid } from "@/lib/client/masonry";
-import { Block } from "./browse";
+import { Block } from "./block";
 import { isSaved } from "./card";
 import { Boat, Chips, Icon, Round } from "./paper";
 import { Table } from "./table";

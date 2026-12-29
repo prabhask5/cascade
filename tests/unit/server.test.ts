@@ -1,6 +1,7 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { readStoredConfig, updateStoredConfig } from "@web/lib/server/config";
 import { decryptJson, DecryptError, encryptJson } from "@web/lib/server/crypto";
 import {
   BASE_LOCK_MS,
@@ -12,7 +13,7 @@ import {
   recordFailure,
 } from "@web/lib/server/lockout";
 import { resetDataDirCache } from "@web/lib/server/paths";
-import { hashPin, isValidPin, safeEqual, verifyPin } from "@web/lib/server/pin";
+import { hashPasscode, isPasscode, safeEqual, verifyPasscode } from "@web/lib/server/passcode";
 import { rateLimit, resetRateLimits } from "@web/lib/server/rate-limit";
 import { normalizeSupabaseUrl } from "@web/lib/server/url";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -33,18 +34,42 @@ describe("the saved configuration", () => {
   });
 });
 
-describe("the PIN", () => {
+it("what was the PIN is the passcode, and opens the same server", async () => {
+  process.env.APP_SECRET = "s".repeat(32);
+  const pinHash = await hashPasscode("246810");
+  const before = {
+    setupCompletedAt: "2026-12-20T00:00:00Z",
+    pinHash,
+    pinShape: { kind: "digits", length: 6 },
+    pinVersion: 3,
+  };
+  writeFileSync(path.join(dir, "config.json"), JSON.stringify(encryptJson(before, "s".repeat(32))));
+  const now = readStoredConfig();
+  expect(now).toMatchObject({
+    setupCompletedAt: before.setupCompletedAt,
+    passcodeHash: pinHash,
+    passcodeShape: before.pinShape,
+    passcodeVersion: 3,
+    passkeys: [],
+  });
+  // Written once more, it is under its new names alone.
+  updateStoredConfig({ schemaVerified: true });
+  expect(Object.keys(readStoredConfig() ?? {}).filter((k) => k.startsWith("pin"))).toEqual([]);
+  expect(await verifyPasscode(readStoredConfig()?.passcodeHash ?? "", "246810")).toBe(true);
+});
+
+describe("the passcode", () => {
   it("is 6 to 12 digits", () => {
-    for (const good of ["246810", "123456789012"]) expect(isValidPin(good)).toBe(true);
+    for (const good of ["246810", "123456789012"]) expect(isPasscode(good)).toBe(true);
     for (const bad of ["12345", "1234567890123", "12345a", "", "１２３４５６"])
-      expect(isValidPin(bad)).toBe(false);
+      expect(isPasscode(bad)).toBe(false);
   });
   it("is kept only as a hash", async () => {
-    const hash = await hashPin("246810");
+    const hash = await hashPasscode("246810");
     expect(hash).not.toContain("246810");
-    expect(await verifyPin(hash, "246810")).toBe(true);
-    expect(await verifyPin(hash, "246811")).toBe(false);
-    expect(await verifyPin("not a hash", "246810")).toBe(false);
+    expect(await verifyPasscode(hash, "246810")).toBe(true);
+    expect(await verifyPasscode(hash, "246811")).toBe(false);
+    expect(await verifyPasscode("not a hash", "246810")).toBe(false);
     expect(safeEqual("abc", "abd")).toBe(false);
   });
   it("locks for longer each time it is wrong, and remembers through a restart", () => {

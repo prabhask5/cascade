@@ -1,17 +1,21 @@
 // Browse: many things at once, to pick from. Pulling down fetches new ones on top; the end of
 // the table fetches more under it.
-import type { CatalogueCounts, CatalogueEntry, Item } from "@cascade/shared/api";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Item } from "@cascade/shared/api";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { late } from "@/lib/client/again";
 import type { Filter } from "@/lib/client/app";
-import { note, recall } from "@/lib/client/device";
 import { open, useApp, useStore, useView } from "@/lib/client/go";
 import { COLOUR, type Laid } from "@/lib/client/masonry";
 import { useLive } from "@/lib/client/live";
-import { Boat, Chips, Icon, MiniRiver, Passing, Pause, Play, Round, Water } from "./paper";
+import { Chips, Icon, MiniRiver, Passing, Pause, Play, Round } from "./paper";
+import type { Library } from "./library";
 import { usePull } from "./pull";
 import { openItem } from "./reader-open";
 import { isWide, Table } from "./table";
 
+const Nothing = late(() => import("./block"), "Nothing");
+const LibraryHead = late(() => import("./library"), "LibraryHead");
+const NONE: Library = { entries: [], busy: false, more: () => {} };
 const FILTERS = [
   ["all", "All"],
   ["wiki", "Wikipedia"],
@@ -19,22 +23,6 @@ const FILTERS = [
   ["tale", "Tales"],
   ["feed", "Feeds"],
 ] as const;
-const PARTS = [
-  ["scp", "Pages"],
-  ["tale", "Tales"],
-  ["group", "Groups"],
-] as const;
-const MAIN_CLASSES = [
-  "Safe",
-  "Euclid",
-  "Keter",
-  "Thaumiel",
-  "Neutralized",
-  "Explained",
-  "Esoteric",
-  "Pending",
-];
-
 function HeadButtons() {
   const app = useApp();
   return (
@@ -42,7 +30,7 @@ function HeadButtons() {
       <Round label="Search" bg="var(--sheet)" onClick={() => open(app, "search")}>
         <Icon name="search" />
       </Round>
-      <Round label="Sources and settings" bg="var(--sheet)" onClick={() => open(app, "sources")}>
+      <Round label="Settings" bg="var(--sheet)" onClick={() => open(app, "settings")}>
         <Icon name="gear" />
       </Round>
     </div>
@@ -82,13 +70,14 @@ export function Browse() {
   const filled = useStore((s) => s.filled);
   // With nothing switched on, the shell asks for that instead.
   const chosen = useStore((s) => s.sources.length > 0);
-  const counts = useCounts();
   const top = useTop(scroller, items);
   const table = useMemo(
     () => onTable(items, filter, part, cls).filter((i) => i.dealt <= top),
     [items, filter, part, cls, top],
   );
-  const library = useLibrary(filter === "scp" ? part : null, cls);
+  // What the library has beside the table; under SCP alone.
+  const [found, setLibrary] = useState<Library>(NONE);
+  const library = filter === "scp" ? found : NONE;
   const cards = useMemo<Laid[]>(() => {
     const laid: Laid[] = table.map((item) => ({ key: item.id, item }));
     for (const entry of library.entries)
@@ -146,7 +135,6 @@ export function Browse() {
     const el = scroller.current;
     if (el && el.scrollTop > 60) el.scrollTo({ top: 60 });
   };
-  const classes = MAIN_CLASSES.filter((c) => counts?.scp?.classes[c]);
   return (
     <div className="page" ref={scroller} data-pulling={pull.active || undefined}>
       <header className="head">
@@ -157,28 +145,9 @@ export function Browse() {
         <Chips label="Show" items={FILTERS} on={filter} pick={pick} />
       </div>
       {filter === "scp" && (
-        <div className="second">
-          <div className="segments" role="group" aria-label="Kind">
-            {PARTS.map(([id, text]) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={part === id}
-                onClick={() => app.view.set({ part: id, cls: null })}
-              >
-                {text} <span>{counts?.[id]?.all.toLocaleString("en-US") ?? ""}</span>
-              </button>
-            ))}
-          </div>
-          {part === "scp" && (
-            <Chips
-              label="Class"
-              items={[["", "Any class"] as const, ...classes.map((c) => [c, c] as const)]}
-              on={cls ?? ""}
-              pick={(c) => app.view.set({ cls: c || null })}
-            />
-          )}
-        </div>
+        <Suspense>
+          <LibraryHead part={part} cls={cls} tell={setLibrary} />
+        </Suspense>
       )}
       <div className="under" data-lane={dealing || late || undefined}>
         <div className="lane">
@@ -197,7 +166,9 @@ export function Browse() {
             bones={late ? (isWide() ? 10 : 6) : 0}
           />
           {!wanting && !cards.length && first === null && chosen && (
-            <Nothing signal={signal} filter={filter} />
+            <Suspense>
+              <Nothing signal={signal} filter={filter} />
+            </Suspense>
           )}
           <div ref={end} className="end" />
           {cards.length > 0 && !dealing && filter !== "scp" && signal && (
@@ -252,73 +223,6 @@ function useTop(
   }, [scroller]);
   return top;
 }
-
-function Nothing({ signal, filter }: { signal: boolean; filter: Filter }) {
-  const app = useApp();
-  return (
-    <Block
-      colour="peri"
-      title="You have seen it all"
-      text={
-        signal
-          ? "New things are cut every hour."
-          : `Nothing ${filter === "all" ? "" : "of this kind "}is left on this device. More comes when there is signal.`
-      }
-      {...(signal && { act: "Fetch more now" })}
-      onAct={() => void app.deal({ count: 20 })}
-    >
-      <Boat scale={1.1} style={{ position: "absolute", left: "calc(50% + 35px)", top: 18 }} />
-    </Block>
-  );
-}
-
-/** A piece of paper that says what is wrong, or missing, and what can be done. */
-export function Block({
-  colour,
-  title,
-  text,
-  act,
-  onAct,
-  children,
-}: {
-  colour: string;
-  title: string;
-  text: string;
-  act?: string;
-  onAct?: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <section
-      className="block"
-      style={{ background: `color-mix(in srgb, var(--${colour}) 40%, var(--ground))` }}
-    >
-      {children}
-      <BlockWater colour={colour} />
-      <div>
-        <h2>{title}</h2>
-        <p>{text}</p>
-        {act && (
-          <button type="button" className="act" onClick={onAct}>
-            {act}
-          </button>
-        )}
-      </div>
-    </section>
-  );
-}
-const BlockWater = ({ colour }: { colour: string }) => (
-  <Water
-    period={195}
-    amplitude={8}
-    height={60}
-    width={900}
-    seconds={9}
-    top={58}
-    fill={`var(--${colour})`}
-    style={{ clipPath: "inset(0 0 26px 0)" }}
-  />
-);
 
 // ── carry on ───────────────────────────────────────────────────────────────
 /** What was begun: an episode, and stories, the latest first. */
@@ -404,6 +308,7 @@ function CarryOn() {
             key={key}
             className="carry-card"
             data-episode
+            data-number={e.number}
             style={{ background: "var(--but)" }}
           >
             <Round
@@ -441,79 +346,3 @@ function CarryOn() {
     </section>
   );
 }
-
-// ── the library, under the table ───────────────────────────────────────────
-function useCounts(): CatalogueCounts | null {
-  const app = useApp();
-  const signal = useView((v) => v.signal);
-  const wanted = useView((v) => v.filter === "scp");
-  const [counts, setCounts] = useState<CatalogueCounts | null>(null);
-  useEffect(() => setCounts((c) => c ?? recall<CatalogueCounts | null>("counts", null)), []);
-  useEffect(() => {
-    if (!wanted || !signal) return;
-    app.backend.call<{ counts: CatalogueCounts }>("GET", "/catalogue/counts").then(
-      ({ counts }) => {
-        setCounts(counts);
-        if (!app.backend.demo) note("counts", counts);
-      },
-      () => {},
-    );
-  }, [app, wanted, signal]);
-  return counts;
-}
-
-/** What the library has of one kind, by title, a page at a time. */
-function useLibrary(
-  kind: string | null,
-  cls: string | null,
-): { entries: CatalogueEntry[]; busy: boolean; more: () => void } {
-  const app = useApp();
-  const signal = useView((v) => v.signal);
-  const [state, setState] = useState<{ of: string; entries: CatalogueEntry[]; over: boolean }>({
-    of: "",
-    entries: [],
-    over: true,
-  });
-  const [busy, setBusy] = useState(false);
-  const under = useRef(false);
-  const of = kind ? `${kind}|${cls ?? ""}` : "";
-  const fetchMore = useCallback(
-    async (last: CatalogueEntry | undefined, before: CatalogueEntry[]) => {
-      if (under.current || !kind) return;
-      under.current = true;
-      setBusy(true);
-      try {
-        const q = new URLSearchParams({
-          kind,
-          limit: "40",
-          ...(cls ? { class: cls } : {}),
-          ...(last ? { after_title: last.title, after_key: last.key } : {}),
-        });
-        const { entries } = await app.backend.call<{ entries: CatalogueEntry[] }>(
-          "GET",
-          `/catalogue?${q}`,
-        );
-        const fresh = entries.filter((e) => e.state !== "finished" && e.state !== "removed");
-        setState({ of, entries: [...before, ...fresh], over: entries.length < 40 });
-      } catch {
-        setState((s) => ({ ...s, over: true }));
-      } finally {
-        under.current = false;
-        setBusy(false);
-      }
-    },
-    [app, kind, cls, of],
-  );
-  useEffect(() => {
-    if (!of) return;
-    setState({ of, entries: [], over: false });
-    if (signal) void fetchMore(undefined, []);
-  }, [of, signal, fetchMore]);
-  const now = state.of === of ? state : { of, entries: NONE, over: true };
-  const more = useCallback(() => {
-    if (!state.over && state.of === of && signal && state.entries.length)
-      void fetchMore(state.entries.at(-1), state.entries);
-  }, [state, of, signal, fetchMore]);
-  return { entries: now.entries, busy, more };
-}
-const NONE: CatalogueEntry[] = [];

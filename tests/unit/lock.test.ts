@@ -1,6 +1,6 @@
-// The lock of the app: when the device is locked, and how it counts wrong PINs.
+// The lock of the app: when the device is locked, and how it counts wrong passcodes.
 import vm from "node:vm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   countFailure,
   isLocked,
@@ -102,6 +102,24 @@ describe("when the app is locked", () => {
     }
   });
 
+  it("a device that signed out with no signal opens nothing, whatever its cookie would", () => {
+    store.set("cr-left", "true");
+    const replace = vi.fn();
+    const run = (pathname: string) =>
+      vm.runInNewContext(LOCK_SCRIPT, {
+        localStorage,
+        document: { documentElement: { dataset: {} } },
+        location: { pathname, replace },
+        Date,
+        JSON,
+        Number,
+      });
+    run("/signin");
+    expect(replace).not.toHaveBeenCalled();
+    run("/");
+    expect(replace).toHaveBeenCalledWith("/signin?left");
+  });
+
   it("the script leaves a page alone when there is nothing to read, or nothing readable", () => {
     for (const kept of [undefined, "{ not json", "null"]) {
       store.clear();
@@ -120,7 +138,7 @@ describe("when the app is locked", () => {
   });
 });
 
-describe("wrong PINs on the device", () => {
+describe("wrong passcodes on the device", () => {
   it("four are free, the fifth costs 30 seconds, then twice as long each time up to an hour", () => {
     expect([0, 4, 5, 6, 7, 12, 99].map(waitAfter)).toEqual([
       0, 0, 30_000, 60_000, 120_000, 3_600_000, 3_600_000,

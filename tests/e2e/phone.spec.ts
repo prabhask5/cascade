@@ -1,7 +1,7 @@
 // What the iPhone app is set up with: the server's address and an API token, and nothing else.
 import { type Changes, type Item, ROUTES } from "@cascade/shared/api";
 import type { APIRequestContext } from "@playwright/test";
-import { expect, PIN, setUp, test } from "./support/app.ts";
+import { expect, passcode, setUp, test } from "./support/app.ts";
 
 test.skip(
   ({ isMobile, browserName }) => isMobile || browserName !== "chromium",
@@ -18,8 +18,8 @@ test.beforeAll(async ({ request, baseURL }) => {
   base = baseURL as string;
   await setUp(request);
   const session = await (
-    await request.post("/api/v1/auth/pin", {
-      data: { pin: PIN, device: { name: "A browser", kind: "client" } },
+    await request.post("/api/v1/auth/passcode", {
+      data: { passcode: passcode, device: { name: "A browser", kind: "client" } },
     })
   ).json();
   owner = { Authorization: `Bearer ${session.access_token}` };
@@ -154,8 +154,8 @@ test("a token opens everything the phone needs, and nothing that is only the own
       ...(method === "GET" ? {} : { data: {} }),
     });
     const at = `${method} ${path}`;
-    // The PIN of setup is chosen once: after that nobody gets past it, whoever asks.
-    if (path === "/setup/pin") expect(answer.ok(), at).toBe(false);
+    // The passcode of setup is chosen once: after that nobody gets past it, whoever asks.
+    if (path === "/setup/passcode") expect(answer.ok(), at).toBe(false);
     else if (auth === "browser") expect(answer.status(), at).toBe(401);
     else if (auth === "session" || auth === "setup") expect(answer.status(), at).toBe(403);
     else expect([401, 403, 500], at).not.toContain(answer.status());
@@ -172,11 +172,12 @@ test("a token opens everything the phone needs, and nothing that is only the own
   expect((await request.get("/api/v1/tokens", { headers: owner })).ok()).toBe(true);
 });
 
-test("a token that is revoked ends the stream, and opens nothing more", async ({ request }) => {
-  test.setTimeout(90_000);
+test("a token that is stopped ends the stream at once, and opens nothing more", async ({
+  request,
+}) => {
   const phone = await listen();
   await ready(phone);
   expect((await request.delete(`/api/v1/tokens/${id}`, { headers: owner })).ok()).toBe(true);
-  await expect.poll(() => phone.state.over, { timeout: 60_000 }).toBe(true);
+  await expect.poll(() => phone.state.over, { timeout: 1000 }).toBe(true);
   expect((await listen()).response.status).toBe(401);
 });

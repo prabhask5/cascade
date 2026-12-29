@@ -12,10 +12,9 @@ import type {
 } from "@cascade/shared/api";
 import { DEFAULTS } from "@cascade/local";
 import { ask, type Method } from "./api";
-import { home, recall } from "./device";
+import { recall } from "./device";
 import { App, type Backend } from "./app";
 import { world } from "./demo-server";
-import { hop } from "./hop";
 
 export const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 export type Sample = [
@@ -277,7 +276,7 @@ export interface Begin {
   sources?: Source[];
 }
 /** What the pretend server says to the app itself. A scene of the guide changes it. */
-export const table = {
+const table = {
   deals: "well" as "well" | "nothing" | "no answer",
   /** How a text that is not on the device comes. */
   text: "slowly" as "slowly" | "never" | "not here",
@@ -286,7 +285,6 @@ export const table = {
   /** What the app begins with comes now. */
   come: () => {},
 };
-export const DEMO_SOURCES = (): Source[] => SOURCES;
 
 export function demoApp(begin: Begin = {}): App {
   Object.assign(table, {
@@ -507,11 +505,6 @@ export function demoApp(begin: Begin = {}): App {
     const all = new Map(shelf.live.value.all);
     all.delete(number);
     shelf.live.set({ all });
-  };
-  app.signOut = () => {
-    app?.stop();
-    hop(home("signin"));
-    return Promise.resolve();
   };
   if (begin.first) {
     view.set({ first: 0 });

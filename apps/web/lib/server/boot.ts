@@ -1,4 +1,4 @@
-import { applyPinReset, getConfig } from "./config";
+import { applyPasscodeReset, getConfig } from "./config";
 import { startJobs } from "./jobs";
 import { migrate } from "./setup";
 
@@ -11,13 +11,16 @@ export async function boot(): Promise<void> {
   if (globalThis.__cascadeBooted) return;
   globalThis.__cascadeBooted = true;
   try {
-    if (applyPinReset()) {
+    if (applyPasscodeReset()) {
       console.info(
-        "[boot] RESET_PIN is set: the pin was cleared. Open the app to choose a new one, then remove RESET_PIN.",
+        "[boot] RESET_PASSCODE is set: the passcode was cleared. Open the app to choose a new one, then remove RESET_PASSCODE.",
       );
     }
   } catch (err) {
-    console.error("[boot] could not apply RESET_PIN:", err instanceof Error ? err.message : err);
+    console.error(
+      "[boot] could not apply RESET_PASSCODE:",
+      err instanceof Error ? err.message : err,
+    );
   }
   // Beside the server starting, not before it: a slow database must not hold up the health check.
   void migrateOnBoot();

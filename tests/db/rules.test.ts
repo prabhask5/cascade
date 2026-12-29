@@ -232,7 +232,8 @@ describe.skipIf(!available)("in Postgres", () => {
       await admin("delete from public.cr_listens where user_id = $1", [owner]);
       let mine: Item = (await pull(owner)).items!.find((i) => i.id === id)!;
       let heard: Listen = unheard(904);
-      const notes = Array.from({ length: 14 }, () => {
+      const notes: Note[] = [];
+      while (notes.length < 14) {
         // Some arrive late: said before others that were sent earlier.
         const at = new Date(Date.UTC(2026, 11, 1) + Math.floor(next() * 40) * 60_000).toISOString();
         const kind = pick([
@@ -249,25 +250,33 @@ describe.skipIf(!available)("in Postgres", () => {
           "list",
         ] as const);
         const second = Math.floor(next() * 3000);
-        return note({
+        const said = note({
           kind,
           at,
           ...(["listen", "heard", "list"].includes(kind) ? { number: 904 } : { item: id }),
           ...(kind === "place" ? { place: Math.round(next() * 100) / 100 } : {}),
           ...(kind === "keep" ? { kept: next() < 0.5 } : {}),
           ...(kind === "undo" ? { state: pick(["table", "later", "open"]) } : {}),
-          ...(kind === "listen" ? { second, duration: 3180, device: "x" } : {}),
+          // Two devices: one of them knows, now and then, what the other has said.
+          ...(kind === "listen"
+            ? {
+                second,
+                duration: 3180,
+                device: pick(["x", "y"]),
+                ...(next() < 0.5 ? { base: heard.at } : {}),
+              }
+            : {}),
           ...(kind === "heard" ? { heard: next() < 0.6 } : {}),
           ...(kind === "list" ? { on: next() < 0.5, order: 3 } : {}),
         });
-      });
+        notes.push(said);
+        if ("item" in said) mine = applyToItem(mine, said);
+        else if ("number" in said) heard = applyToListen(heard, said);
+      }
       await admin(
         "insert into public.cr_episodes (user_id, number, title, url) values ($1, 904, 'x', 'https://example.com/') on conflict do nothing",
         [owner],
       );
-      for (const n of notes)
-        if ("item" in n) mine = applyToItem(mine, n);
-        else if ("number" in n) heard = applyToListen(heard, n);
       await apply(owner, ...notes);
       const said = await pull(owner);
       const theirs = said.items!.find((i) => i.id === id)!;
@@ -295,6 +304,38 @@ describe.skipIf(!available)("in Postgres", () => {
           on: heard.on_list,
         });
     }
+  });
+
+  it("of two places in an episode the furthest stays, and whoever knew of it may go back", async () => {
+    await admin(
+      "insert into public.cr_episodes (user_id, number, title, url) values ($1, 904, 'x', 'https://example.com/') on conflict do nothing",
+      [owner],
+    );
+    const say = (device: string, second: number, minute: number, base?: string) =>
+      apply(
+        owner,
+        note({
+          kind: "listen",
+          number: 904,
+          second,
+          device,
+          at: new Date(Date.UTC(2026, 11, 1, 8, minute)).toISOString(),
+          ...(base ? { base } : {}),
+        }),
+      );
+    const place = async () => (await pull(owner)).listens?.find((l) => l.number === 904) as Listen;
+    await say("iPad", 1800, 10);
+    // The phone was underground, and knew nothing of it: it is told of later, and is not as far.
+    await say("iPhone", 900, 30);
+    expect(await place()).toMatchObject({ second: 1800, device: "iPad" });
+    // Further, though it was said before: it is right all the same.
+    await say("iPhone", 2400, 5);
+    expect(await place()).toMatchObject({ second: 2400, device: "iPhone" });
+    // Whoever has seen where it is may go back, and so may the device the place is from.
+    await say("iPad", 60, 40, (await place()).at);
+    expect(await place()).toMatchObject({ second: 60, furthest: 2400, device: "iPad" });
+    await say("iPad", 30, 41);
+    expect(await place()).toMatchObject({ second: 30, device: "iPad" });
   });
 
   it("the lock is off until it is switched on, and can be switched off again", async () => {

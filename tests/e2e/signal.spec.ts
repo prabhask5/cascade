@@ -1,6 +1,6 @@
 // "No signal" is said when nothing answers, and at no other time.
 import type { Page } from "@playwright/test";
-import { expect, holds, setUp, signIn, test } from "./support/app.ts";
+import { away, card, expect, holds, setUp, signIn, test } from "./support/app.ts";
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(150_000);
@@ -9,15 +9,15 @@ test.beforeAll(async ({ request }) => {
 // WebKit asks through the service worker, where a test cannot answer in the server's place.
 test.use({ serviceWorkers: "block" });
 
-const none = (page: Page) => page.getByText("No signal", { exact: true });
+const none = (page: Page) => page.getByText("No signal.");
 /** Writes down whether it was ever said, however briefly. */
 const listen = (page: Page) =>
   page.addInitScript(() => {
     const id = setInterval(() => {
-      const kind = (
-        window as unknown as { cascade?: { view: { value: { strip: { kind: string } | null } } } }
-      ).cascade?.view.value.strip?.kind;
-      if (kind) (window as unknown as { said?: string }).said = kind;
+      const { slips } = (
+        window as unknown as { cascade?: { view: { value: { slips: { text: string }[] } } } }
+      ).cascade?.view.value ?? { slips: [] };
+      if (slips[0]) (window as unknown as { said?: string }).said = slips[0].text;
     }, 20);
     addEventListener("pagehide", () => clearInterval(id));
   });
@@ -67,10 +67,14 @@ test("a server that has trouble is named, and not taken for no signal", async ({
     }),
   );
   await page.reload();
-  await expect(page.getByText("The server has trouble")).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText(/Could not reach Supabase\./)).toBeVisible();
+  await expect(page.getByText("Your server isn’t answering.")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Nothing is lost. It keeps trying.")).toBeVisible();
   await expect(none(page)).toHaveCount(0);
   await expect(page.locator(".card").first()).toBeVisible();
+  // It stays as long as it is so; and what is asked for at once is answered at once.
+  await page.unroute("**/api/v1/sync?*");
+  await page.getByRole("button", { name: "Try now" }).click();
+  await expect(page.getByText("Back online.")).toBeVisible();
 });
 
 test("when nothing answers it is said, and so is that it is back", async ({ page }) => {
@@ -80,5 +84,51 @@ test("when nothing answers it is said, and so is that it is back", async ({ page
   await expect(none(page)).toBeVisible({ timeout: 15_000 });
   await page.unroute("**/api/v1/**");
   await page.evaluate(() => dispatchEvent(new Event("online")));
-  await expect(page.getByText("Back online")).toBeVisible();
+  await expect(page.getByText("Back online.")).toBeVisible();
+});
+
+test("a change that the server refuses is kept, and can be tried again or let go", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.route("**/api/v1/notes", async (route) => {
+    const { notes } = route.request().postDataJSON() as { notes: { id: string }[] };
+    await route.fulfill({
+      json: {
+        results: notes.map(({ id }) => ({ id, status: "refused", message: "The table is full." })),
+      },
+    });
+  });
+  const title = (await holds(page)).table[0] as string;
+  await away(page, title);
+  const word = page.locator(".message").filter({ hasText: "A change was not taken." });
+  await expect(word).toContainText("It is kept here.", { timeout: 15_000 });
+  await word.getByRole("button", { name: "Look" }).click();
+  const list = page.getByRole("dialog", { name: "Not taken" });
+  await expect(list.locator(".row")).toContainText([title]);
+  await expect(list.locator(".row")).toContainText(["The table is full."]);
+  await page.unroute("**/api/v1/notes");
+  await list.getByRole("button", { name: "Try again" }).click();
+  await expect(list.locator(".row")).toHaveCount(0);
+  await expect.poll(async () => (await holds(page)).waiting).toBe(0);
+  await expect(card(page, title)).toHaveCount(0);
+});
+
+test("a session that ended leaves everything to read, and what is done waits for the next", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.route("**/api/v1/auth/session", (r) =>
+    r.fulfill({
+      status: 401,
+      json: { error: { code: "unauthorized", message: "The session has ended." } },
+    }),
+  );
+  await page.reload();
+  const word = page.locator(".message").filter({ hasText: "You are signed out." });
+  await expect(word).toBeVisible({ timeout: 15_000 });
+  await expect(word).toContainText("Sign in to go on.");
+  await away(page, (await holds(page)).table[0] as string);
+  await expect(word).toContainText("Sign in to send 1 thing.", { timeout: 15_000 });
+  await expect(word.getByRole("button", { name: "Sign in" })).toBeVisible();
 });

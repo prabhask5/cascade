@@ -40,20 +40,19 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("the live stream", () => {
-  it("says ready only when Supabase is heard, and then what is newest", async () => {
+  it("says at once that it is ready, and misses nothing until Supabase is heard", async () => {
     const one = await phone(made());
-    await pass(1000);
-    expect(events(one.heard)).toEqual([]);
+    await pass(0);
+    expect(events(one.heard)).toEqual(['event: ready\ndata: {"seq":10}']);
     seq = 12;
     speak.connected(true);
-    await pass(10);
-    expect(events(one.heard)).toEqual(['event: ready\ndata: {"seq":12}']);
+    await pass(60);
+    expect(events(one.heard).at(-1)).toBe('event: change\ndata: {"seq":12}');
     one.leave();
   });
-  it("is ready without Realtime too, and still tells of what changes", async () => {
+  it("tells of what changes without Realtime too", async () => {
     const one = await phone(made());
-    await pass(4100);
-    expect(events(one.heard)).toHaveLength(1);
+    await pass(0);
     seq = 11;
     await pass(3100);
     expect(events(one.heard).at(-1)).toBe('event: change\ndata: {"seq":11}');
@@ -117,6 +116,17 @@ describe("the live stream", () => {
     await pass(20_100);
     expect(one.state.over).toBe(true);
     expect(hub.listeners.size).toBe(0);
+  });
+  it("ends at once for whoever was shut out, and for nobody else", async () => {
+    let good = true;
+    const hub = made();
+    const one = await phone(hub, () => Promise.resolve(good));
+    const other = await phone(hub);
+    good = false;
+    hub.askAgain();
+    await pass(0);
+    expect([one.state.over, other.state.over]).toEqual([true, false]);
+    other.leave();
   });
   it("holds only so many, and lets all go when the server stops", async () => {
     const hub = made();

@@ -25,6 +25,8 @@ export function proxy(req: NextRequest) {
     res.headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type, Range");
     res.headers.set("Access-Control-Expose-Headers", "Content-Range, Retry-After");
     res.headers.set("Access-Control-Max-Age", "600");
+    // An app that is open the whole time learns from it that the server is another one now.
+    res.headers.set("Cascade-Build", process.env.CASCADE_BUILD ?? "");
     return withPolicy(res);
   }
   return withPolicy(route(req));
@@ -57,7 +59,12 @@ function route(req: NextRequest): NextResponse {
   const signedIn = req.cookies.has(AUTH_COOKIE);
   // Setup's last pages (what do you like, filling the library) are the owner's, signed in.
   if (setup) return signedIn ? NextResponse.next() : to("/signin");
-  if (pathname === "/signin") return signedIn ? to("/") : NextResponse.next();
+  if (pathname === "/signin") {
+    // One that signed out with no signal has its cookie still; the worker keeps the page itself.
+    const { searchParams } = req.nextUrl;
+    const stays = searchParams.has("left") || searchParams.has("own");
+    return signedIn && !stays ? to("/") : NextResponse.next();
+  }
   return signedIn ? NextResponse.next() : to("/signin");
 }
 

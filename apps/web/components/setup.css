@@ -1,0 +1,130 @@
+/* Setting up: three pages, and the one that offers a passkey. */
+.setup {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  background: var(--ground);
+  display: flex;
+  flex-direction: column;
+}
+.setup.set > .setup-page {
+  flex: 1 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: calc(max(var(--top), 9px) + 12px) 0 calc(max(var(--bottom), 20px) + 8px);
+}
+.setup-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font: 600 15px/20px var(--font-ui);
+}
+.setup-steps {
+  display: flex;
+  gap: 5px;
+  margin: 12px 0 18px;
+}
+.setup-steps i {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+.setup-steps i[data-done] {
+  background: var(--deep);
+}
+.setup .hidden-letters:not(:placeholder-shown) {
+  -webkit-text-security: disc;
+}
+.setup-more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  text-align: left;
+  font: 600 13.5px/18px var(--font-ui);
+  color: var(--soft);
+}
+.setup-more svg {
+  flex: none;
+  transition: rotate 0.2s;
+}
+.setup-more[aria-expanded="true"] svg {
+  rotate: 90deg;
+}
+.set .setup-note {
+  margin: 0 0 8px;
+}
+.setup .checks {
+  margin: 0 0 14px;
+}
+.setup-said {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--apr);
+  font-weight: 500;
+}
+.setup-said[data-busy] {
+  background: none;
+  padding: 0;
+  color: var(--soft);
+}
+.setup-server {
+  margin-top: 8px;
+}
+.setup-server p {
+  margin: 6px 0 0;
+  color: var(--ink);
+}
+.setup-end {
+  margin-top: auto;
+  padding-top: 18px;
+}
+.setup .feeds {
+  margin-bottom: 14px;
+}
+.setup textarea {
+  display: block;
+  margin-top: 5px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--sheet);
+  font-size: 16px;
+}
+.setup .sql {
+  margin: 0 0 14px;
+}
+.offer .key {
+  margin-top: 8px;
+}
+.offer .note {
+  text-align: center;
+}
+.offer-about {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.offer-about h1 {
+  margin-top: 26px;
+}
+.offer-about .say {
+  max-width: 310px;
+}
+@media (min-width: 900px) {
+  .setup.set > .setup-page {
+    flex: 0 0 auto;
+    margin-top: auto;
+    margin-bottom: auto;
+    max-width: 600px;
+    padding: 40px 0;
+  }
+  .setup[data-narrow] > .setup-page {
+    max-width: 400px;
+  }
+}

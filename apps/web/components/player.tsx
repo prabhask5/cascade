@@ -385,8 +385,7 @@ function AboutIt({
   const get = () => app.shelf.get(number);
   const drop = () => {
     app.shelf.drop(number);
-    if (step === "here")
-      app.say(`Removed from this ${here}. Your place is kept.`, () => (app.hush(), get()));
+    if (step === "here") app.say(`Removed from this ${here}. Your place is kept.`, get);
   };
   const [title, says, act, label] =
     step === "here"

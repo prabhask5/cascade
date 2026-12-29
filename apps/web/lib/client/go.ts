@@ -63,6 +63,9 @@ export function followHistory(app: App): () => void {
     const next = ((event.state as { crLayers?: Layer[] } | null)?.crLayers ?? []) as Layer[];
     const now = app.view.value.layers;
     const gone = now.filter((l) => !next.includes(l));
+    // What was being asked was about what is left.
+    app.view.value.asked?.answer(false);
+    app.view.set({ asked: null });
     // The browser's own Back as well: until it is gone, a touch elsewhere must wait.
     leavingNow = gone.length > 0;
     // A browser that slides the page away itself has shown the movement already.

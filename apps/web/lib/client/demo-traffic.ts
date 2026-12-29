@@ -65,6 +65,6 @@ export function traffic(state: "well" | "slow" | "no answer"): Traffic {
     ],
     listening: 1,
     devices: { signed_in: 2, in_step: 2 },
-    tables: { version: 7, latest: 7 },
+    tables: { version: 9, latest: 9 },
   };
 }

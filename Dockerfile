@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# Cascade Reader: one Next.js standalone server. Starts with no environment variables; state
+# Cascade: one Next.js standalone server. Starts with no environment variables; state
 # lives in /data.
 
 # The JavaScript is the same for every architecture, so it is built once, on the machine

@@ -14,7 +14,7 @@ export interface Check {
 export const passes = (checks: Check[]) => checks.every((check) => check.ok || check.id === "live");
 
 type Answer = { status: number; body: string } | { error: string };
-async function get(url: string, key: string): Promise<Answer> {
+export async function get(url: string, key: string): Promise<Answer> {
   try {
     const res = await fetch(url, {
       headers: key ? { apikey: key, Authorization: `Bearer ${key}` } : {},
@@ -28,7 +28,7 @@ async function get(url: string, key: string): Promise<Answer> {
   }
 }
 
-function roleOf(key: string): string | null {
+export function roleOf(key: string): string | null {
   if (key.startsWith("sb_publishable_")) return "anon";
   if (key.startsWith("sb_secret_")) return "service_role";
   const role = decodeJwt(key)?.role;
@@ -175,11 +175,11 @@ export async function probeSupabase(input: {
   const live = await answersLive(url, input.anonKey);
   say(
     "live",
-    "Live changes",
+    "Live updates",
     live,
     live
       ? "Changes are told as they happen."
-      : "Your Supabase does not tell of changes as they happen. Cascade asks every few minutes instead.",
+      : "Your Supabase does not tell of changes as they happen. Cascade asks every thirty seconds instead.",
   );
   return { url, checks };
 }

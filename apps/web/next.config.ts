@@ -1,7 +1,13 @@
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import type { NextConfig } from "next";
+import pkg from "./package.json" with { type: "json" };
+
+// One name for one build, the same in every process that takes part in it.
+const build = (process.env.CASCADE_BUILD ??= randomUUID());
 
 const nextConfig: NextConfig = {
+  generateBuildId: () => build,
   output: "standalone",
   outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
   transpilePackages: [
@@ -12,6 +18,7 @@ const nextConfig: NextConfig = {
     "@cascade/ui-tokens",
   ],
   poweredByHeader: false,
+  env: { CASCADE_VERSION: pkg.version, CASCADE_BUILD: build },
   reactStrictMode: true,
   devIndicators: false,
   // Agent context for this repository is the root CLAUDE.md; `next dev` must not write its own file.

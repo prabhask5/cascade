@@ -5,7 +5,7 @@ import type { MetadataRoute } from "next";
 export function manifest(demo: boolean): MetadataRoute.Manifest {
   const at = demo ? "/demo" : "/";
   return {
-    name: demo ? "Cascade, a demo" : "Cascade Reader",
+    name: demo ? "Cascade demo" : "Cascade",
     short_name: demo ? "Cascade demo" : "Cascade",
     description: "Good things to read and hear, all on your phone before you go underground.",
     id: at,

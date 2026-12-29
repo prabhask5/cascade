@@ -1,15 +1,18 @@
 import type { Item } from "@cascade/shared/api";
 import type { Page } from "@playwright/test";
 import {
+  accessible,
   card,
   expect,
   holds,
   kick,
-  PIN,
+  passcode,
   rest,
+  settings,
   setUp,
   signIn,
   site,
+  SUPABASE,
   tab,
   test,
   search,
@@ -170,19 +173,19 @@ test("one touch saves a story: out of Browse, in Saved, and there until it is ta
 
 test("the connection is watched from both sides", async ({ page }) => {
   test.setTimeout(150_000);
-  await page
-    .getByRole("button", { name: /^Sources/ })
-    .first()
-    .click();
-  await page.getByRole("button", { name: /What goes over it/ }).click();
+  await settings(page, "Connection");
   const watched = page.getByRole("dialog", { name: "Connection" });
   await expect(watched.locator(".strait strong").nth(1)).toHaveText(/^\d+\sms$/);
-  await expect(watched.locator(".tiles")).toContainText("Reachable");
-  await expect(watched.locator(".tiles")).toContainText(/\d in step/);
-  await expect(watched.locator(".tiles")).toContainText("Clocks agree");
-  await expect(watched.locator(".log li").first()).toBeVisible();
+  const dials = watched.locator(".dials");
+  await expect(dials).toContainText(/Database.*Answers.*in \d+\sms, usually/s);
+  await expect(dials).toContainText(/Devices.*(Only this|\d+ in all)/s);
+  await expect(watched.locator(".facts")).toContainText(["As your server’s"]);
+  await expect(watched.locator(".tape li").first()).toBeVisible();
   // What is done on this device goes over. Where changes are told live, it is told back.
-  const live = (await watched.locator(".tiles").innerText()).includes("Connected");
+  const live = (await dials.innerText()).includes("Listening");
+  await expect(watched.locator(".say")).toContainText(
+    live ? "All is well." : "Live updates are not heard.",
+  );
   const save = () =>
     page.evaluate(() => {
       const { store, sync } = (window as unknown as { cascade: App }).cascade;
@@ -191,24 +194,115 @@ test("the connection is watched from both sides", async ({ page }) => {
       void sync.kick();
     });
   await save();
-  await expect(watched.locator(".log")).toContainText("1 thing you did");
+  await expect(watched.locator(".tape")).toContainText("1 thing you did");
   // Realtime looks for new tables once a minute: on a Supabase that is as new as this one it says
   // that it listens, and tells nothing yet. A device pulls twice a minute, whatever it is told.
   if (live)
     await expect(async () => {
-      const told = watched.locator(".log").getByText("A story was saved");
+      const told = watched.locator(".tape").getByText("A story was saved");
       if (await told.count()) return;
       await save();
       await expect(told.first()).toBeVisible({ timeout: 4000 });
     }).toPass({ timeout: 80_000 });
-  await watched
-    .getByRole("button", { name: "The server to Supabase" })
-    .or(watched.getByRole("button", { name: "To Supabase" }))
-    .first()
-    .click();
-  await expect(watched.locator(".bars")).toHaveAttribute("aria-label", /The last [1-9]/);
-  await watched.getByRole("button", { name: "Test the connection" }).click();
-  await expect(watched.locator(".lines li").first()).toBeVisible({ timeout: 20_000 });
+  await watched.getByRole("button", { name: "Test it" }).click();
+  await expect(watched.locator('.checks [data-is="well"]')).toHaveCount(live ? 4 : 3, {
+    timeout: 20_000,
+  });
+  if (live) await expect(watched.getByText("All of it works.")).toBeVisible();
+  await watched.getByRole("button", { name: "Update the tables" }).click();
+  await expect(watched.getByText("The tables were up to date already.")).toBeVisible();
+});
+
+test("a report of the connection has everything but what is secret", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "only Chromium lets a test read what was copied");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await settings(page, "Connection");
+  await expect(page.locator(".tape li").first()).toBeVisible();
+  await page.getByRole("button", { name: "Copy a report" }).click();
+  await expect(page.getByText("The report is copied.")).toBeVisible();
+  const report = await page.evaluate(() => navigator.clipboard.readText());
+  expect(report).toContain("Tables: version");
+  for (const secret of [SUPABASE.anon, SUPABASE.service, passcode, await first(page)])
+    expect(report).not.toContain(secret);
+});
+
+test("an iPhone finds the colours for above and below the page, by day and by night", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "only a phone's browser asks for them");
+  // It follows the page's own ground, and what is fixed at its end and 12 high. Anything fixed over
+  // the whole page would hide both from it.
+  const edges = () =>
+    page.evaluate(() => {
+      const fixed = [...document.querySelectorAll("body *")].filter(
+        (e) => getComputedStyle(e).position === "fixed",
+      );
+      const color = (at: string) =>
+        getComputedStyle(document.querySelector(at) as Element).backgroundColor;
+      return {
+        whole: fixed.filter((e) => e.clientHeight >= innerHeight).map((e) => e.className),
+        foot: (document.querySelector(".foot") as HTMLElement).offsetHeight,
+        same: color(".foot") === color(".bar > div"),
+        ground: color("body"),
+      };
+    });
+  const day = await edges();
+  expect(day).toMatchObject({ whole: [], foot: 12, same: true });
+  await page.emulateMedia({ colorScheme: "dark" });
+  const night = await edges();
+  expect(night).toMatchObject({ whole: [], foot: 12, same: true });
+  expect(night.ground).not.toBe(day.ground);
+});
+
+test("an address of nothing says so, and leads to Browse", async ({ page }) => {
+  const answer = await page.goto("/no/such/page");
+  expect(answer?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "Nothing washed up here" })).toBeVisible();
+  await expect(page.locator(".trouble-art svg")).toBeVisible();
+  await accessible(page);
+  await page.getByRole("button", { name: "To Browse" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.locator(".card").first()).toBeVisible();
+});
+
+test("a page that breaks takes only itself, and can be tried again", async ({ page }) => {
+  // What it draws is broken under it, as a mistake would.
+  await page.evaluate(() => {
+    const { shelf } = (window as unknown as { cascade: { shelf: { bytes: () => number } } })
+      .cascade;
+    const bytes = shelf.bytes.bind(shelf);
+    let broken = true;
+    shelf.bytes = () => {
+      if (broken) throw new Error("A mistake.");
+      return bytes();
+    };
+    (window as unknown as { mend: () => void }).mend = () => void (broken = false);
+  });
+  await page.getByRole("button", { name: "Settings" }).filter({ visible: true }).first().click();
+  await expect(page.getByRole("heading", { name: "Rough water" })).toBeVisible();
+  // It lies over the tab, whole.
+  await rest(page);
+  expect(
+    await page.locator(".trouble-page").evaluate((e) => {
+      const { left, top, width } = e.getBoundingClientRect();
+      return [30, 90, 150].every((y) =>
+        e.contains(document.elementFromPoint(left + width / 2, top + y)),
+      );
+    }),
+  ).toBe(true);
+  // The rest goes on.
+  await tab(page, "Listen");
+  await expect(page.locator(".episode").first()).toBeVisible();
+  await tab(page, "Browse");
+  await settings(page);
+  await page.evaluate(() => (window as unknown as { mend: () => void }).mend());
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
 });
 
 test("more is dealt under the table when it is asked for, and nothing moves away", async ({
@@ -264,10 +358,7 @@ test("from SCP the other kinds are where they were, one touch away", async ({ pa
 });
 
 test("sources: widths, switches, a new feed, and one that does not answer", async ({ page }) => {
-  await page
-    .getByRole("button", { name: /^Sources/ })
-    .first()
-    .click();
+  await settings(page, "Sources");
   const edge = page.getByRole("slider", { name: "Between Wikipedia and SCP" });
   await edge.focus();
   await page.keyboard.press("ArrowRight");
@@ -288,6 +379,14 @@ test("sources: widths, switches, a new feed, and one that does not answer", asyn
     await row.locator(".row-open").click();
     await row.getByRole("button", { name: "Check now" }).click();
     await expect(row).toContainText("Not answering", { timeout: 20_000 });
+    // What cannot be undone is asked first, and nothing happens to whoever stays.
+    await row.getByRole("button", { name: "Take it away" }).click();
+    const asked = page.getByRole("alertdialog", { name: "Take away Slow Signals?" });
+    await expect(asked).toContainText("No new stories come from it. What came stays.");
+    await accessible(page);
+    await asked.getByRole("button", { name: "Stay" }).click();
+    await expect(asked).toHaveCount(0);
+    await expect(row).toBeVisible();
   } finally {
     await site("slow.example", true);
   }
@@ -329,56 +428,130 @@ test("an episode: downloaded, played, its place kept, heard", async ({ page, bro
   await expect(page.locator(".carry-card").filter({ hasText: "Three Miles" })).toBeVisible();
 });
 
-test("the PIN is changed from a keyboard, and a field keeps what is typed in it", async ({
+test("the passcode is changed: the one there is first, then a new one twice", async ({ page }) => {
+  await settings(page, "Passcode");
+  await page.getByRole("button", { name: /^Change it/ }).click();
+  const dots = page.locator(".dots [data-on]");
+  await expect(page.locator(".choosing[data-ready]")).toBeVisible();
+  const enter = async (title: string, digits: string) => {
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expect(dots).toHaveCount(0);
+    await page.keyboard.type(digits);
+  };
+  const asked: string[] = [];
+  page.on("request", (r) => void (r.method() === "POST" && asked.push(r.url())));
+  await enter("Your passcode now", "111111");
+  await expect(page.getByText("Not that one.")).toBeVisible();
+  await enter("Your passcode now", passcode);
+  await enter("A new one", passcode);
+  await enter("Once more", "222222");
+  await expect(page.getByText("That was another one. From the start.")).toBeVisible();
+  // Longer: one more digit each time, up to twelve.
+  await expect(page.getByRole("heading", { name: "A new one" })).toBeVisible();
+  const longer = page.getByRole("button", { name: /^Longer/ });
+  for (let i = 0; i < 6; i++) await longer.click();
+  await expect(page.locator(".dots i")).toHaveCount(12);
+  await expect(longer).toBeDisabled();
+  await enter("A new one", "123456789012");
+  await enter("Once more", "123456789012");
+  await expect(page.getByText("The passcode is changed.")).toBeVisible();
+  expect(asked.filter((url) => url.endsWith("/auth/passcode/change"))).toHaveLength(1);
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  // Back to the one of the other tests.
+  await page.getByRole("button", { name: /^Change it/ }).click();
+  await enter("Your passcode now", "123456789012");
+  await enter("A new one", passcode);
+  const changed = page.waitForResponse("**/auth/passcode/change");
+  await enter("Once more", passcode);
+  expect((await changed).ok()).toBe(true);
+});
+
+test("a token is shown once beside the address, and stopped only when that is sure", async ({
   page,
 }) => {
-  await page
-    .getByRole("button", { name: /^Sources/ })
-    .first()
-    .click();
-  await page.getByRole("button", { name: "Change the PIN" }).click();
-  const dots = page.locator(".dots [data-on]");
-  await expect(page.locator(".pin[data-ready]")).toBeVisible();
-  // A number typed in another field is not a PIN.
-  await page.getByLabel("Episode numbers").pressSequentially("550");
-  await expect(dots).toHaveCount(0);
-  await page.getByLabel("Episode numbers").blur();
-  const enter = async (asks: string, pin: string) => {
-    await expect(page.locator(".pin-says")).toContainText(asks);
-    await page.keyboard.type(pin);
-    await expect(dots).toHaveCount(pin.length);
-    await page.keyboard.press("Enter");
-  };
-  // A wrong one is asked for again, and counts once: twice, and the fifth would come too soon.
-  let tries = 0;
-  page.on("request", (r) => void (r.url().endsWith("/auth/pin/change") && tries++));
-  await enter("Your PIN now", "111111");
-  await enter("The new one, 6", PIN);
-  await enter("The new one again", PIN);
-  await enter("That PIN didn’t work", PIN);
-  expect(tries).toBe(1);
-  await enter("The new one, 6", PIN);
-  await enter("The new one again", "222222");
-  await enter("Those didn’t match", PIN);
-  await enter("The new one again", PIN);
-  await expect(page.getByText("The PIN is changed.")).toBeVisible();
-  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  await settings(page, "API tokens");
+  await page.getByLabel("What is the new one for?").fill("Morning script");
+  await page.getByRole("button", { name: "Make a token" }).click();
+  const made = page.getByRole("group", { name: "The new token" });
+  await expect(made.locator("code").first()).toHaveText(new URL(page.url()).origin);
+  const token = (await made.locator("code").nth(1).textContent()) ?? "";
+  expect(token).toMatch(/^cr_[\w-]{40,}$/);
+  const sync = () =>
+    page.request.get("/api/v1/sync?after=0", { headers: { Authorization: `Bearer ${token}` } });
+  expect((await sync()).status()).toBe(200);
+  const row = page.locator(".row").filter({ hasText: "Morning script" });
+  await expect(row).toContainText(`${token.slice(0, 7)}…`);
+  await row.getByRole("button", { name: /^Stop it/ }).click();
+  const asked = page.getByRole("alertdialog", { name: "Stop “Morning script”?" });
+  await expect(asked).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(asked).toHaveCount(0);
+  expect((await sync()).status()).toBe(200);
+  await row.getByRole("button", { name: /^Stop it/ }).click();
+  await asked.getByRole("button", { name: "Stop it" }).click();
+  await expect(row).toHaveCount(0);
+  await expect(made).toHaveCount(0);
+  expect((await sync()).status()).toBe(401);
+});
+
+test("a passkey: added, opens it, and is taken away again", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "only Chromium has an invented one");
+  const devtools = await context.newCDPSession(page);
+  await devtools.send("WebAuthn.enable");
+  await devtools.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "internal",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+  // A browser gives them to a name, and not to a number.
+  const at = page.url().replace("127.0.0.1", "localhost");
+  await page.goto(new URL("/signin", at).href);
+  await expect(page.locator(".code[data-ready]")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use a passkey" })).toHaveCount(0);
+  await page.keyboard.type(passcode);
+  await expect(page.locator(".card").first()).toBeVisible({ timeout: 30_000 });
+  await settings(page, "Passcode");
+  await page.getByRole("button", { name: "Add a passkey" }).click();
+  const row = page.getByRole("list", { name: "Passkeys" }).locator(".row");
+  await expect(row).toContainText("Added today, not used yet");
+
+  // It opens the lock too, with no word from the server.
+  await page.getByLabel("Ask for it when you come back after").selectOption("At once");
+  await page.reload();
+  const lock = page.getByRole("dialog", { name: "Locked" });
+  await lock.getByRole("button", { name: "Use a passkey" }).click();
+  await expect(lock).toHaveCount(0);
+
+  await context.clearCookies();
+  await page.goto(new URL("/signin", at).href);
+  await page.getByRole("button", { name: "Use a passkey" }).click();
+  await page.waitForURL(at);
+  // This device has not seen the passcode, and the passkey opens its lock all the same.
+  await lock.getByRole("button", { name: "Use a passkey" }).click();
+  await expect(lock).toHaveCount(0);
+  await settings(page, "Passcode");
+  await expect(row).toContainText("used just now");
+  await row.getByRole("button", { name: /^Remove/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove it" }).click();
+  await expect(row).toHaveCount(0);
+  await page.getByLabel("Ask for it when you come back after").selectOption("Never");
+  await kick(page);
 });
 
 test("My list is taken as numbers, in their order", async ({ page }) => {
-  await page
-    .getByRole("button", { name: /^Sources/ })
-    .first()
-    .click();
-  await page.getByLabel("Episode numbers").fill("513, 550 and 99999");
-  await page
-    .locator("form")
-    .filter({ has: page.getByLabel("Episode numbers") })
-    .getByRole("button", { name: "Add" })
-    .click();
+  await settings(page, "Sources");
+  await page.getByLabel("Their numbers").fill("513, 550 and 99999");
+  await page.getByRole("button", { name: "Put them on My list" }).click();
   await expect(page.getByText("2 on My list. Not in the archive: 99999")).toBeVisible();
-  // Back, as a browser does it: on a computer the page has no button for it.
-  await page.goBack();
   await tab(page, "Listen");
   await page
     .locator(".listen")
@@ -402,16 +575,27 @@ test("two devices agree", async ({ page, browser }) => {
       return card(there, title).count();
     })
     .toBe(0);
+  // Where it can be seen, it happens in its place, with a light around it.
+  const other = await first(there);
+  await there.waitForTimeout(500);
+  await page.evaluate((title) => {
+    const { store, sync } = (window as unknown as { cascade: App }).cascade;
+    const item = [...store.snapshot.items.values()].find((i) => i.title === title);
+    void store.act({ kind: "place", item: item?.id as string, place: 0.4 });
+    void sync.kick();
+  }, other);
+  await expect.poll(async () => (await holds(page)).waiting).toBe(0);
+  await kick(there);
+  await expect(card(there, other).locator(".glow")).toBeVisible();
+  await expect(card(there, other).locator(".glow")).toHaveCount(0);
   await there.context().close();
 });
 
 test("signing out takes everything off the device", async ({ page }) => {
-  await page
-    .getByRole("button", { name: /^Sources/ })
-    .first()
-    .click();
-  await page.getByRole("button", { name: "Sign out", exact: true }).last().click();
-  await page.getByRole("button", { name: /Sign out\? What is kept here goes/ }).click();
+  await settings(page, "Devices");
+  await expect(page.locator("div.row").filter({ hasText: "This one" })).toContainText("Here now");
+  await page.getByRole("button", { name: "Sign out here" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL("/signin");
   expect(
     await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name)),

@@ -1,6 +1,16 @@
 // Which page a browser may open, with the demo on and off, and what the demo leaves alone on the
 // owner's own device.
-import { away, card, expect, holds, opensOffline, setUp, signIn, test } from "./support/app.ts";
+import {
+  away,
+  card,
+  expect,
+  holds,
+  opensOffline,
+  setUp,
+  settings,
+  signIn,
+  test,
+} from "./support/app.ts";
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(150_000);
@@ -57,13 +67,9 @@ test("on the owner's own device the demo shows none of what is theirs, and chang
   await signIn(page);
   const mine = await holds(page);
   const first = mine.table[0] as string;
-  const settings = page
-    .getByRole("button", { name: /^Sources/ })
-    .filter({ visible: true })
-    .first();
-  await settings.click();
+  await settings(page);
   await page.getByRole("button", { name: "Open the demo" }).click();
-  await expect(page.locator(".demo-notice")).toBeVisible();
+  await expect(page.locator(".demo-sign")).toBeVisible();
   await expect(page).toHaveURL("/demo");
   await expect(card(page, "Blood Falls")).toBeVisible();
   await expect(page.getByText(first, { exact: true })).toHaveCount(0);
@@ -72,16 +78,15 @@ test("on the owner's own device the demo shows none of what is theirs, and chang
   await page.goto("/");
   await expect(page).toHaveURL("/demo");
   await away(page, "Blood Falls");
-  await settings.click();
-  const out = page.getByRole("button", { name: "Sign out", exact: true });
-  await out.click();
-  await page.getByRole("button", { name: /^Sign out\?/ }).click();
+  await settings(page, "Devices");
+  await page.getByRole("button", { name: "Sign out here" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL("/demo/signin");
-  await expect(page.locator(".pin[data-ready]")).toBeVisible();
+  await expect(page.locator(".code[data-ready]")).toBeVisible();
 
   await page.getByRole("button", { name: "Exit" }).click();
   await expect(page).toHaveURL("/");
-  await expect(page.locator(".demo-notice")).toHaveCount(0);
+  await expect(page.locator(".demo-sign")).toHaveCount(0);
   await expect(card(page, first)).toBeVisible();
   const after = await holds(page);
   expect(after.table).toEqual(mine.table);

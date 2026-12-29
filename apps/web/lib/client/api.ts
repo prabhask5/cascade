@@ -25,6 +25,9 @@ export class Refused extends TransportError {
 
 const LONGEST = 45_000;
 
+/** Called with each answer of a server that is another build than this page (edition.ts). */
+export const served = { another: (): void => {} };
+
 /** One request, with no session. */
 export async function ask<T>(
   method: Method,
@@ -67,6 +70,8 @@ export async function ask<T>(
     throw new TransportError("network", "The server was not reached.");
   }
   over(response.status);
+  const build = response.headers.get("cascade-build");
+  if (build && build !== process.env.CASCADE_BUILD) served.another();
   const type = response.headers.get("content-type") ?? "";
   if (response.ok) {
     const text = await response.text();
@@ -117,8 +122,8 @@ export async function call<T>(method: Method, path: string, body?: unknown): Pro
   try {
     return await ask<T>(method, path, body, access_token);
   } catch (error) {
-    // A wrong PIN is no ended session: sent once more, it would count as two wrong ones.
-    if (path === "/auth/pin/change") throw error;
+    // A wrong passcode is no ended session: sent once more, it would count as two wrong ones.
+    if (path === "/auth/passcode/change") throw error;
     if (!(error instanceof Refused && error.code === "unauthorized")) throw error;
     forgetSession();
     return ask<T>(method, path, body, (await currentSession()).access_token);

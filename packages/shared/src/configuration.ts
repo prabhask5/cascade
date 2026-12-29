@@ -41,10 +41,10 @@ export const CONFIG_VARIABLES: readonly ConfigVariable[] = [
     whenUnset: "The setup wizard asks for it; it is optional there too.",
   },
   {
-    name: "RESET_PIN",
+    name: "RESET_PASSCODE",
     description:
-      "Set to `true` and restart to choose a new PIN in the app, then remove it and restart again. Nothing else is touched.",
-    whenUnset: "The PIN stays as it is.",
+      "Start the container once with `1` (or `true`) to choose a new passcode in the app, then take it away and restart. Nothing else is touched.",
+    whenUnset: "The passcode stays as it is.",
   },
   {
     name: "CASCADE_DATA_DIR",

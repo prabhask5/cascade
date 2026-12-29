@@ -1,21 +1,35 @@
 import { randomBytes } from "node:crypto";
-import type { ApiToken, Device, PinRequest } from "@cascade/shared/api";
+import type {
+  AddPasskeyRequest,
+  ApiToken,
+  ClientSession,
+  Device,
+  PasscodeRequest,
+  Passkey,
+  PasskeyRequest,
+  Session,
+} from "@cascade/shared/api";
 import { type AuthError, isAuthSessionMissingError } from "@supabase/supabase-js";
 import type { NextRequest, NextResponse } from "next/server";
 import { getConfig, type ReadyConfig, requireConfig, updateStoredConfig } from "./config";
 import { AUTH_COOKIE, DEVICE_COOKIE } from "./cookies";
-import { ApiError, clientIp, isSecure, limit } from "./http";
+import { ApiError, clientIp, isSecure, json, limit } from "./http";
 import { clearLockout, readLockout, recordFailure, remainingLockMs } from "./lockout";
-import { hashPin, isValidPin, sha256, shapeOf, verifyPin } from "./pin";
+import { hashPasscode, isPasscode, sha256, shapeOf, verifyPasscode } from "./passcode";
+import { addPasskey, checkPasskey, removePasskey } from "./passkeys";
 import { forget, forgetAll, keep, KEPT_FOR_S, tokenOf } from "./sessions";
-import { OWNER_EMAIL, pinProblem, runSql } from "./setup";
+import { OWNER_EMAIL, passcodeProblem, runSql } from "./setup";
 import { adminClient, type Db, decodeJwt, statelessClient, tokenClient } from "./supabase";
 
 type AuthEvent =
-  | "pin_success"
-  | "pin_failure"
-  | "pin_locked"
-  | "pin_changed"
+  | "passcode_success"
+  | "passcode_failure"
+  | "passcode_locked"
+  | "passcode_changed"
+  | "passkey_success"
+  | "passkey_failure"
+  | "passkey_added"
+  | "passkey_removed"
   | "signed_out"
   | "signed_out_everywhere"
   | "device_revoked"
@@ -38,73 +52,84 @@ async function logEvent(
   }
 }
 
-// ── the pin ───────────────────────────────────────────────────────────
+// ── the passcode ───────────────────────────────────────────────────────────
 function lockedError(ms: number): ApiError {
   const seconds = Math.ceil(ms / 1000);
   const wait = seconds >= 120 ? `${Math.ceil(seconds / 60)} minutes` : `${seconds} seconds`;
   return new ApiError("locked", `Too many attempts. Try again in ${wait}.`, seconds);
 }
 
-/** Checks of the pin go one at a time: this process is the only one. */
-let pinQueue: Promise<void> = Promise.resolve();
+/** Checks of the passcode go one at a time: this process is the only one. */
+let passcodeQueue: Promise<void> = Promise.resolve();
 
-/** How many times a minute one address may try the pin, on top of the lockout that counts every address together. */
-const PIN_PER_MINUTE = 30;
+/** How many times a minute one address may try the passcode, on top of the lockout that counts every address together. */
+const PASSCODE_PER_MINUTE = 30;
 
 /**
- * Checks a pin under the lockout. The caller learns only that it did not work, or how
+ * Checks a passcode under the lockout. The caller learns only that it did not work, or how
  * long to wait.
  */
-async function checkPin(
+async function checkPasscode(
   req: NextRequest,
-  pin: string,
+  passcode: string,
   deviceKind: string | null,
 ): Promise<ReadyConfig> {
-  limit(req, "pin", PIN_PER_MINUTE);
+  limit(req, "passcode", PASSCODE_PER_MINUTE);
   const config = requireConfig();
   // The lock is read before the slow hash and written after it, so guesses sent together
   // would all be checked before any of them counted. In a queue, five attempts are five.
-  const turn = pinQueue.then(async () => {
+  const turn = passcodeQueue.then(async () => {
     const locked = remainingLockMs(readLockout(), Date.now());
     if (locked > 0) return { kind: "locked" as const, ms: locked };
-    if (isValidPin(pin) && (await verifyPin(config.pinHash, pin))) {
+    if (isPasscode(passcode) && (await verifyPasscode(config.passcodeHash, passcode))) {
       clearLockout();
       return { kind: "ok" as const };
     }
     return { kind: "failed" as const, ms: remainingLockMs(recordFailure(), Date.now()) };
   });
-  pinQueue = turn.then(
+  passcodeQueue = turn.then(
     () => undefined,
     () => undefined,
   );
   const outcome = await turn;
   if (outcome.kind === "locked") {
-    await logEvent("pin_locked", req, deviceKind);
+    await logEvent("passcode_locked", req, deviceKind);
     throw lockedError(outcome.ms);
   }
   if (outcome.kind === "failed") {
-    await logEvent("pin_failure", req, deviceKind);
+    await logEvent("passcode_failure", req, deviceKind);
     if (outcome.ms > 0) throw lockedError(outcome.ms);
-    throw new ApiError("unauthorized", "That PIN didn’t work. Try again.");
+    throw new ApiError("unauthorized", "That passcode didn’t work. Try again.");
   }
   return config;
 }
 
-export async function changePin(
+export async function changePasscode(
   req: NextRequest,
   current: string,
-  pin: string,
+  passcode: string,
   confirm: string,
 ): Promise<void> {
-  await checkPin(req, current, null);
-  const problem = pinProblem(pin, confirm);
+  await checkPasscode(req, current, null);
+  const problem = passcodeProblem(passcode, confirm);
   if (problem) throw new ApiError("bad_request", problem);
   updateStoredConfig({
-    pinHash: await hashPin(pin),
-    pinShape: shapeOf(pin),
-    pinVersion: getConfig().pinVersion + 1,
+    passcodeHash: await hashPasscode(passcode),
+    passcodeShape: shapeOf(passcode),
+    passcodeVersion: getConfig().passcodeVersion + 1,
   });
-  await logEvent("pin_changed", req);
+  await logEvent("passcode_changed", req);
+}
+
+export async function addPasskeyOf(req: NextRequest, body: AddPasskeyRequest): Promise<Passkey> {
+  const made = await addPasskey(req, body.response, body.name);
+  await logEvent("passkey_added", req);
+  return made;
+}
+export async function removePasskeyOf(req: NextRequest, id: string): Promise<boolean> {
+  const done = removePasskey(id);
+  if (done) await logEvent("passkey_removed", req);
+  return done;
 }
 
 // ── sessions ───────────────────────────────────────────────────────────────
@@ -117,7 +142,7 @@ export interface Held {
   sessionId: string | null;
 }
 
-const SESSION_EXPIRED = "Your session has ended. Enter your PIN again.";
+const SESSION_EXPIRED = "Your session has ended. Enter your passcode again.";
 /** A token with less than this left is replaced. */
 const FRESH_FOR_S = 300;
 
@@ -215,6 +240,9 @@ export async function refreshFor(refreshToken: string): Promise<Held> {
   return toHeld(data.session);
 }
 
+/** Whoever listens and may not any more is let go at once (live.ts). */
+const askAgain = (): void => globalThis.__cascadeLive?.askAgain();
+
 /** Ends the session a bearer token is of, and takes its device off the list. */
 export async function signOutBearer(req: NextRequest, caller: Caller): Promise<void> {
   const config = requireConfig();
@@ -225,6 +253,7 @@ export async function signOutBearer(req: NextRequest, caller: Caller): Promise<v
       .from("cr_devices")
       .update({ revoked_at: new Date().toISOString(), auth_session_id: null })
       .eq("auth_session_id", caller.sessionId);
+  askAgain();
   await logEvent("signed_out", req);
 }
 
@@ -234,7 +263,7 @@ export async function browserSession(
 ): Promise<{ session: Held; key: string; renewed: boolean }> {
   const config = requireConfig();
   const key = req.cookies.get(AUTH_COOKIE)?.value;
-  if (!key) throw new ApiError("unauthorized", "Enter your PIN to continue.");
+  if (!key) throw new ApiError("unauthorized", "Enter your passcode to continue.");
   const now = held.get(key);
   return fresh(now)
     ? { session: now, key, renewed: false }
@@ -282,7 +311,7 @@ async function ownerSignIn(config: ReadyConfig): Promise<Held> {
 
 async function recordDevice(
   config: ReadyConfig,
-  device: PinRequest["device"],
+  device: PasscodeRequest["device"],
   session: Held,
   existing: string | null,
 ): Promise<string | null> {
@@ -316,23 +345,62 @@ async function recordDevice(
   return data.id as string;
 }
 
-/** Signs the hidden owner in after a correct pin. */
-export async function signIn(
+/** What whoever has just signed in is answered. */
+export function welcome(
   req: NextRequest,
-  body: PinRequest,
-): Promise<{ session: Held; key: string; deviceId: string | null }> {
-  const config = await checkPin(req, body.pin, body.device.kind);
+  kind: PasscodeRequest["device"]["kind"],
+  { session, key, deviceId }: SignedIn,
+): NextResponse {
+  const config = requireConfig();
+  const answer: Session = {
+    access_token: session.accessToken,
+    expires_at: session.expiresAt,
+    user_id: config.ownerUserId,
+    device_id: deviceId,
+    supabase_url: config.supabaseUrl,
+    anon_key: config.supabaseAnonKey,
+  };
+  // A client that is not a browser keeps its own tokens, and is sent no cookie.
+  if (kind === "client")
+    return json({ ...answer, refresh_token: session.refreshToken } satisfies ClientSession);
+  return setSessionCookies(req, json(answer), key, deviceId);
+}
+
+interface SignedIn {
+  session: Held;
+  key: string;
+  deviceId: string | null;
+}
+/** Signs the hidden owner in after a correct passcode. */
+export async function signIn(req: NextRequest, body: PasscodeRequest): Promise<SignedIn> {
+  await checkPasscode(req, body.passcode, body.device.kind);
+  return enter(req, body.device, "passcode_success");
+}
+/** The same after a passkey. */
+export async function signInWithPasskey(req: NextRequest, body: PasskeyRequest): Promise<SignedIn> {
+  await checkPasskey(req, body.response).catch(async (error: unknown) => {
+    await logEvent("passkey_failure", req, body.device.kind);
+    throw error;
+  });
+  return enter(req, body.device, "passkey_success");
+}
+async function enter(
+  req: NextRequest,
+  device: PasscodeRequest["device"],
+  how: AuthEvent,
+): Promise<SignedIn> {
+  const config = requireConfig();
   const session = await ownerSignIn(config);
   // A browser's session is held here, by its key; a client holds its own.
   const key = randomBytes(32).toString("base64url");
-  if (body.device.kind !== "client") hold(key, session);
+  if (device.kind !== "client") hold(key, session);
   const deviceId = await recordDevice(
     config,
-    body.device,
+    device,
     session,
     req.cookies.get(DEVICE_COOKIE)?.value ?? null,
   );
-  await logEvent("pin_success", req, body.device.kind);
+  await logEvent(how, req, device.kind);
   return { session, key, deviceId };
 }
 
@@ -351,6 +419,7 @@ export async function signOut(req: NextRequest): Promise<void> {
         .update({ revoked_at: new Date().toISOString(), auth_session_id: null })
         .eq("auth_session_id", session.sessionId);
     }
+    askAgain();
     await logEvent("signed_out", req);
   } catch (err) {
     // A session that has already ended is signed out.
@@ -376,6 +445,7 @@ export async function signOutEverywhere(req: NextRequest, token: string): Promis
     .update({ revoked_at: new Date().toISOString(), auth_session_id: null })
     .eq("user_id", config.ownerUserId)
     .is("revoked_at", null);
+  askAgain();
   await logEvent("signed_out_everywhere", req);
 }
 
@@ -434,6 +504,7 @@ export async function revokeDevice(req: NextRequest, deviceId: string): Promise<
     .from("cr_devices")
     .update({ revoked_at: new Date().toISOString(), auth_session_id: null })
     .eq("id", deviceId);
+  askAgain();
   await logEvent("device_revoked", req);
   return true;
 }
@@ -497,6 +568,7 @@ export async function revokeToken(req: NextRequest, id: string): Promise<boolean
     .select("id")
     .maybeSingle();
   if (!data) return false;
+  askAgain();
   await logEvent("token_revoked", req);
   return true;
 }
@@ -601,8 +673,8 @@ export async function authenticate(req: NextRequest): Promise<Caller> {
 }
 
 /**
- * The owner's own session, and no API token: for signing in and out, the PIN, the Supabase
- * connection and the tokens themselves. Whoever finds a token must not get further with it.
+ * The owner's own session, and no API token: for signing in and out, the passcode, passkeys, the
+ * Supabase connection and the tokens themselves. Whoever finds a token must not get further with it.
  */
 export async function authenticateOwner(req: NextRequest): Promise<Caller> {
   const caller = await authenticate(req);

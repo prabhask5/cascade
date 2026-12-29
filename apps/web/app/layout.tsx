@@ -6,6 +6,7 @@ import "@cascade/ui-tokens/css/tokens.css";
 import "./globals.css";
 import { Pwa } from "@/components/pwa";
 import { LOCK_SCRIPT } from "@/lib/client/lock";
+import { OPENING_SCRIPT, WAITING_SCRIPT } from "@/lib/client/opening";
 import { THEME_SCRIPT } from "@/lib/client/theme";
 
 export const metadata: Metadata = {
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             whether this device is locked. */}
         <script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${LOCK_SCRIPT}` }} />
         {children}
+        <script dangerouslySetInnerHTML={{ __html: `${OPENING_SCRIPT};${WAITING_SCRIPT}` }} />
         <Pwa />
       </body>
     </html>

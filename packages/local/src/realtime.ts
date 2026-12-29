@@ -1,6 +1,6 @@
 // Listens for changes on the server: Supabase Realtime, a Phoenix channel over a WebSocket.
 // What changed is not read from the message: the device pulls, so that there is one way in for
-// data. The channel is a hint, not a promise, so the device also asks every so often.
+// data. The channel is a hint, not a promise: whoever listens also asks every so often.
 export interface Access {
   url: string;
   anonKey: string;
@@ -10,7 +10,6 @@ export interface Access {
 }
 
 type Row = Record<string, unknown>;
-export const ASK_EVERY = 30_000;
 
 export function listen(
   access: () => Promise<Access | null>,
@@ -29,7 +28,7 @@ export function listen(
 
   const retry = () => {
     clearInterval(beat);
-    if (wanted) again = setTimeout(() => void connect(), Math.min(1000 * 2 ** failures++, 60_000));
+    if (wanted) again = setTimeout(() => void connect(), Math.min(1000 * 2 ** failures++, 30_000));
   };
   async function connect() {
     const now = await access().catch(() => null);
@@ -84,10 +83,8 @@ export function listen(
     );
   }
   void connect();
-  const ask = setInterval(onChange, ASK_EVERY);
   return () => {
     wanted = false;
-    clearInterval(ask);
     clearInterval(beat);
     clearTimeout(again);
     clearTimeout(renew);

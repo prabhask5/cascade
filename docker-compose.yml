@@ -1,4 +1,4 @@
-# Runs Cascade Reader on http://localhost:3000.
+# Runs Cascade on http://localhost:3000.
 # No environment variables are required: open the app and follow the setup wizard.
 services:
   cascade:
@@ -20,7 +20,7 @@ services:
       SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
       DATABASE_URL: ${DATABASE_URL:-}
-      RESET_PIN: ${RESET_PIN:-}
+      RESET_PASSCODE: ${RESET_PASSCODE:-}
       CASCADE_DATA_DIR: ${CASCADE_DATA_DIR:-}
       CASCADE_CONTACT: ${CASCADE_CONTACT:-}
       CASCADE_ALLOW_PRIVATE: ${CASCADE_ALLOW_PRIVATE:-}

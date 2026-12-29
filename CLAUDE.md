@@ -1,4 +1,6 @@
-# Cascade Reader
+# Cascade
+
+This app follows [Apps for one person](https://github.com/prabhask5/standards/blob/main/docs/one-person-apps.md).
 
 Read [ARCHITECTURE.md](ARCHITECTURE.md) first, then [docs/development.md](docs/development.md) for commands.
 

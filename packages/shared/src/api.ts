@@ -41,11 +41,11 @@ const healthSchema = z.object({
   status: z.enum(["ok", "degraded"]),
   checks: z.record(z.string(), z.enum(["ok", "failing"])),
 });
-const pinShape = z.object({ kind: z.literal("digits"), length: z.number().int() });
-export type PinShape = z.infer<typeof pinShape>;
+const passcodeShape = z.object({ kind: z.literal("digits"), length: z.number().int() });
+export type PasscodeShape = z.infer<typeof passcodeShape>;
 
 export const setupStateSchema = z.object({
-  stage: z.enum(["connect", "database", "pin", "complete"]),
+  stage: z.enum(["connect", "database", "passcode", "complete"]),
   /** True when the saved configuration cannot be read with this `APP_SECRET`. */
   unreadable: z.boolean(),
   /** Which values the server's environment sets; the wizard shows those as fixed. */
@@ -60,13 +60,16 @@ export const setupStateSchema = z.object({
   supabase_url: z.string().nullable(),
   /** Where the key that encrypts the configuration is: `env` is safer, apart from the data. */
   secret_from: z.enum(["env", "file"]),
-  /** How many digits the PIN has. Null until there is one. */
-  pin: pinShape.nullable(),
-  pin_version: z.number().int(),
-  /** RESET_PIN took the PIN away: a new one is chosen, and nothing else is asked. */
-  pin_reset: z.boolean(),
-  /** RESET_PIN is still set: the next start would take the PIN away again. */
-  reset_pin_env: z.boolean(),
+  /** How many digits the passcode has. Null until there is one. */
+  passcode: passcodeShape.nullable(),
+  /** Goes up each time a passcode is chosen: a device compares it with the one its own copy was made from. */
+  passcode_version: z.number().int(),
+  /** The ids of the passkeys for this address. They open nothing by themselves. */
+  passkeys: z.array(z.string()),
+  /** RESET_PASSCODE took the passcode away: a new one is chosen, and nothing else is asked. */
+  passcode_reset: z.boolean(),
+  /** RESET_PASSCODE is still set: the next start would take the passcode away again. */
+  reset_passcode_env: z.boolean(),
 });
 export type SetupState = z.infer<typeof setupStateSchema>;
 
@@ -75,10 +78,23 @@ export const connectRequestSchema = z.object({
   anon_key: z.string().trim().max(2000).optional(),
   service_role_key: z.string().trim().max(2000).optional(),
   database_url: z.string().trim().max(2000).optional(),
-  /** Check only: nothing is saved. The wizard asks this as each field is left. */
-  check_only: z.boolean().optional(),
 });
 export type ConnectRequest = z.infer<typeof connectRequestSchema>;
+
+/** One thing of the connection, looked at by itself as its field is left. */
+export const checkFieldRequestSchema = z.object({
+  field: z.enum(["supabase_url", "anon_key", "service_role_key"]),
+  supabase_url: z.string().trim().max(500).optional(),
+  anon_key: z.string().trim().max(2000).optional(),
+  service_role_key: z.string().trim().max(2000).optional(),
+});
+export type CheckFieldRequest = z.infer<typeof checkFieldRequestSchema>;
+export const fieldCheckSchema = z.object({
+  /** Null: it cannot be told yet, since it takes an address that answers. */
+  ok: z.boolean().nullable(),
+  message: z.string(),
+});
+export type FieldCheck = z.infer<typeof fieldCheckSchema>;
 const checkSchema = z.object({
   /** `live`: whether changes are told as they happen. It may fail, and all the rest works. */
   id: z.enum(["url", "auth", "rest", "service", "postgres", "live"]),
@@ -88,6 +104,8 @@ const checkSchema = z.object({
   hint: z.string().optional(),
 });
 export type SetupCheck = z.infer<typeof checkSchema>;
+export const connectionTestSchema = z.object({ ok: z.boolean(), checks: z.array(checkSchema) });
+export type ConnectionTest = z.infer<typeof connectionTestSchema>;
 export const connectResponseSchema = z.object({
   ok: z.boolean(),
   checks: z.array(checkSchema),
@@ -121,7 +139,7 @@ export const connectionSchema = z.object({
   latest_version: z.number().int(),
   has_database_url: z.boolean(),
   secret_from: z.enum(["env", "file"]),
-  reset_pin_env: z.boolean(),
+  reset_passcode_env: z.boolean(),
   version: z.string(),
 });
 export type Connection = z.infer<typeof connectionSchema>;
@@ -157,8 +175,9 @@ export const trafficSchema = z.object({
   tables: z.object({ version: z.number().int().nullable(), latest: z.number().int() }),
 });
 export type Traffic = z.infer<typeof trafficSchema>;
-const pin = z.string().min(1).max(200);
-export const createPinRequestSchema = z.object({ pin, confirm: pin });
+const passcode = z.string().min(1).max(200);
+const newPasscode = z.string().regex(/^\d{6,12}$/, "A passcode is six to twelve digits.");
+export const createPasscodeRequestSchema = z.object({ passcode: newPasscode, confirm: passcode });
 export const setupSourcesRequestSchema = z.object({
   wiki: z.boolean(),
   scp: z.boolean(),
@@ -183,16 +202,42 @@ export const libraryStateSchema = z.object({
 export type LibraryState = z.infer<typeof libraryStateSchema>;
 
 // ── sign-in ────────────────────────────────────────────────────────────────
-export const pinRequestSchema = z.object({
-  pin,
-  device: z.object({
-    name: z.string().trim().min(1).max(120),
-    /** A browser is given its session in a cookie; a `client` is given its tokens, and keeps them. */
-    kind: z.enum(["web", "pwa", "client"]),
-  }),
+const signingIn = z.object({
+  name: z.string().trim().min(1).max(120),
+  /** A browser is given its session in a cookie; a `client` is given its tokens, and keeps them. */
+  kind: z.enum(["web", "pwa", "client"]),
 });
-export type PinRequest = z.infer<typeof pinRequestSchema>;
-export const changePinRequestSchema = z.object({ current: pin, pin, confirm: pin });
+export const passcodeRequestSchema = z.object({ passcode, device: signingIn });
+export type PasscodeRequest = z.infer<typeof passcodeRequestSchema>;
+export const changePasscodeRequestSchema = z.object({
+  current: passcode,
+  passcode: newPasscode,
+  confirm: passcode,
+});
+
+/** What a browser gave for its passkey: a `PublicKeyCredential` as JSON. The server's library reads it. */
+const credentialSchema = z.looseObject({ id: z.string().min(1).max(2000) });
+export const passkeyRequestSchema = z.object({ response: credentialSchema, device: signingIn });
+export type PasskeyRequest = z.infer<typeof passkeyRequestSchema>;
+/** The options to give to `navigator.credentials`, as JSON. */
+const passkeyOptionsSchema = z.looseObject({ challenge: z.string() });
+export const addPasskeyRequestSchema = z.object({
+  response: credentialSchema,
+  /** What it is called in the list, such as "This iPhone". */
+  name: z.string().trim().min(1).max(120),
+});
+export type AddPasskeyRequest = z.infer<typeof addPasskeyRequestSchema>;
+const passkeySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** The address it was made at. It works nowhere else. */
+  host: z.string(),
+  created_at: moment,
+  last_used_at: moment.nullable(),
+});
+export type Passkey = z.infer<typeof passkeySchema>;
+const passkeysSchema = z.object({ passkeys: z.array(passkeySchema) });
+
 export const sessionSchema = z.object({
   access_token: z.string(),
   /** Epoch seconds. */
@@ -214,14 +259,12 @@ export const refreshRequestSchema = z.object({ refresh_token: z.string().min(1).
 
 /** What a server says of itself to whoever has its address: enough for a client to begin. */
 export const instanceSchema = z.object({
-  name: z.literal("Cascade Reader"),
+  name: z.literal("Cascade"),
   version: z.string(),
   api_version: z.literal(1),
   configured: z.boolean(),
   stage: setupStateSchema.shape.stage,
-  pin: pinShape.nullable(),
-  supabase_url: z.string().nullable(),
-  anon_key: z.string().nullable(),
+  passcode: passcodeShape.nullable(),
   limits: z.object({
     notes_per_request: z.number().int(),
     rows_per_pull: z.number().int(),
@@ -308,7 +351,7 @@ export const settingsSchema = z.object({
   text_size: z.number().int().min(15).max(27),
   speed: z.number().min(0.5).max(3),
   widths: widthsSchema,
-  /** How many seconds the app may be out of sight before it asks for the PIN. Null: never. */
+  /** How many seconds the app may be out of sight before it asks for the passcode. Null: never. */
   lock_after_s: z.union([z.literal(0), z.literal(60), z.literal(300), z.literal(3600)]).nullable(),
 });
 export type Settings = z.infer<typeof settingsSchema>;
@@ -317,6 +360,8 @@ const changesSchema = z.object({
   /** Ask from here next. */
   seq: z.number().int(),
   more: z.boolean(),
+  /** From the beginning (`after=0`): how many stories and episodes there are to come in all. */
+  total: z.number().int().optional(),
   items: z.array(itemSchema).optional(),
   sources: z.array(sourceSchema).optional(),
   episodes: z.array(episodeSchema).optional(),
@@ -353,6 +398,9 @@ export const noteSchema = z.discriminatedUnion("kind", [
     second: z.number().min(0),
     duration: z.number().positive().optional(),
     device: z.string().max(120).optional(),
+    /** The `at` of the place this device had when it went on from it. Without it, or with another than
+     *  the server has, the furthest of the two places is kept. */
+    base: z.string().optional(),
   }),
   z.object({ kind: z.literal("heard"), ...onEpisode, heard: z.boolean() }),
   z.object({
@@ -512,7 +560,8 @@ const tokenSchema = z.object({
 });
 export type ApiToken = z.infer<typeof tokenSchema>;
 export const exportSchema = z.object({
-  app: z.literal("Cascade Reader"),
+  // The second is its name in the files of 2026.
+  app: z.enum(["Cascade", "Cascade Reader"]),
   version: z.literal(1),
   exported_at: moment,
   items: z.array(
@@ -605,6 +654,14 @@ export const ROUTES: readonly Route[] = [
   },
   {
     method: "POST",
+    path: "/setup/check",
+    summary: "Look at one field of the connection. Nothing is saved.",
+    auth: "setup",
+    request: checkFieldRequestSchema,
+    response: fieldCheckSchema,
+  },
+  {
+    method: "POST",
     path: "/setup/connect",
     summary: "Check a Supabase connection, and save it when every check passes.",
     auth: "setup",
@@ -623,7 +680,7 @@ export const ROUTES: readonly Route[] = [
     method: "GET",
     path: "/setup/connection",
     summary: "Where everything is kept, and whether the tables are the newest. Never the keys.",
-    auth: "session",
+    auth: "owner",
     response: connectionSchema,
   },
   {
@@ -635,6 +692,13 @@ export const ROUTES: readonly Route[] = [
     response: trafficSchema,
   },
   {
+    method: "POST",
+    path: "/connection/test",
+    summary: "Look at everything setup looked at, with what was saved then. Changes nothing.",
+    auth: "owner",
+    response: connectionTestSchema,
+  },
+  {
     method: "GET",
     path: "/setup/sql",
     summary: "The SQL to paste, when there is no automatic way in.",
@@ -643,10 +707,10 @@ export const ROUTES: readonly Route[] = [
   },
   {
     method: "POST",
-    path: "/setup/pin",
-    summary: "Choose the PIN: setup's last step before the sources.",
+    path: "/setup/passcode",
+    summary: "Choose the passcode: setup's last step before the sources.",
     auth: "setup",
-    request: createPinRequestSchema,
+    request: createPasscodeRequestSchema,
     response: ok,
   },
   {
@@ -661,24 +725,69 @@ export const ROUTES: readonly Route[] = [
     method: "GET",
     path: "/setup/library",
     summary: "How far the library is filled.",
-    auth: "session",
+    auth: "owner",
     response: libraryStateSchema,
   },
   {
     method: "POST",
-    path: "/auth/pin",
+    path: "/auth/passcode",
     summary:
-      "Sign in with the PIN. A `client` is answered with its tokens; a browser gets a cookie.",
+      "Sign in with the passcode. A `client` is answered with its tokens; a browser gets a cookie.",
     auth: "open",
-    request: pinRequestSchema,
+    request: passcodeRequestSchema,
     response: z.union([clientSessionSchema, sessionSchema]),
   },
   {
     method: "POST",
-    path: "/auth/pin/change",
-    summary: "Choose another PIN.",
+    path: "/auth/passcode/change",
+    summary: "Choose another passcode.",
     auth: "session",
-    request: changePinRequestSchema,
+    request: changePasscodeRequestSchema,
+    response: ok,
+  },
+  {
+    method: "POST",
+    path: "/auth/passkey/options",
+    summary: "What to ask a browser for, to sign in with a passkey of this address.",
+    auth: "open",
+    response: passkeyOptionsSchema,
+  },
+  {
+    method: "POST",
+    path: "/auth/passkey",
+    summary: "Sign in with a passkey.",
+    auth: "open",
+    request: passkeyRequestSchema,
+    response: z.union([clientSessionSchema, sessionSchema]),
+  },
+  {
+    method: "GET",
+    path: "/auth/passkeys",
+    summary: "The passkeys, of every address.",
+    auth: "session",
+    response: passkeysSchema,
+  },
+  {
+    method: "POST",
+    path: "/auth/passkeys/options",
+    summary: "What to ask a browser for, to make a passkey for this address.",
+    auth: "session",
+    response: passkeyOptionsSchema,
+  },
+  {
+    method: "POST",
+    path: "/auth/passkeys",
+    summary: "Add the passkey a browser made.",
+    auth: "session",
+    request: addPasskeyRequestSchema,
+    response: passkeySchema,
+    status: 201,
+  },
+  {
+    method: "DELETE",
+    path: "/auth/passkeys/{id}",
+    summary: "Remove a passkey.",
+    auth: "session",
     response: ok,
   },
   {
@@ -939,7 +1048,7 @@ export const ROUTES: readonly Route[] = [
     method: "DELETE",
     path: "/devices/{id}",
     summary: "Sign one device out.",
-    auth: "owner",
+    auth: "session",
     response: ok,
   },
   {
@@ -961,7 +1070,7 @@ export const ROUTES: readonly Route[] = [
   {
     method: "DELETE",
     path: "/tokens/{id}",
-    summary: "Revoke an API token.",
+    summary: "Stop an API token. Its open streams end at once.",
     auth: "session",
     response: ok,
   },
@@ -1053,10 +1162,10 @@ export function openApiDocument(version: string): Record<string, unknown> {
   return {
     openapi: "3.1.0",
     info: {
-      title: "Cascade Reader",
+      title: "Cascade",
       version,
       description:
-        "The API of one Cascade Reader. A client signs in with `POST /auth/pin` and device kind `client`, or sends an API token made in Sources. Both go in `Authorization: Bearer <token>`. A request over a limit is answered 429 with `Retry-After`.",
+        "The API of one Cascade. A client signs in with `POST /auth/passcode` and device kind `client`, or sends an API token made in Settings. Both go in `Authorization: Bearer <token>`. A request over a limit is answered 429 with `Retry-After`.",
     },
     servers: [{ url: "/api/v1" }],
     paths,
@@ -1066,7 +1175,7 @@ export function openApiDocument(version: string): Record<string, unknown> {
         bearer: {
           type: "http",
           scheme: "bearer",
-          description: "An API token made in Sources, or a session's access token.",
+          description: "An API token made in Settings, or a session's access token.",
         },
         session: {
           type: "http",

@@ -4,11 +4,29 @@ What changed for whoever uses Cascade or builds on it. The newest is on top.
 
 ## Unreleased
 
+### The same as in the other apps
+
+- The app is called Cascade, in every place.
+- The PIN is a passcode now. The one you have goes on working. Its page has no words, only the sea, the dots and the keys, and the boat goes further with each digit. The last digit sends it. To change it, the one you have is asked for first. The variable for a forgotten one is `RESET_PASSCODE`.
+- A passkey can open Cascade as well: Settings, Passcode adds one.
+- After five wrong passcodes the server waits, for everybody and also after a restart. A device that is signed in goes on.
+- Settings is a list of pages: Passcode, Devices, API tokens, Connection and the rest each have their own.
+- What cannot be undone is asked first, in a window. What can be undone is done, and shows _Undo_.
+- Setup is three pages. Each field is looked at when you leave it, and says what is wrong in words.
+- Messages come one at a time in one box above the bar. With no signal a small sign stays, and counts what waits to be sent.
+- A change that the server does not take is kept, and can be looked at. Before, it was dropped.
+- What was done on another device comes in its place with a line of light around it. Of two places in an episode the furthest is kept.
+- Signing out works with no signal.
+- A new version always says so, also in an app that is open the whole time, and never loads by itself.
+- The boat goes through the wave as Cascade is started. A touch skips it.
+- An address of nothing, and a page that breaks, each have a picture and a way out. What breaks takes only its own page with it.
+
 ### For an iPhone app
 
 - An API token and the server's address are enough for a whole app. How to build one is in [docs/iphone-app.md](docs/iphone-app.md).
 - `GET /api/v1/live` tells at once that something changed, over one connection to this server.
-- An API token no longer changes the PIN, signs devices out, reads or changes the Supabase connection, or revokes tokens. Do that in the web app.
+- An API token no longer changes the passcode, signs devices out, changes the Supabase connection, or stops tokens. Do that in the web app.
+- The live stream says `ready` at once, and ends at once when its token is stopped. The first page of `/sync` says how many rows there are in all.
 
 ### Reading, listening, saving
 
@@ -16,14 +34,12 @@ What changed for whoever uses Cascade or builds on it. The newest is on top.
 - The player unfolds out of the bar at the bottom, and shows what the episode is about, its download and My list.
 - One bookmark saves a story: out of Browse, and in Saved until you take it out. What was "for later" or "kept" is all in Saved.
 - A download can be removed where it is.
-- The demo has journeys: Cascade is used from setup to the last page while you watch. A touch stops it, and you can go on from there yourself.
-- The demo opens with a button in place of a switch that nobody ever saw switched on.
-- Sources has a row at its top that leads to each of its parts, and Connection is among the settings, after the API tokens.
-- Sources, Connection shows what goes over the connection as it happens, on both sides of the server.
+- The demo opens with a button in Settings, and at `/demo`.
+- Settings, Connection shows what goes over the connection as it happens, on both sides of the server.
 
 ### Fixed
 
-- A new version of the app is taken by itself as the app is opened, or with a touch on _Reload_ while it is used. Before, it waited until every window of the app was closed. To get this one, close them all once more.
+- A new version waited until every window of the app was closed. Now _Reload_ takes it. To get this one, close them all once more.
 - The archive of This American Life was missing its first two hundred episodes and the newest ones.
 - Titles from the SCP Wiki no longer end in the name of the site.
 - A touch on the menu while something was closing left the app.
@@ -35,5 +51,5 @@ What changed for whoever uses Cascade or builds on it. The newest is on top.
 - Notices lay over the small player and its button.
 - What scrolls in the player went away along a straight line, and now does behind the cut edge.
 - On a short phone, the sheets of paper during setup covered the words above them.
-- Search, Sources and Connection come up as a sheet of paper with a cut edge. Before, what lay under them looked chopped off on the way.
+- Search and Settings come up as a sheet of paper with a cut edge. Before, what lay under them looked chopped off on the way.
 - A part of the app or a picture that does not arrive is asked for again. Before, one missing part took the whole page with it.

@@ -7,7 +7,7 @@ import { open, useApp, useStore } from "@/lib/client/go";
 import { useLive } from "@/lib/client/live";
 import { place } from "@/lib/client/place";
 import { EASE, move, ms, over } from "@/lib/motion";
-import { Block } from "./browse";
+import { Block } from "./block";
 import { Boat, Chips, Edge, Icon, Pause, Play, Round } from "./paper";
 
 type Which = "mine" | "here" | "unheard" | "year";
@@ -372,6 +372,7 @@ const Strip = memo(function Strip({
     <div
       ref={box}
       className="episode"
+      data-number={number}
       data-coming={coming || leaving || undefined}
       style={{ "--colour": `var(--${colour})` } as React.CSSProperties}
       onPointerDown={() => {

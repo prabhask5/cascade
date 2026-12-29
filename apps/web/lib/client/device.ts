@@ -60,5 +60,11 @@ export function deviceName(): string {
   return installed() ? what : browser ? `${what}, ${browser}` : what;
 }
 
+/** What it signs in as. */
+export const thisDevice = () => ({
+  name: deviceName(),
+  kind: installed() ? ("pwa" as const) : ("web" as const),
+});
+
 /** Where the pictures are kept, for the service worker too. */
 export const PICTURES = "cr-pictures";
