@@ -277,6 +277,29 @@ test("stopped, one is where it was, with everything one's own to press", async (
   expect(await part(page)).toBe("A card opens");
 });
 
+test("a field brings no keyboard up in a journey, and its own kind of it afterwards", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seen });
+    document.addEventListener("focusin", (e) => {
+      if (e.target instanceof HTMLInputElement) seen.push(e.target.inputMode);
+    });
+  });
+  await start(page, "Making it yours", 0.1);
+  const address = page.getByLabel("Address of a feed or a website");
+  await expect(address).toBeFocused({ timeout: 90_000 });
+  await expect(address).toHaveAttribute("inputmode", "none");
+  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+  expect(new Set(seen)).toEqual(new Set(["none"]));
+  await key(page, "Stop the journey").click();
+  await expect(sign(page)).toBeVisible();
+  await expect(address).not.toBeFocused();
+  await expect(address).toHaveAttribute("inputmode", "url");
+});
+
 test("nothing of a journey makes the page longer than the screen", async ({ page }) => {
   test.setTimeout(300_000);
   await page.evaluate(() => {
