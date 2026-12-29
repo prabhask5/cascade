@@ -398,6 +398,9 @@ export const noteSchema = z.discriminatedUnion("kind", [
     second: z.number().min(0),
     duration: z.number().positive().optional(),
     device: z.string().max(120).optional(),
+    /** The `at` of the place this device had when it went on from it. Without it, or with another than
+     *  the server has, the furthest of the two places is kept. */
+    base: z.string().optional(),
   }),
   z.object({ kind: z.literal("heard"), ...onEpisode, heard: z.boolean() }),
   z.object({

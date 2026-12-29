@@ -19,8 +19,8 @@ const shells = files(".next/server/app", /\.html$/)
   .map((file) => `/${relative(app, file).replace(/\.html$/, "")}`)
   .filter((path) => !path.split("/").some((part) => part.startsWith("_")))
   .map((path) => (path === "/index" ? "/" : path))
-  // Setting up and signing in are done with the server, and are not kept for when it is away.
-  .filter((path) => path !== "/setup" && path !== "/signin" && !path.startsWith("/demo"));
+  // Setting up is done with the server, and is not kept for when it is away.
+  .filter((path) => path !== "/setup" && !path.startsWith("/demo"));
 
 const statics = files(".next/static", /\.(js|css)$/).map(
   (file) => `/demo/_next/static/${relative(resolve(web, ".next/static"), file)}`,
@@ -44,6 +44,7 @@ await build({
       ...inPublic("demo/fonts", /\.woff2$/).filter((file) => !file.includes("inter")),
       ...inPublic("demo/workers", /\.js$/),
       ...inPublic("demo/icons", /\.png$/),
+      ...inPublic("demo/pictures", /\.svg$/),
       "/demo/board/b-tal.webp",
       "/demo/app.webmanifest",
     ]),

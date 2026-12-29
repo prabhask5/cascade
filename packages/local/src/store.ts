@@ -41,6 +41,22 @@ export interface Snapshot {
   texts: ReadonlySet<string>;
   /** Notes not yet sent. */
   waiting: number;
+  /** Notes the server did not take, with the reason: kept until the owner decides. */
+  refused: readonly Refused[];
+}
+export interface Refused {
+  note: Note;
+  why: string;
+  at: string;
+}
+/** What was done on another device, as it comes. */
+export interface Elsewhere {
+  /** Those that were here, and are others now. */
+  items: string[];
+  /** Those that have come to the table. */
+  come: string[];
+  listens: Listen[];
+  sources: string[];
 }
 
 export interface Clock {
@@ -76,9 +92,23 @@ export class Store {
     settings: DEFAULTS,
     texts: new Set(),
     waiting: 0,
+    refused: [],
   };
 
-  constructor(options: { factory?: IDBFactory; clock?: Clock; name?: string } = {}) {
+  private onElsewhere: ((news: Elsewhere) => void) | undefined;
+  private onRefused: (() => void) | undefined;
+
+  constructor(
+    options: {
+      factory?: IDBFactory;
+      clock?: Clock;
+      name?: string;
+      onElsewhere?: (news: Elsewhere) => void;
+      onRefused?: () => void;
+    } = {},
+  ) {
+    this.onElsewhere = options.onElsewhere;
+    this.onRefused = options.onRefused;
     this.factory = options.factory;
     this.name = options.name ?? NAME;
     this.clock = options.clock ?? { now: () => new Date(), id: () => crypto.randomUUID() };
@@ -114,7 +144,7 @@ export class Store {
       },
       this.factory,
     );
-    const [items, bodies, sources, episodes, listens, outbox, settings, cursor] = await transact(
+    const [items, bodies, sources, episodes, listens, outbox, settings, cursor, refused] = await transact(
       this.db,
       [...TABLES],
       "readonly",
@@ -128,6 +158,7 @@ export class Store {
           request(s.outbox!.getAll()) as Promise<{ n: number; note: Note }[]>,
           request(s.meta!.get("settings")) as Promise<Settings | undefined>,
           request(s.meta!.get("cursor")) as Promise<number | undefined>,
+          request(s.meta!.get("refused")) as Promise<Refused[] | undefined>,
         ]),
     );
     this.outbox = outbox;
@@ -145,6 +176,7 @@ export class Store {
       episodes: new Map(episodes.map((e) => [e.number, e])),
       texts: new Set(bodies),
       waiting: outbox.length,
+      refused: refused ?? [],
       ...this.withNotes(),
     });
   }
@@ -186,6 +218,8 @@ export class Store {
     // Two things done in the same millisecond still have an order.
     this.last = Math.max(this.last + 1, this.clock.now().getTime());
     const note = { ...what, id: this.clock.id(), at: new Date(this.last).toISOString() } as Note;
+    // What it goes on from: the server's word, whatever waits here.
+    if (note.kind === "listen") note.base ??= this.said.listens.get(note.number)?.at ?? "-infinity";
     const drop: number[] = [];
     // Where one is in an episode or a text is said many times: only the last of those matters.
     if (note.kind === "listen" || note.kind === "place") {
@@ -233,7 +267,7 @@ export class Store {
     this.sending = batch.length - 1;
     return batch;
   }
-  /** Takes off what the server has. What it refused goes too: it will never be accepted. */
+  /** Takes off what the server has. What it refused is kept beside, with the reason. */
   async settle(batch: { n: number; note: Note }[], results: NoteResult[] | null): Promise<void> {
     this.sending = -1;
     if (!results) return;
@@ -242,12 +276,19 @@ export class Store {
     const items: Item[] = [];
     const listens: Listen[] = [];
     let settings: Settings | undefined;
+    const refused: Refused[] = [];
     for (const { n, note } of batch) {
       const result = answered.get(note.id);
       if (!result) continue;
       done.add(n);
       if (result.status === "refused") {
-        console.warn(`[sync] a note was refused: ${result.message ?? ""}`);
+        // Where one is in a text or an episode is said again by itself.
+        if (note.kind !== "place" && note.kind !== "listen")
+          refused.push({
+            note,
+            why: result.message ?? "Your server gave no reason.",
+            at: this.clock.now().toISOString(),
+          });
         continue;
       }
       // Until the next pull brings it back, this is what the server now says.
@@ -268,8 +309,14 @@ export class Store {
       } else this.said.settings = settings = applyToSettings(this.said.settings, note);
     }
     this.outbox = this.outbox.filter((entry) => !done.has(entry.n));
-    this.show({ waiting: this.outbox.length, ...this.withNotes() });
+    this.show({
+      waiting: this.outbox.length,
+      ...(refused.length ? { refused: [...this.snapshot.refused, ...refused] } : {}),
+      ...this.withNotes(),
+    });
+    if (refused.length) this.onRefused?.();
     await this.write(["outbox", "items", "listens", "meta"], (s) => {
+      if (refused.length) s.meta!.put(this.snapshot.refused, "refused");
       for (const n of done) s.outbox!.delete(n);
       for (const item of items) s.items!.put(item);
       for (const listen of listens) s.listens!.put(listen);
@@ -277,10 +324,20 @@ export class Store {
     });
   }
 
+  /** One that was refused: it is sent once more, as if it were done now, or let go. */
+  async decide({ note }: Refused, again: boolean): Promise<void> {
+    const refused = this.snapshot.refused.filter((each) => each.note.id !== note.id);
+    this.show({ refused });
+    const { id: _id, at: _at, ...what } = note;
+    if (again) await this.act(what as NewNote);
+    await this.write(["meta"], (s) => void s.meta!.put(refused, "refused"));
+  }
+
   // ── what the server says ─────────────────────────────────────────────────
   after = (): number => this.cursor;
 
   async ingest(page: Changes): Promise<void> {
+    const before = this.snapshot;
     for (const item of page.items ?? []) this.said.items.set(item.id, item);
     for (const listen of page.listens ?? []) this.said.listens.set(listen.number, listen);
     if (page.settings) this.said.settings = page.settings;
@@ -302,6 +359,7 @@ export class Store {
     }
     if (!page.more && !this.snapshot.filled) change.filled = true;
     if (Object.keys(change).length) this.show(change);
+    if (before.filled) this.compare(before, page);
     await this.write(["items", "sources", "episodes", "listens", "meta"], (s) => {
       for (const x of page.items ?? []) s.items!.put(x);
       for (const x of page.sources ?? []) s.sources!.put(x);
@@ -310,6 +368,30 @@ export class Store {
       if (page.settings) s.meta!.put(page.settings, "settings");
       s.meta!.put(page.seq, "cursor");
     });
+  }
+
+  /** What this page has changed on the screen was done elsewhere: what is done here is shown at once. */
+  private compare(was: Snapshot, page: Changes): void {
+    const now = this.snapshot;
+    const news: Elsewhere = { items: [], come: [], listens: [], sources: [] };
+    for (const { id } of page.items ?? []) {
+      const [a, b] = [was.items.get(id), now.items.get(id)];
+      if (!a) {
+        if (b?.state === "table") news.come.push(id);
+      } else if (b && (a.state !== b.state || a.kept !== b.kept || b.place - a.place > 0.01))
+        news.items.push(id);
+    }
+    for (const { number } of page.listens ?? []) {
+      const [a, b] = [was.listens.get(number) ?? unheard(number), now.listens.get(number)];
+      if (b && (a.second !== b.second || a.heard !== b.heard || a.on_list !== b.on_list))
+        news.listens.push(b);
+    }
+    for (const { id, enabled, removed } of page.sources ?? []) {
+      const a = was.sources.find((s) => s.id === id);
+      if (a && (a.enabled !== enabled || a.removed !== removed)) news.sources.push(id);
+    }
+    if (news.items.length || news.come.length || news.listens.length || news.sources.length)
+      this.onElsewhere?.(news);
   }
 
   /** Forgets the server's side, to take it afresh; what is waiting to be sent stays. */

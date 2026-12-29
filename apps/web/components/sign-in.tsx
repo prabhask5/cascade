@@ -1,89 +1,115 @@
 "use client";
-// The one hidden owner is let in by the passcode.
-import type { Instance } from "@cascade/shared/api";
-import { useCallback, useEffect, useState } from "react";
-import { hop } from "@/lib/client/hop";
+// The one hidden owner is let in by the passcode, or by a passkey; the server says whether it is
+// right. One of the few pages that may wait for the network.
+import type { SetupState } from "@cascade/shared/api";
+import { useEffect, useRef, useState } from "react";
 import { ask, Refused } from "@/lib/client/api";
+import { home, recall, thisDevice } from "@/lib/client/device";
+import { hop } from "@/lib/client/hop";
 import { keepPasscode } from "@/lib/client/keep-passcode";
-import { deviceName, home, installed, note, recall } from "@/lib/client/device";
-import { PasscodePad, PasscodeSays, waitWords } from "./pad";
+import { OPENED } from "@/lib/client/opening";
+import { signWithPasskey } from "@/lib/client/passkey";
+import { tellLeft } from "@/lib/client/sign-out";
 import { warm } from "@/lib/client/verifier";
-import { Ashore } from "./sea";
+import { NOT_THAT, Pad, type PadHands } from "./pad";
+
+const AWAY = "Your server isn’t answering.";
+const NO_SIGNAL = "There is no signal to sign in with.";
+/** A server that did not answer is asked again after this. */
+const AGAIN_MS = 5000;
 
 export function SignIn() {
-  const [passcode, setPasscode] = useState("");
-  const [wrong, setWrong] = useState(0);
-  const [length, setLength] = useState<number | null>(null);
-  const [trouble, setTrouble] = useState<string | null>(null);
+  const [state, setState] = useState<SetupState>();
+  const [length, setLength] = useState(6);
   const [busy, setBusy] = useState(false);
-  const [until, setUntil] = useState(0);
-  const [, tick] = useState(0);
-  const look = useCallback(
-    () =>
-      ask<Instance>("GET", "/instance").then((i) => {
-        setLength(i.passcode?.length ?? null);
-        note("passcode-length", i.passcode?.length ?? null);
-      }),
-    [],
-  );
+  const [said, setSaid] = useState("");
+  const [until, setUntil] = useState<number>();
+  const pad = useRef<PadHands>(null);
+
   useEffect(() => {
     warm();
-    setLength(recall<number | null>("passcode-length", null));
-    look().catch(() => setTrouble("The server is not reached."));
-  }, [look]);
-  useEffect(() => {
-    if (!until) return;
-    const id = setInterval(() => {
-      tick((n) => n + 1);
-      if (Date.now() >= until) {
-        setUntil(0);
-        setTrouble(null);
+    setLength(recall("passcode-length", 6));
+    let later: ReturnType<typeof setTimeout> | undefined;
+    let gone = false;
+    const look = async () => {
+      clearTimeout(later);
+      try {
+        // A device that signed out with no signal says so first.
+        await tellLeft();
+        const now = await ask<SetupState>("GET", "/setup/state");
+        if (gone) return;
+        if (now.stage !== "complete" && !now.passcode) return hop(home("setup"), true);
+        setSaid("");
+        setLength(now.passcode?.length ?? 6);
+        setState(now);
+      } catch {
+        if (gone) return;
+        setSaid(navigator.onLine ? AWAY : NO_SIGNAL);
+        // By itself too: a browser does not always say that there is signal again.
+        later = setTimeout(look, AGAIN_MS);
       }
-    }, 1000);
-    return () => clearInterval(id);
-  }, [until]);
-  const wait = until ? Math.max(1, Math.ceil((until - Date.now()) / 1000)) : 0;
-  const send = async (value: string) => {
-    if (busy || wait) return;
+    };
+    const again = () => void look();
+    again();
+    addEventListener("online", again);
+    return () => {
+      gone = true;
+      clearTimeout(later);
+      removeEventListener("online", again);
+    };
+  }, []);
+
+  const enter = async (passcode: string | null) => {
+    await Promise.all([keepPasscode(passcode), pad.current?.right()]);
+    // Whoever has just come in has seen the boat sail off: it does not open once more.
+    sessionStorage.setItem(OPENED, "1");
+    hop(home(), true);
+  };
+  const submit = async (passcode: string) => {
+    if (busy) return;
     setBusy(true);
-    setTrouble(null);
+    setSaid("");
     try {
-      await ask("POST", "/auth/passcode", {
-        passcode: value,
-        device: { name: deviceName(), kind: installed() ? "pwa" : "web" },
-      });
-      await keepPasscode(value);
-      hop(home(), true);
+      await ask("POST", "/auth/passcode", { passcode, device: thisDevice() });
+      return await enter(passcode);
     } catch (error) {
-      setPasscode("");
-      setWrong((n) => n + 1);
-      setTrouble((error as Error).message);
-      if (error instanceof Refused) {
-        if (error.retryAfter) setUntil(Date.now() + error.retryAfter * 1000);
-        // The passcode may have been changed on another device, to one that is longer or shorter: until
-        // that is known, no digit is the last one.
-        setLength(null);
-        void look().catch(() => {});
-      }
-      setBusy(false);
+      await pad.current?.wrong();
+      if (!(error instanceof Refused)) setSaid(navigator.onLine ? AWAY : NO_SIGNAL);
+      else if (error.retryAfter) setUntil(Date.now() + error.retryAfter * 1000);
+      else setSaid(error.code === "unauthorized" ? NOT_THAT : error.message);
     }
+    // It may have been changed on another device, to one that is longer or shorter.
+    await ask<SetupState>("GET", "/setup/state").then(
+      (now) => setLength(now.passcode?.length ?? 6),
+      () => {},
+    );
+    setBusy(false);
+  };
+  const withPasskey = async () => {
+    setBusy(true);
+    setSaid("");
+    try {
+      const response = await signWithPasskey(await ask("POST", "/auth/passkey/options", {}));
+      if (response) {
+        await ask("POST", "/auth/passkey", { response, device: thisDevice() });
+        return await enter(null);
+      }
+    } catch (error) {
+      setSaid(error instanceof Refused ? error.message : navigator.onLine ? AWAY : NO_SIGNAL);
+    }
+    setBusy(false);
   };
   return (
-    <Ashore>
-      <PasscodeSays trouble={wait ? waitWords(wait) : trouble}>Your passcode</PasscodeSays>
-      <PasscodePad
-        label="Your passcode"
-        value={passcode}
-        change={(value) => {
-          setPasscode(value);
-          setTrouble(null);
-        }}
-        send={(value) => void send(value)}
-        length={length}
-        sender="Open"
-        busy={busy || wait > 0}
-        wrong={wrong}
-      />
-    </Ashore>
+    <Pad
+      hands={pad}
+      length={length}
+      said={said}
+      until={until}
+      onWaited={() => setUntil(undefined)}
+      resting={busy}
+      closed={!state}
+      onDone={(passcode) => void submit(passcode)}
+      onPasskey={state?.passkeys.length ? () => void withPasskey() : undefined}
+    />
   );
 }

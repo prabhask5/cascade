@@ -1,0 +1,221 @@
+/* The passcode: the page it opens the app with, and the keys it is chosen on. */
+.code {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ground);
+  display: flex;
+  flex-direction: column;
+}
+.lock .code {
+  position: absolute;
+}
+.code-pad {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 0 20px calc(max(var(--bottom), 24px) + 9px);
+}
+.code-pad .keys {
+  max-width: 329px;
+}
+.code .dots {
+  margin: 34px 0 0;
+}
+.code-said {
+  min-height: 24px;
+  margin: 8px 0 34px;
+  font: 600 15px/24px var(--font-ui);
+  color: var(--soft);
+  text-align: center;
+  text-wrap: balance;
+}
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 13px;
+  height: 22px;
+  align-items: center;
+}
+.dots i {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  transition: background-color 0.15s;
+}
+.dots i[data-on] {
+  background: var(--deep);
+  animation: dot 0.28s;
+}
+@keyframes dot {
+  40% {
+    transform: scale(1.35);
+  }
+}
+.keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  width: 100%;
+  transition: opacity 0.2s;
+}
+.keys[data-closed] {
+  transition-delay: 0.4s;
+  opacity: 0.45;
+}
+.keys button {
+  height: 62px;
+  border-radius: 20px;
+  background: var(--sheet);
+  font: 400 26px var(--font-name);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 2px rgba(37, 36, 63, 0.08);
+}
+.keys button[data-word] {
+  background: none;
+  box-shadow: none;
+  font: 600 16px var(--font-ui);
+}
+.code-passkey {
+  width: 100%;
+  max-width: 329px;
+  margin-top: 14px;
+}
+.only-read {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ── the sea over it ── */
+.sea {
+  position: relative;
+  flex: 1;
+  min-height: 90px;
+  overflow: hidden;
+  --w1: light-dark(#d3c4ec, #746883);
+  --w2: light-dark(#b9c8f1, #626c88);
+  --w3: light-dark(#8fa8e6, #495a83);
+  --w4: var(--ground);
+  background: light-dark(#e4eafb, #202140);
+}
+.sea-sun {
+  position: absolute;
+  left: 76%;
+  top: 27%;
+  width: 92px;
+  height: 92px;
+  margin: -46px;
+  border-radius: 50%;
+  background: light-dark(#f5e8b2, #d8cc9a);
+}
+.sea-water {
+  position: absolute;
+  inset: 40% 0 0;
+}
+.sea-far ~ .sea-water {
+  top: 58%;
+}
+.sea-near ~ .sea-water {
+  top: 74%;
+}
+.sea-near ~ .sea-water ~ .sea-water {
+  top: 93%;
+}
+.sea-near ~ .sea-water ~ .sea-water ~ .sea-water {
+  display: none;
+}
+.sea-far,
+.sea-near {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.sea-far {
+  top: calc(48% - 26px);
+  animation: far 34s linear infinite;
+}
+@keyframes far {
+  from {
+    transform: translateX(-22%);
+  }
+  to {
+    transform: translateX(105%);
+  }
+}
+.sea-near {
+  top: calc(58% - 22px);
+  transform: translateX(calc(10% + var(--sailed) * 62%));
+  transition: transform 1.1s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.sea[data-off] .sea-near {
+  transform: translateX(110%);
+  transition: transform 1.5s cubic-bezier(0.5, 0, 0.8, 0.6);
+}
+
+/* ── choosing one ── */
+.choosing {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.choosing .dots {
+  margin-top: 16px;
+}
+.choosing .keys {
+  max-width: 329px;
+  margin-top: auto;
+}
+
+@media (max-height: 640px) {
+  .code .dots {
+    margin-top: 16px;
+  }
+  .code-said {
+    margin-bottom: 12px;
+  }
+  .keys {
+    gap: 8px;
+  }
+  .keys button {
+    height: 52px;
+  }
+}
+@media (min-width: 900px) {
+  .code {
+    flex-direction: row;
+  }
+  .sea {
+    flex: 0 0 58.4%;
+    --w4: light-dark(#5e79c4, #35477d);
+    --w5: light-dark(#3d3a72, #26254c);
+  }
+  .sea-near ~ .sea-water ~ .sea-water {
+    top: 86%;
+  }
+  .sea-near ~ .sea-water ~ .sea-water ~ .sea-water {
+    display: block;
+    top: 96%;
+  }
+  .code-pad {
+    flex: 1;
+    width: auto;
+    justify-content: center;
+    padding: 0 20px;
+  }
+  .code-said {
+    margin-bottom: 26px;
+  }
+  .choosing .keys {
+    margin-top: 6px;
+  }
+}

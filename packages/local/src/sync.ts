@@ -21,9 +21,9 @@ export interface Transport {
   titles: (have: string | null) => Promise<Titles>;
 }
 
-/** A second, doubling to five minutes. */
+/** A second, doubling to half a minute. */
 export const backoff = (failures: number): number =>
-  Math.min(1000 * 2 ** Math.max(0, failures - 1), 300_000);
+  Math.min(1000 * 2 ** Math.max(0, failures - 1), 30_000);
 
 export interface SyncOptions {
   later?: (run: () => void, ms: number) => unknown;

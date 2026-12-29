@@ -2,7 +2,8 @@
 // cr_apply_note); a parity test runs both over the same notes and holds them together.
 import type { Item, Listen, Note, Settings } from "@cascade/shared/api";
 
-const when = (at: string) => (at === "-infinity" ? -Infinity : Date.parse(at));
+const BEFORE = "-infinity";
+const when = (at: string) => (at === BEFORE ? -Infinity : Date.parse(at));
 
 /** The item after a note about it. The same object when nothing changes. */
 export function applyToItem(item: Item, note: Note): Item {
@@ -73,16 +74,22 @@ export const unheard = (number: number): Listen => ({
 
 export function applyToListen(listen: Listen, note: Note): Listen {
   switch (note.kind) {
-    case "listen":
-      if (when(listen.at) > when(note.at)) return listen;
+    case "listen": {
+      // It goes on from what is here: by the same device, or by one that had seen this.
+      const follows =
+        when(listen.at) <= when(note.at) &&
+        (listen.device === (note.device ?? null) || when(listen.at) === when(note.base ?? BEFORE));
+      // Two devices, and neither knew of the other: the furthest stays.
+      if (!follows && note.second <= listen.second) return listen;
       return {
         ...listen,
         second: note.second,
         furthest: Math.max(listen.furthest, note.second),
         duration: note.duration ?? listen.duration,
         device: note.device ?? null,
-        at: note.at,
+        at: when(listen.at) > when(note.at) ? listen.at : note.at,
       };
+    }
     case "heard":
       return note.heard
         ? {

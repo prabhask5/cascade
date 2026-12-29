@@ -240,6 +240,9 @@ export async function refreshFor(refreshToken: string): Promise<Held> {
   return toHeld(data.session);
 }
 
+/** Whoever listens and may not any more is let go at once (live.ts). */
+const askAgain = (): void => globalThis.__cascadeLive?.askAgain();
+
 /** Ends the session a bearer token is of, and takes its device off the list. */
 export async function signOutBearer(req: NextRequest, caller: Caller): Promise<void> {
   const config = requireConfig();
@@ -250,6 +253,7 @@ export async function signOutBearer(req: NextRequest, caller: Caller): Promise<v
       .from("cr_devices")
       .update({ revoked_at: new Date().toISOString(), auth_session_id: null })
       .eq("auth_session_id", caller.sessionId);
+  askAgain();
   await logEvent("signed_out", req);
 }
 
@@ -415,6 +419,7 @@ export async function signOut(req: NextRequest): Promise<void> {
         .update({ revoked_at: new Date().toISOString(), auth_session_id: null })
         .eq("auth_session_id", session.sessionId);
     }
+    askAgain();
     await logEvent("signed_out", req);
   } catch (err) {
     // A session that has already ended is signed out.
@@ -440,6 +445,7 @@ export async function signOutEverywhere(req: NextRequest, token: string): Promis
     .update({ revoked_at: new Date().toISOString(), auth_session_id: null })
     .eq("user_id", config.ownerUserId)
     .is("revoked_at", null);
+  askAgain();
   await logEvent("signed_out_everywhere", req);
 }
 
@@ -498,6 +504,7 @@ export async function revokeDevice(req: NextRequest, deviceId: string): Promise<
     .from("cr_devices")
     .update({ revoked_at: new Date().toISOString(), auth_session_id: null })
     .eq("id", deviceId);
+  askAgain();
   await logEvent("device_revoked", req);
   return true;
 }
@@ -561,6 +568,7 @@ export async function revokeToken(req: NextRequest, id: string): Promise<boolean
     .select("id")
     .maybeSingle();
   if (!data) return false;
+  askAgain();
   await logEvent("token_revoked", req);
   return true;
 }

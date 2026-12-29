@@ -21,7 +21,11 @@ const ICONS = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   undo: '<path d="M8 5L4 9l4 4"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11H9"/>',
   list: '<path d="M4 6h16M4 12h16M4 18h10"/>',
-  passcode: '<path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/>',
+  next: '<path d="M9 5l7 7-7 7"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 5.500A2 2 0 0 0 14 4H6a2 2 0 0 0-2 2v8a2 2 0 0 0 1.5 2"/>',
+  passkey:
+    '<circle cx="9" cy="8" r="4"/><path d="M2.5 20c0-4 3-6 6.5-6 1.3 0 2.5.3 3.5.8"/><circle cx="17.5" cy="13" r="2.8"/><path d="M17.5 15.800V21l1.6-1.300M17.5 18l1.6-1"/>',
+  pin: '<path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/>',
 } as const;
 export type IconName = keyof typeof ICONS;
 export const icon = (name: IconName, size = 22, width = 1.8): string =>

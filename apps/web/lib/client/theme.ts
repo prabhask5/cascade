@@ -8,7 +8,7 @@ import { note, recall } from "./device";
 type Choice = Settings["theme"];
 export const THEME_SCRIPT = `try{var t=JSON.parse(localStorage.getItem("cr-theme"));if(t==="day"||t==="night")document.documentElement.dataset.theme=t}catch(e){}`;
 
-const isNight = (choice: Choice): boolean =>
+export const isNight = (choice: Choice): boolean =>
   choice === "night" || (choice === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
 const put = (choice: Choice) => {
   if (choice === "system") delete document.documentElement.dataset.theme;

@@ -1,157 +1,189 @@
-// What rises from the bottom for a moment: the toast with its Undo, and the strip that says
-// there is no signal, or that it is back.
-import { useEffect, useLayoutEffect, useRef } from "react";
+// What the app says by itself, and what the keys do.
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { hop } from "@/lib/client/hop";
 import { home } from "@/lib/client/device";
 import { close, open, useApp, useStore, useView } from "@/lib/client/go";
-import { move, ms } from "@/lib/motion";
+import { type Slip, SLIPS } from "@/lib/client/messages";
+import { EASE, move, over } from "@/lib/motion";
 import { Block } from "./browse";
-import { Boat, Icon, Water } from "./paper";
+import { Boat, Icon } from "./paper";
 
 export { Mini } from "./mini";
 
-export function Toast() {
-  const toast = useView((v) => v.toast);
+/** What the app says by itself: a box at the foot of the page, one at a time, which moves nothing on
+ *  it. And while there is no signal, a small sign that says so. */
+export function Messages() {
+  const slip = useView((v) => v.slips[0]);
+  const signal = useView((v) => v.signal);
+  const waiting = useStore((s) => s.waiting);
+  const app = useApp();
+  // The box about the signal folds up into the sign. Until it does there is no sign.
+  const [folding, setFolding] = useState(false);
+  const sign = signal ? "" : `No signal${waiting ? `, ${waiting} waiting` : ""}`;
+  const about = slip?.about === "signal";
+  useEffect(() => {
+    if (!about) setFolding(false);
+  }, [about]);
+  return (
+    <>
+      {sign && (!about || folding) && (
+        <p className="no-signal" role="status">
+          {sign}
+        </p>
+      )}
+      {slip && (
+        <Box
+          key={slip.about + slip.text}
+          slip={slip}
+          folds={sign !== "" && about}
+          onFold={() => setFolding(true)}
+          onGone={() => {
+            // Another may have come about the same while this one left.
+            if (app.view.value.slips[0] === slip) app.unsay(slip.about);
+          }}
+        />
+      )}
+      <News />
+    </>
+  );
+}
+
+function Box({
+  slip,
+  folds,
+  onFold,
+  onGone,
+}: {
+  slip: Slip;
+  folds: boolean;
+  onFold: () => void;
+  onGone: () => void;
+}) {
+  const waiting = useStore((s) => s.waiting);
   const box = useRef<HTMLDivElement>(null);
-  const n = toast?.n ?? 0;
+  const latest = useRef({ folds, onFold, onGone });
   useLayoutEffect(() => {
-    if (n)
+    latest.current = { folds, onFold, onGone };
+  });
+  const leave = async (isOver = false) => {
+    const { folds, onFold } = latest.current;
+    if (isOver && folds) onFold();
+    await over(
       move(
         box.current,
+        isOver && folds
+          ? [
+              { opacity: 1, transform: "none" },
+              { opacity: 0, transform: "scale(0.44, 0.62)" },
+            ]
+          : [{ opacity: 1 }, { opacity: 0, transform: "translateY(20px)" }],
+        {
+          duration: isOver && folds ? 360 : 180,
+          easing: isOver && folds ? EASE.inOut : "ease-in",
+          fill: "forwards",
+        },
+      ),
+    );
+    latest.current.onGone();
+  };
+  useLayoutEffect(
+    () =>
+      void move(
+        box.current,
         [
-          { transform: "translateY(90px)", opacity: 0 },
-          { transform: "none", opacity: 1 },
+          { opacity: 0, transform: "translateY(36px)" },
+          { opacity: 1, transform: "none" },
         ],
-        { duration: ms("settle") },
-      );
-  }, [n]);
-  const last = useRef(toast);
-  if (toast) last.current = toast;
-  const shown = toast ?? last.current;
+        { duration: 380 },
+      ),
+    [],
+  );
+  useEffect(() => {
+    if (slip.stays === undefined) return;
+    const timer = setTimeout(() => void leave(true), slip.stays);
+    return () => clearTimeout(timer);
+  }, [slip]);
+  const more = typeof slip.more === "function" ? slip.more(waiting) : slip.more;
   return (
-    <div className="toast-place" data-on={toast ? "" : undefined}>
-      <div className="toast" ref={box} role="status" aria-live="polite" inert={!toast}>
-        <span>
-          {toast?.text ?? ""}
-          {!toast && <i aria-hidden>{shown?.text}</i>}
-        </span>
-        {shown?.undo && (
-          <button type="button" onClick={() => toast?.undo?.()}>
-            {shown.act ?? "Undo"}
-          </button>
-        )}
-      </div>
+    <div className="slip" ref={box} role="status" data-dot={slip.dot}>
+      <span>
+        {slip.text}
+        {more && <small>{more}</small>}
+      </span>
+      {slip.action && (
+        <button
+          type="button"
+          onClick={() => {
+            void leave();
+            slip.action?.run();
+          }}
+        >
+          {slip.action.name}
+        </button>
+      )}
+      {slip.stays === undefined && !slip.state && (
+        <button
+          type="button"
+          className="away"
+          aria-label="Put this away"
+          onClick={() => {
+            slip.onAway?.();
+            void leave();
+          }}
+        >
+          <Icon name="x" size={18} width={2.2} />
+        </button>
+      )}
+      {/* How long there is still for undoing it. */}
+      {slip.action && slip.stays !== undefined && (
+        <i style={{ animationDuration: `${slip.stays}ms` }} />
+      )}
     </div>
   );
 }
 
-export function SignalStrip() {
-  const strip = useView((v) => v.strip);
-  const items = useStore((s) => s.items);
-  const texts = useStore((s) => s.texts);
+/** What was done on another device happens in its place, with a line of light around it. */
+function News() {
   const app = useApp();
-  const last = useRef(strip);
-  if (strip) last.current = strip;
-  const shown = strip ?? last.current;
-  const box = useRef<HTMLDivElement>(null);
-  const kind = strip?.kind;
+  const news = useView((v) => v.news);
   useEffect(() => {
-    if (kind)
-      move(box.current, [{ transform: "translateY(130px)" }, { transform: "none" }], {
-        duration: ms("signal"),
-        calm: [{ opacity: 0 }, { opacity: 1 }],
-      });
-  }, [kind]);
-  if (!shown) return null;
-  const stories = [...items.values()].filter(
-    (i) => texts.has(i.id) && i.state !== "finished" && i.state !== "removed",
-  ).length;
-  const episodes = [...app.shelf.live.value.all.values()].filter((d) => d.step === "here").length;
-  return (
-    <div className="strip-place" data-on={strip ? "" : undefined}>
-      <div
-        className="strip"
-        data-kind={shown.kind}
-        ref={box}
-        role="status"
-        inert={!strip}
-        onClick={() => app.show(null)}
-      >
-        {shown.kind !== "on" ? (
-          <>
-            <div className="strip-sea" aria-hidden>
-              <Water
-                period={65}
-                amplitude={3}
-                height={40}
-                width={100}
-                seconds={16}
-                top={54}
-                fill="color-mix(in srgb, var(--deep) 60%, #8FA8E6)"
-              />
-            </div>
-            <Boat scale={0.85} />
-            <svg
-              className="anchor"
-              width="60"
-              height="60"
-              viewBox="0 0 60 60"
-              fill="none"
-              aria-hidden
-            >
-              <path d="M40 12 V34" stroke="currentColor" strokeWidth="2" strokeDasharray="3 3" />
-              <path
-                d="M33 32 a7 7 0 0 0 14 0"
-                stroke="currentColor"
-                strokeWidth="3"
-                strokeLinecap="round"
-              />
-            </svg>
-            <div>
-              <strong>{shown.kind === "off" ? "No signal" : "The server has trouble"}</strong>
-              <span>
-                {shown.kind === "trouble"
-                  ? shown.text
-                  : `${[
-                      stories || !episodes ? count(stories, "story", "stories") : "",
-                      episodes ? count(episodes, "episode", "episodes") : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" and ")} ${stories + episodes === 1 ? "is" : "are"} here.`}
-              </span>
-            </div>
-          </>
-        ) : (
-          <>
-            <span className="strip-wifi">
-              <Icon name="wifi" size={38} />
-            </span>
-            <div className="fleet" aria-hidden>
-              {[0, 1, 2, 3].map((i) => (
-                <span key={i} style={{ animationDelay: `${0.3 + i * 0.22}s` }}>
-                  <Boat scale={0.42} />
-                </span>
-              ))}
-            </div>
-            <div>
-              <strong>Back online</strong>
-              <span>{online(shown.sent, shown.fresh)}</span>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
+    if (!news) return;
+    const places = [
+      ...news.items.map((id) => `[data-item="${id}"]`),
+      ...news.listens.map((l) => `[data-number="${l.number}"]`),
+      ...news.sources.map((id) => `[data-source="${id}"]`),
+    ];
+    // Once it is drawn as it is now.
+    const id = setTimeout(() => {
+      for (const place of places.slice(0, 6))
+        for (const at of document.querySelectorAll(`.tab[data-on] ${place}, .panel ${place}`))
+          glow(at);
+      const table = document.querySelector<HTMLElement>(".tab[data-on] .page");
+      // They have come, and are not under the thumb of whoever has scrolled down.
+      if (news.come.length && app.view.value.tab === "browse" && (table?.scrollTop ?? 0) > 240)
+        app.tell(
+          SLIPS.more(news.come.length, () => table?.scrollTo({ top: 0, behavior: "smooth" })),
+        );
+    }, 60);
+    return () => clearTimeout(id);
+  }, [app, news]);
+  return null;
 }
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const online = (sent: number, fresh: number) =>
-  sent && fresh
-    ? `${sent} finished ${sent === 1 ? "thing" : "things"} sent, ${fresh} new ${fresh === 1 ? "one" : "ones"} here.`
-    : sent
-      ? `Sent ${count(sent, "thing", "things")} you did.`
-      : fresh
-        ? `${fresh} new ${fresh === 1 ? "one" : "ones"} here.`
-        : "Everything is up to date.";
+function glow(at: Element): void {
+  const light = document.createElement("i");
+  light.className = "glow";
+  light.ariaHidden = "true";
+  at.append(light);
+  const frames = [
+    { opacity: 0, transform: "scale(1.05)" },
+    { opacity: 1, transform: "none", offset: 0.18 },
+    { opacity: 1, transform: "none", offset: 0.6 },
+    { opacity: 0, transform: "none" },
+  ];
+  move(light, frames, { duration: 1900, easing: "ease-out", fill: "both" });
+  // (Without movement it is there, and goes.)
+  setTimeout(() => light.remove(), 1950);
+}
 
 /** Nothing is switched on. */
 export function NoSources() {
@@ -166,24 +198,6 @@ export function NoSources() {
       >
         <Boat scale={1.1} style={{ position: "absolute", left: "60%", top: 18 }} />
       </Block>
-    </div>
-  );
-}
-
-/** The session is over. What is on the device can still be read. */
-export function SignedOut() {
-  const app = useApp();
-  return (
-    <div className="signed-out" role="alertdialog" aria-label="Signed out">
-      <span>
-        This device was signed out. What you did here is kept, and is sent when you are back in.
-      </span>
-      <button type="button" className="act" onClick={() => hop(home("signin"))}>
-        Sign in
-      </button>
-      <button type="button" className="act" onClick={() => app.view.set({ signedOut: false })}>
-        Later
-      </button>
     </div>
   );
 }

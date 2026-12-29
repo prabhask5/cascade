@@ -15,8 +15,6 @@ const READ_EVERY = 3000;
 const BEAT_EVERY = 20_000;
 /** Changes that come this close together are told as one. */
 const JOIN = 50;
-/** How long the first one waits for Supabase's own word before it relies on reading alone. */
-const PATIENCE = 4000;
 /** A phone that takes nothing any more, though its connection still stands. */
 const STUCK = -100;
 
@@ -40,8 +38,6 @@ export class Hub {
   private stops: (() => void)[] = [];
   /** The number that was told last. */
   private told = -1;
-  private connected = false;
-  private waiting: (() => void)[] = [];
   private joining: ReturnType<typeof setTimeout> | undefined;
   private reading = false;
   private again = false;
@@ -103,20 +99,17 @@ export class Hub {
       void this.look();
     }, JOIN);
   };
+  /** Each that listens is asked whether it still may. */
+  askAgain = (): void => {
+    for (const listener of [...this.listeners])
+      void listener.allowed().then((yes) => yes || listener.end());
+  };
   end(): void {
     for (const listener of [...this.listeners]) listener.end();
   }
 
   private async greet(listener: Listener): Promise<void> {
-    if (!this.connected)
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, PATIENCE);
-        this.waiting.push(() => {
-          clearTimeout(timer);
-          resolve();
-        });
-      });
-    // Read after the subscription stands: nothing falls between the two.
+    // At once. What changes before the subscription stands is found by the look that follows it.
     for (;;) {
       if (!this.listeners.has(listener)) return;
       try {
@@ -154,26 +147,19 @@ export class Hub {
   private open(): void {
     const read = setInterval(() => void this.look(), READ_EVERY);
     const beat = setInterval(() => {
-      for (const listener of [...this.listeners]) {
-        listener.write(": beat\n\n");
-        void listener.allowed().then((yes) => yes || listener.end());
-      }
+      for (const listener of [...this.listeners]) listener.write(": beat\n\n");
+      this.askAgain();
     }, BEAT_EVERY);
     const unsubscribe = this.source.subscribe(this.changed, (on) => {
-      this.connected = on;
-      if (!on) return;
-      for (const go of this.waiting.splice(0)) go();
       // While it was away something may have gone by.
-      this.changed();
+      if (on) this.changed();
     });
     this.stops = [() => clearInterval(read), () => clearInterval(beat), unsubscribe];
   }
   private close(): void {
     for (const stop of this.stops.splice(0)) stop();
-    for (const go of this.waiting.splice(0)) go();
     clearTimeout(this.joining);
     this.joining = undefined;
-    this.connected = false;
     this.told = -1;
   }
 }

@@ -1,0 +1,194 @@
+/* The connection, watched. */
+.watched .say {
+  min-height: 42px;
+}
+.shores {
+  position: relative;
+  height: 168px;
+  border-radius: 24px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--peri) 30%, var(--sheet));
+  box-shadow: var(--card-shadow);
+}
+.shores .water {
+  top: auto !important;
+  bottom: -64px;
+}
+.shores .near {
+  bottom: -30px;
+}
+.isle {
+  position: absolute;
+  bottom: 38px;
+  width: 25%;
+  filter: drop-shadow(0 -3px 5px var(--shade));
+}
+.shore {
+  position: absolute;
+  width: 25%;
+  bottom: 12px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+}
+.strait {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12.5%;
+}
+.strait > strong {
+  position: absolute;
+  left: -14px;
+  right: -14px;
+  bottom: 118px;
+  text-align: center;
+  white-space: nowrap;
+  font: 400 17px/28px var(--font-name);
+}
+.strait > div {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  bottom: 47px;
+}
+.dials {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+.dials > div {
+  border-radius: 18px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.dials dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  line-height: 18px;
+  font-weight: 500;
+}
+.dials dt i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--good);
+}
+.dials dt i[data-is="wait"] {
+  background: light-dark(#b0761b, #f0c069);
+}
+.dials dt i[data-is="bad"] {
+  background: var(--bad);
+}
+.dials dd {
+  margin: 0;
+}
+.dials strong {
+  display: block;
+  font: 400 20px/27px var(--font-name);
+  margin: 2px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dials span {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--soft);
+}
+.cols {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 72px;
+  border-bottom: 2px solid var(--line);
+}
+.cols > i {
+  flex: 1;
+  height: 100%;
+  overflow: hidden;
+}
+.cols > i > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px 3px 0 0;
+  background: var(--deep);
+  transition: transform 0.4s var(--lively);
+}
+.cols [data-wrong] {
+  background: var(--bad);
+}
+.sums {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 12px;
+}
+.sums dt {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--soft);
+}
+.sums dd {
+  margin: 0;
+  font: 400 19px/25px var(--font-name);
+}
+.tape {
+  height: 134px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px 12px;
+  border-radius: 20px;
+  background: var(--peri);
+  font: 400 12.5px/22px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.tape ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tape li {
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+.tape em,
+.tape i {
+  font-style: normal;
+}
+.tape b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+}
+.tape [data-wrong] {
+  color: var(--bad);
+  font-weight: 700;
+}
+.set .two-lines {
+  min-height: 38px;
+  margin: 0 auto 10px;
+}
+@media (min-width: 900px) {
+  .shores {
+    height: 214px;
+  }
+  .shore {
+    font-size: 14px;
+  }
+  .strait > strong {
+    left: 0;
+    right: 0;
+    bottom: 101px;
+    font-size: 22px;
+  }
+  .strait > div {
+    left: 0;
+  }
+}

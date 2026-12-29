@@ -25,6 +25,9 @@ export class Refused extends TransportError {
 
 const LONGEST = 45_000;
 
+/** Called with each answer of a server that is another build than this page (edition.ts). */
+export const served = { another: (): void => {} };
+
 /** One request, with no session. */
 export async function ask<T>(
   method: Method,
@@ -67,6 +70,8 @@ export async function ask<T>(
     throw new TransportError("network", "The server was not reached.");
   }
   over(response.status);
+  const build = response.headers.get("cascade-build");
+  if (build && build !== process.env.CASCADE_BUILD) served.another();
   const type = response.headers.get("content-type") ?? "";
   if (response.ok) {
     const text = await response.text();

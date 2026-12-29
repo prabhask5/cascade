@@ -42,7 +42,7 @@ function HeadButtons() {
       <Round label="Search" bg="var(--sheet)" onClick={() => open(app, "search")}>
         <Icon name="search" />
       </Round>
-      <Round label="Sources and settings" bg="var(--sheet)" onClick={() => open(app, "sources")}>
+      <Round label="Settings" bg="var(--sheet)" onClick={() => open(app, "settings")}>
         <Icon name="gear" />
       </Round>
     </div>

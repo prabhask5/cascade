@@ -1,0 +1,57 @@
+/* An address of nothing, and a page that broke. */
+.trouble-page {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  background: var(--ground);
+  padding: calc(max(var(--top), 9px) + 10px) 16px calc(var(--bar) + 20px);
+}
+.trouble-back {
+  width: 44px;
+  height: 44px;
+  margin: 0 0 6px -8px;
+  display: grid;
+  place-items: center;
+}
+.trouble-card {
+  max-width: 640px;
+  margin: 0 auto;
+  border-radius: 22px;
+  overflow: hidden;
+  background: light-dark(#dbe1f5, #2c3056);
+  box-shadow: 0 5px 16px rgba(37, 36, 63, 0.12);
+}
+.trouble-art {
+  height: 224px;
+  background: light-dark(#e4eafb, #202140);
+}
+.trouble-card > div:last-child {
+  padding: 16px 20px 24px;
+}
+.trouble-card h1 {
+  font: 400 28px/34px var(--font-name);
+  margin-bottom: 4px;
+  text-wrap: balance;
+}
+.trouble-card p {
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 23px;
+}
+.trouble-card .two {
+  margin-top: 16px;
+}
+.trouble-card .two > .key {
+  flex: none;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 14px;
+}
+@media (min-width: 900px) {
+  .trouble-page {
+    padding-top: 60px;
+  }
+  .trouble-art {
+    height: 330px;
+  }
+}

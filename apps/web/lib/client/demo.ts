@@ -508,11 +508,6 @@ export function demoApp(begin: Begin = {}): App {
     all.delete(number);
     shelf.live.set({ all });
   };
-  app.signOut = () => {
-    app?.stop();
-    hop(home("signin"));
-    return Promise.resolve();
-  };
   if (begin.first) {
     view.set({ first: 0 });
     setTimeout(() => view.set({ first: 1 }), 1400 / world.hurry);

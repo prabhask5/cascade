@@ -1,17 +1,19 @@
 // The server, as the demo has it: in the page. Setup, signing in, the lock and Connection ask it
 // what they would ask the real one, and it can be told to be unwell. While it stands in, no
 // request for data leaves the browser.
+import { VERSION } from "@/lib/version";
 import type { Begin } from "./demo";
 import type {
   Connection,
   ConnectResponse,
   LibraryState,
   MigrateResponse,
+  Passkey,
   SetupState,
 } from "@cascade/shared/api";
 
 export const DEMO_PASSCODE = "123456";
-const TABLES = 7;
+const TABLES = 9;
 type Checks = ConnectResponse["checks"];
 
 /** What it is like at the moment. A scene of the guide changes it before it begins. */
@@ -24,6 +26,7 @@ export const world = {
   setup: {} as Partial<SetupState>,
   migrate: "well" as "well" | "fails" | "by hand" | "never",
   live: true,
+  passkeys: [] as Passkey[],
   connection: {} as Partial<Connection>,
   /** What Connection sees: all well, or a moment ago it was not. */
   traffic: "well" as "well" | "slow" | "no answer",
@@ -50,6 +53,7 @@ const setupState = (): SetupState => ({
   secret_from: "env",
   passcode: { length: world.passcode.length } as SetupState["passcode"],
   passcode_version: 1,
+  passkeys: world.passkeys.map(({ id }) => id),
   passcode_reset: false,
   reset_passcode_env: false,
   ...world.setup,
@@ -146,11 +150,11 @@ function connect(body: Asked): Checks {
   if (checks.every((c) => c.ok))
     say(
       "live",
-      "Live changes",
+      "Live updates",
       world.live,
       world.live
         ? "Changes are told as they happen."
-        : "Your Supabase does not tell of changes as they happen. Cascade asks every few minutes instead.",
+        : "Your Supabase does not tell of changes as they happen. Cascade asks by itself instead.",
     );
   return checks;
 }
@@ -227,17 +231,21 @@ async function answer(
   lines: boolean,
 ): Promise<Response> {
   await wait(path === "/setup/connect" ? 500 : path.endsWith("/connection") ? 80 : 160);
+  if (method === "DELETE" && path.startsWith("/auth/passkeys/")) {
+    world.passkeys = world.passkeys.filter((each) => !path.endsWith(each.id));
+    return json({ ok: true });
+  }
   if (path === "/health") return world.answers === "well" ? json({ status: "ok" }) : json({}, 502);
   if (world.answers === "badly") return refuse("upstream_error", "Could not reach Supabase.", 503);
   switch (path) {
     case "/instance":
-      return json({ passcode: { length: world.passcode.length } });
+      return json({ name: "Cascade", version: VERSION, passcode: { length: world.passcode.length } });
     case "/setup/state":
       return json(setupState());
     case "/setup/connect": {
       const checks = connect(body);
       const ok = checks.every((c) => c.ok || c.id === "live");
-      if (ok && !body.check_only)
+      if (ok)
         world.setup = {
           ...world.setup,
           stage: "database",
@@ -254,6 +262,43 @@ async function answer(
       if (lines) return migrating();
       await wait(1800);
       return json(migrated());
+    case "/setup/check": {
+      const { field = "", supabase_url: at = "", anon_key: anon, service_role_key: key } = body;
+      const value = (body[field] ?? "").trim();
+      const is = (message = "") => json({ ok: !message, message });
+      if (field === "supabase_url")
+        return is(
+          !/^(https?:\/\/)?[\w-]+(\.[\w-]+)+/.test(value)
+            ? "That is not an address. It looks like https://database.example.com."
+            : /wrong/.test(value)
+              ? "Nothing answers there (ECONNREFUSED)."
+              : "",
+        );
+      if (field === "service_role_key" && value === anon?.trim())
+        return is("That is the anon key again. The service role key is the other one.");
+      if (field === "anon_key" && value === key?.trim())
+        return is("That is the service role key again. The anon key is the other one.");
+      if (/wrong/.test(value))
+        return is("It was refused. Copy it again from your Supabase settings.");
+      return at ? is() : json({ ok: null, message: "" });
+    }
+    case "/connection/test":
+      return json({ ok: true, checks: connect({}) });
+    case "/auth/passkey/options":
+    case "/auth/passkeys/options":
+      return json({ challenge: "ZGVtbw", user: { id: "ZGVtbw" } });
+    case "/auth/passkeys": {
+      if (method === "GET") return json({ passkeys: world.passkeys });
+      const made = {
+        id: `demo-${world.passkeys.length + 1}`,
+        name: body.name ?? "This device",
+        host: location.hostname,
+        created_at: new Date().toISOString(),
+        last_used_at: null,
+      };
+      world.passkeys = [...world.passkeys, made];
+      return json(made, 201);
+    }
     case "/setup/sql":
       return new Response(
         "-- Cascade: full database setup.\n-- Paste into your Supabase Studio SQL editor and run. Safe to run more than once.\nbegin;\ncreate table if not exists public.cr_schema_version (…);\n…\ncommit;",
@@ -277,7 +322,7 @@ async function answer(
         has_database_url: true,
         secret_from: "file",
         reset_passcode_env: false,
-        version: "1.0.0",
+        version: VERSION,
         ...world.connection,
       } satisfies Connection);
     case "/connection":
@@ -290,7 +335,7 @@ async function answer(
         return refuse("locked", `Too many attempts. Try again in ${left} seconds.`, 423, left);
       if (passcode !== world.passcode) {
         if (++world.wrong < 5)
-          return refuse("unauthorized", "That passcode didn’t work. Try again.", 401);
+          return refuse("unauthorized", "Not that one.", 401);
         world.closedUntil = Date.now() + 30_000;
         return refuse("locked", "Too many attempts. Try again in 30 seconds.", 423, 30);
       }
@@ -313,8 +358,27 @@ async function answer(
     : json({ ok: true });
 }
 
+/** What a phone does when it is asked to look at a face: it takes a moment, and says yes. */
+const face = {
+  get: async () => {
+    await wait(900);
+    return credential(world.passkeys[0]?.id ?? "demo-1");
+  },
+  create: async () => {
+    await wait(1100);
+    return credential(`demo-${world.passkeys.length + 1}`);
+  },
+};
+const credential = (id: string) => ({
+  id,
+  type: "public-key",
+  response: {},
+  getClientExtensionResults: () => ({}),
+});
+
 /** Stands in for the server from now on, for as long as this page is open. */
 export function standIn(): void {
+  Object.defineProperty(navigator, "credentials", { value: face, configurable: true });
   const real = window.fetch.bind(window);
   window.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), location.href);
