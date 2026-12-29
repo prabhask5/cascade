@@ -2,6 +2,12 @@
 
 This app follows [Apps for one person](https://github.com/prabhask5/standards/blob/main/docs/one-person-apps.md).
 
+What it does otherwise, and why:
+
+- The page hears of changes from Supabase Realtime, which tells it at once; `/api/v1/live` tells the same to the iPhone app.
+- There is no _Changed on two devices_: the owner writes nothing here, and for ticks, switches and places a rule decides.
+- In the demo a way to a late part of a long journey takes up to 3 seconds: the steps before it are really done.
+
 Read [ARCHITECTURE.md](ARCHITECTURE.md) first, then [docs/development.md](docs/development.md) for commands.
 
 - Screens read the store (`packages/local`) and never wait for the network. What the owner does is a note, applied on the device first.
