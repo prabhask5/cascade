@@ -1,8 +1,8 @@
 # Changelog
 
-What changed for whoever uses Cascade or builds on it. The newest is on top.
+What changed for whoever uses Cascade or builds on it. The newest is on top. Cascade is deployed from `main`; Settings, About and `GET /api/v1/instance` say which version runs.
 
-## Unreleased
+## 1.0.0, 29 December 2026
 
 ### The same as in the other apps
 
@@ -29,7 +29,7 @@ What changed for whoever uses Cascade or builds on it. The newest is on top.
 - An API token and the server's address are enough for a whole app. How to build one is in [docs/iphone-app.md](docs/iphone-app.md).
 - `GET /api/v1/live` tells at once that something changed, over one connection to this server.
 - An API token no longer changes the passcode, signs devices out, changes the Supabase connection, or stops tokens. Do that in the web app.
-- The live stream says `ready` at once, and ends at once when its token is stopped. The first page of `/sync` says how many rows there are in all.
+- The live stream says `ready` at once, and ends at once when its token is stopped. The first page of `/sync` says how many stories and episodes there are in all.
 
 ### Reading, listening, saving
 
@@ -42,6 +42,10 @@ What changed for whoever uses Cascade or builds on it. The newest is on top.
 
 ### Fixed
 
+- In Safari on an iPhone, the strip under the page has the colour of what stands above it: in a story opened after another, while something is asked, and during setup.
+- _Use a passkey_ on the page to sign in looks like a button.
+- The next part of a tale opened as a small picture of itself.
+- What is wrong with an episode is said where nothing has to move for it.
 - A new version waited until every window of the app was closed. Now _Reload_ takes it. To get this one, close them all once more.
 - The archive of This American Life was missing its first two hundred episodes and the newest ones.
 - Titles from the SCP Wiki no longer end in the name of the site.

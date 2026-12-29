@@ -23,6 +23,6 @@ export async function keepDemo(): Promise<void> {
   const workers = navigator.serviceWorker as ServiceWorkerContainer | undefined;
   if (!workers || process.env.NODE_ENV !== "production") return;
   const own = await workers.register("/demo/sw.js", { scope: "/demo", updateViaCache: "none" });
-  // There is nothing in it that could be lost: a new version is there the next time.
+  // There is nothing in it that could be lost.
   own.waiting?.postMessage("take over");
 }

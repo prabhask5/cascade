@@ -48,6 +48,8 @@ export interface View {
   tab: Tab;
   /** What lies over the tabs, the top one last. Back takes the top one away. */
   layers: readonly Layer[];
+  /** One of them is on its way out. */
+  leaving: boolean;
   filter: Filter;
   part: "scp" | "tale" | "group";
   cls: string | null;
@@ -119,6 +121,7 @@ export class App {
   view = new Live<View>({
     tab: "browse",
     layers: [],
+    leaving: false,
     filter: "all",
     part: "scp",
     cls: null,

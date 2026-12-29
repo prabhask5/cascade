@@ -67,18 +67,22 @@ export function followHistory(app: App): () => void {
     const gone = now.filter((l) => !next.includes(l));
     // What was being asked was about what is left.
     app.view.value.asked?.answer(false);
-    app.view.set({ asked: null });
+    app.view.set({ asked: null, leaving: gone.length > 0 });
     // The browser's own Back as well: until it is gone, a touch elsewhere must wait.
     leavingNow = gone.length > 0;
     // A browser that slides the page away itself has shown the movement already.
     if (!(event as { hasUAVisualTransition?: boolean }).hasUAVisualTransition)
       for (const layer of [...gone].reverse()) await leaving.get(layer)?.();
     // A layer opened forward again has lost what it showed: it stays closed.
-    app.view.set({ layers: app.view.value.layers.filter((l) => next.includes(l)) });
+    app.view.set({
+      layers: app.view.value.layers.filter((l) => next.includes(l)),
+      leaving: false,
+    });
     leavingNow = false;
     const then = after;
     after = undefined;
-    then?.();
+    // Not before it is off the page: what is opened next would be drawn in the one that has left.
+    if (then) setTimeout(then);
   };
   const listener = (event: PopStateEvent) => void moved(event);
   addEventListener("popstate", listener);

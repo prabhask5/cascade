@@ -768,7 +768,7 @@ const SUBWAY: Journey = {
       does: async () => {
         await tab("Listen");
         await openStrip("Harper High");
-        await see(".player-says", 20);
+        await see([".player-sheet .from", /no signal/], 20);
         await rest(2300);
         await foldPlayer();
         await named("Download Act V");
@@ -1088,7 +1088,7 @@ const HOME: Journey = {
       says: "In a tunnel there is no more of it. Play goes on from there.",
       does: async () => {
         signal(false);
-        await see([".player-says", /could not be played/], 20);
+        await see([".player-sheet .from", /could not be played/], 20);
         await rest(1900);
         signal(true);
         await rest(1300);
@@ -1651,6 +1651,7 @@ const DOOR: Journey = {
         updateLock({ stale: false, after: null });
         app().settings({ lock_after_s: null });
         await rest(700);
+        await until(() => !app().store.snapshot.waiting, "end of what is to be sent");
         world.signedIn = false;
         (await import("@/lib/client/api")).forgetSession();
         void app().sync.kick();
@@ -1957,7 +1958,7 @@ const TROUBLE: Journey = {
         await named("Play", ".player");
         await rest(1500);
         sound()?.fail();
-        await see(".player-says");
+        await see([".player-sheet .from", /sound stopped/]);
         await rest(2300);
         await named("Play", ".player");
         await rest(1300);

@@ -10,7 +10,7 @@ The server's address and an API token, and nothing else. Everything below is und
 
 ## 2. Fill the phone's store
 
-`GET /sync?after=0&limit=500` is the first page of everything: `items` (stories), `sources`, `episodes`, `listens` (places heard) and `settings`. `total` in the first answer says how many rows there are in all, for showing how far it is. Keep the `seq` of each answer and ask from there while `more` is true. A table with nothing new is absent from an answer, and a row replaces the one with the same `id` (an episode's is its `number`). The app can be used as soon as the first page is there.
+`GET /sync?after=0&limit=500` is the first page of everything: `items` (stories), `sources`, `episodes`, `listens` (places heard) and `settings`. `total` in the first answer says how many `items` and `episodes` there are in all, for showing how far it is. Keep the `seq` of each answer and ask from there while `more` is true. A table with nothing new is absent from an answer, and a row replaces the one with the same `id` (an episode's is its `number`). The app can be used as soon as the first page is there.
 
 The other things a story is made of are asked for apart, and kept:
 

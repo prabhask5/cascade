@@ -4,6 +4,7 @@
 import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { still } from "@/lib/motion";
 import { real } from "@/lib/demo/clock";
+import { isWide } from "./hand";
 import { JOURNEYS, type Journey } from "./journeys";
 import {
   boxAt,
@@ -24,6 +25,10 @@ const FOLDED = "cr-demo-folded";
 const CATCH_UP_MS = 160;
 /** At rest the line is a pixel further every second or so, and need not be drawn for every frame. */
 const REST_MS = 90;
+
+/** What is said, on what it is played on. */
+const words = (says = ""): string =>
+  isWide() ? says.replace(/\b([Tt]h(?:e|is)) phone\b/g, "$1 computer") : says;
 
 export function Bar({ playing }: { playing: Playing }) {
   const root = useRef<HTMLDivElement>(null);
@@ -177,7 +182,7 @@ export function Bar({ playing }: { playing: Playing }) {
         <div className="said-row">
           <p aria-live="polite">
             <span key={under === undefined ? player.at() : `part ${under}`}>
-              {under === undefined ? moments[player.at()]?.says : parts[under]?.name}
+              {under === undefined ? words(moments[player.at()]?.says) : parts[under]?.name}
             </span>
           </p>
           <Key

@@ -337,6 +337,20 @@ test("what does not arrive is asked for again, and the app goes on meanwhile", a
   await fresh.close();
 });
 
+test("the next part of a tale opens where this one was, over the whole page", async ({ page }) => {
+  await card(page, "Introductory Antimemetics").locator(".card-open").click();
+  const reader = page.locator(".reader");
+  await expect(reader.locator(".another")).toBeVisible();
+  await page.waitForTimeout(900);
+  const whole = await reader.boundingBox();
+  await reader.locator(".another").click();
+  await expect(reader.locator("h1")).toHaveText(/^Unforgettable/);
+  await expect.poll(() => reader.boundingBox()).toEqual(whole);
+  await expect(reader.locator(".prose p").first()).toBeVisible({ timeout: 15_000 });
+  await page.goBack();
+  await expect(reader).toHaveCount(0);
+});
+
 test("back closes one thing at a time", async ({ page }) => {
   await search(page, "antimem");
   await page.locator(".row-open").first().click();

@@ -280,8 +280,17 @@ async function play(journey: number, to: number | undefined, isLast: () => boole
     value: { writeText: () => Promise.resolve() },
     configurable: true,
   });
+  // An iPhone would bring its own keyboard up for a field that the app goes to by itself, as in Search.
+  const fields = new MutationObserver(() => {
+    for (const each of document.querySelectorAll<HTMLElement>(
+      ".demo-stage :is(input, textarea):not([inputmode])",
+    ))
+      each.inputMode = "none";
+  });
+  fields.observe(document.body, { childList: true, subtree: true });
   unwind = () => {
     unwind = undefined;
+    fields.disconnect();
     unmind();
     Reflect.deleteProperty(navigator, "clipboard");
     noHand();

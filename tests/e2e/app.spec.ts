@@ -533,7 +533,11 @@ test("a passkey: added, opens it, and is taken away again", async ({
 
   await context.clearCookies();
   await page.goto(new URL("/signin", at).href);
-  await page.getByRole("button", { name: "Use a passkey" }).click();
+  // A button to press, as on the lock: this page has none of the app's own styles.
+  const other = page.getByRole("button", { name: "Use a passkey" });
+  await expect(other).toHaveCSS("background-color", "rgb(251, 251, 253)");
+  expect((await other.boundingBox())?.height).toBeGreaterThan(43);
+  await other.click();
   await page.waitForURL(at);
   // This device has not seen the passcode, and the passkey opens its lock all the same.
   await lock.getByRole("button", { name: "Use a passkey" }).click();
