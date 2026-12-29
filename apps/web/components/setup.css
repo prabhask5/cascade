@@ -34,8 +34,21 @@
 .setup-steps i[data-done] {
   background: var(--deep);
 }
-.setup .hidden-letters:not(:placeholder-shown) {
-  -webkit-text-security: disc;
+.setup [data-hidden]:not(:focus-within) {
+  position: relative;
+}
+.setup [data-hidden]:not(:focus-within) input {
+  color: transparent;
+}
+.setup [data-hidden]:not(:focus-within)::before {
+  content: attr(data-hidden) / "";
+  position: absolute;
+  left: 14px;
+  right: 44px;
+  overflow: hidden;
+  white-space: nowrap;
+  letter-spacing: 1px;
+  pointer-events: none;
 }
 .setup-more {
   display: flex;

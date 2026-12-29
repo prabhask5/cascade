@@ -19,6 +19,9 @@ What changed for whoever uses Cascade or builds on it. The newest is on top.
 - Signing out works with no signal.
 - A new version always says so, also in an app that is open the whole time, and never loads by itself.
 - The boat goes through the wave as Cascade is started. A touch skips it.
+- The demo plays journeys: fifteen walks through all of Cascade that go by themselves. A bar over the page has the keys of a music player and a line to go along, and folds into a small ring. A touch on the page has everything stand still.
+- The demo lasts until its tab is closed or _Exit_, and works with no signal and from the Home Screen.
+- Play on an episode that is not here yet plays it as soon as some of it is. Before, one had to press again.
 - An address of nothing, and a page that breaks, each have a picture and a way out. What breaks takes only its own page with it.
 
 ### For an iPhone app

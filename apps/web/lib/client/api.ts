@@ -2,7 +2,7 @@
 // reached, or it answered with its error envelope.
 import type { ApiErrorBody, ErrorCode, Session } from "@cascade/shared/api";
 import { TransportError } from "@cascade/local";
-import { log, watch } from "./watch";
+import { type Asked, log, watch } from "./watch";
 
 export type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
@@ -45,14 +45,10 @@ export async function ask<T>(
     if (!status || status >= 500) watch.failed++;
     const about = (body as { notes?: unknown[] } | undefined)?.notes?.length;
     if (about && status === 200) watch.notes = { sent: watch.notes.sent + about, last: at };
-    log({
-      at,
-      method,
-      path,
-      status,
-      ms: Math.round(performance.now() - began),
-      ...(about ? { about } : {}),
-    });
+    const ms = Math.round(performance.now() - began);
+    const one: Asked = { at, method, path, status, ms, ...(about ? { about } : {}) };
+    log(one);
+    return one;
   };
   try {
     response = await fetch(`/api/v1${path}`, {
@@ -69,7 +65,7 @@ export async function ask<T>(
     over(0);
     throw new TransportError("network", "The server was not reached.");
   }
-  over(response.status);
+  const asked = over(response.status);
   const build = response.headers.get("cascade-build");
   if (build && build !== process.env.CASCADE_BUILD) served.another();
   const type = response.headers.get("content-type") ?? "";
@@ -84,6 +80,7 @@ export async function ask<T>(
   if (said?.error)
     throw new Refused(said.error.code, said.error.message, said.error.retry_after_seconds);
   // Not this app's answer: a proxy's page, for one.
+  asked.proxy = true;
   throw new TransportError("network", `The server answered ${response.status}.`);
 }
 

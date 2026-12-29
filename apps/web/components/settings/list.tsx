@@ -2,7 +2,7 @@
 import type { ApiToken, Device } from "@cascade/shared/api";
 import { useEffect, useState } from "react";
 import type { App } from "@/lib/client/app";
-import { enterDemo } from "@/lib/client/demo-switch";
+import { enterDemo } from "@/lib/demo/door";
 import { useApp, useStore } from "@/lib/client/go";
 import { place } from "@/lib/client/place";
 import { isNight } from "@/lib/client/theme";

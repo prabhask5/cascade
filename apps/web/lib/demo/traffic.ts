@@ -1,7 +1,7 @@
 // What the demo's server says of the connection: numbers like those of a real one, that go on.
 import type { Traffic } from "@cascade/shared/api";
-import { world } from "./demo-server";
-import { log, watch } from "./watch";
+import { log, watch } from "../client/watch";
+import { world } from "./world";
 
 /** What the board shows of the last forty answers: how long each took, and one that did not come. */
 const TOOK =
@@ -36,7 +36,7 @@ function seen(): void {
     notes: { sent: 31, last: at(120) },
   });
 }
-export function traffic(state: "well" | "slow" | "no answer"): Traffic {
+export function traffic(state: "well" | "no answer"): Traffic {
   if (!world.seen) seen();
   const now = Date.now();
   passed += 3;

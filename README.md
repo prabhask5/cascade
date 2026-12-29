@@ -24,7 +24,7 @@ Open `http://localhost:3000`. The setup asks for your Supabase's address and key
 
 On an iPhone, open it in Safari, then **Share → Add to Home Screen**, and use it from there. [docs/deploy.md](docs/deploy.md) has the rest: a reverse proxy, updates, backups, a forgotten passcode.
 
-To look around first, open `/demo`: the whole app with made-up contents, kept in the browser's memory.
+To look around first, open `/demo`: the whole app with made-up contents, kept in the browser's memory. _Journeys_ plays all of it by itself.
 
 ## Documents
 

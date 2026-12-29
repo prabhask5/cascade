@@ -72,11 +72,21 @@ export interface View {
 /** What the app is given: the real server, or the demo's own. */
 export interface Backend {
   demo: boolean;
+  /** Reads what is on the device. */
+  open?: () => Promise<void>;
+  /** Hears that something has changed, in place of Supabase. */
+  hear?: (changed: () => void) => () => void;
+  /** What has the episodes, in place of the worker that writes them to the device. */
+  files?: Pick<Worker, "postMessage" | "onmessage">;
+  file?: (number: number) => Promise<string | null>;
+  sound?: () => HTMLAudioElement;
+  /** Everything of the owner's goes off the device. */
+  forget?: () => void;
   call: <T>(method: Method, path: string, body?: unknown) => Promise<T>;
   transport: Transport;
 }
 
-const real: Backend = {
+export const REAL: Backend = {
   demo: false,
   call,
   transport: {
@@ -134,14 +144,14 @@ export class App {
   private misses = 0;
   private sentAway = 0;
 
-  constructor(backend: Backend = real) {
+  constructor(backend: Backend = REAL) {
     this.backend = backend;
     this.shelf = new DownloadShelf(this.backend.call, () => this.view.value.signal);
     this.player = new Player({
       device: this.device,
-      file: (number) => (backend.demo ? Promise.resolve(null) : fileAddress(number)),
-      away: (number) =>
-        this.view.value.signal && !backend.demo ? `/api/v1/episodes/${number}/audio` : null,
+      file: backend.file ?? fileAddress,
+      away: (number) => (this.view.value.signal ? `/api/v1/episodes/${number}/audio` : null),
+      ...(backend.sound ? { sound: backend.sound } : {}),
       listen: (number) => this.store.snapshot.listens.get(number),
       place: (number, second, duration) =>
         this.act(
@@ -156,6 +166,7 @@ export class App {
         ),
       heard: (number) => this.act({ kind: "heard", number, heard: true }),
     });
+    this.shelf.live.subscribe(() => this.grant());
   }
   private named: string | null = null;
   device = (): string =>
@@ -171,14 +182,9 @@ export class App {
       onAuth: () => void this.tell((w) => w.signedOut(() => hop(home("signin")))),
       onRun: (run) => void this.heardFrom(run),
     });
-    if (this.backend.demo) {
-      this.applySettings(this.store.snapshot.settings, true);
-      this.stops.push(this.store.subscribe(() => this.applySettings(this.store.snapshot.settings)));
-      return;
-    }
     this.view.set({ first: null });
     try {
-      await this.store.open();
+      await (this.backend.open?.() ?? this.store.open());
     } catch (error) {
       // No IndexedDB (a private window, for one): it works while it is open, with signal.
       console.warn("[app] nothing can be kept on this device", error);
@@ -201,7 +207,7 @@ export class App {
       void this.sync.kick();
       this.keepArt();
     };
-    this.shelf.start();
+    this.shelf.start(this.backend.files);
 
     const on = (target: EventTarget, name: string, act: () => void) => {
       target.addEventListener(name, act);
@@ -239,8 +245,10 @@ export class App {
     let gone = false;
     let stop = () => {};
     this.unhear = () => ((gone = true), stop());
+    const changed = () => !document.hidden && void this.sync.kick();
+    if (this.backend.hear) return void (stop = this.backend.hear(changed));
     void again(() => import("./hear")).then(({ hear }) => {
-      if (!gone) stop = hear(() => !document.hidden && void this.sync.kick());
+      if (!gone) stop = hear(changed);
     });
   }
   private deafen(): void {
@@ -251,6 +259,8 @@ export class App {
 
   /** It has caught up since it was last out of sight: what comes from now on is news. */
   private seen = false;
+  /** What was fetched from the library here, by its key there: what was found before knows it, too. */
+  fetched = new Map<string, string>();
   /** This device has asked for new things: they are no news. */
   mine = 0;
   /** Something that was done on another device has come. */
@@ -432,27 +442,37 @@ export class App {
   // ── episodes ─────────────────────────────────────────────────────────────
   async withActs(episode: Episode): Promise<Episode> {
     const known = this.store.snapshot.episodes.get(episode.number) ?? episode;
-    if (known.acts.length || !this.view.value.signal || this.backend.demo) return known;
+    if (known.acts.length || !this.view.value.signal) return known;
     try {
       return await this.backend.call<Episode>("GET", `/episodes/${episode.number}`);
     } catch {
       return known;
     }
   }
+  /** Play was pressed before any of it was to be had. */
+  private wished: number | null = null;
+  /** It is played as soon as there is something of it, if it is still what the player shows. */
+  private grant = (): void => {
+    const { episode, playing } = this.player.live.value;
+    const step =
+      this.wished === null ? undefined : this.shelf.live.value.all.get(this.wished)?.step;
+    if (step !== "coming" && step !== "here") return;
+    const isStill = episode?.number === this.wished && !playing;
+    this.wished = null;
+    if (isStill) void this.player.play(episode);
+  };
   /** Puts an episode in the player and opens it, playing if its sound can be had. */
   async listenTo(number: number, play = true): Promise<void> {
     const episode = this.store.snapshot.episodes.get(number);
     if (!episode) return;
     const { step } = this.shelf.live.value.all.get(number) ?? {};
     // On its way here, the server has it whole: it plays from there meanwhile.
-    if (
-      play &&
-      step !== "here" &&
-      !(step === "coming" && this.view.value.signal) &&
-      !this.backend.demo
-    ) {
+    if (play && step !== "here" && !(step === "coming" && this.view.value.signal)) {
       this.shelf.get(number);
       play = false;
+      this.wished = number;
+      if (this.view.value.signal)
+        this.say("The server is getting it. It plays as soon as it comes.");
     }
     if (play) void this.player.play(episode);
     else if (this.player.live.value.episode?.number !== number || !this.player.live.value.playing)

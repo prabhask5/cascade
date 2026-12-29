@@ -122,6 +122,8 @@ export function Connection() {
     [backend],
   );
   useEffect(look, [look]);
+  const isKnown = useRef(false);
+  isKnown.current = facts !== null;
   useEffect(() => {
     if (backend.demo) return setRoom(171e6);
     void navigator.storage?.estimate?.().then(
@@ -143,6 +145,8 @@ export function Connection() {
         .then((t) => {
           setSkew((asked + Date.now()) / 2 - t.now);
           setTraffic(t);
+          // It did not answer as the page was opened, and does now.
+          if (!isKnown.current) look();
         })
         .catch(() => setTraffic((t) => t && { ...t, supabase: { ...t.supabase, answers: false } }))
         .finally(() => {
@@ -153,11 +157,11 @@ export function Connection() {
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [backend]);
+  }, [backend, look]);
 
   const asked = watch.log.filter((a) => a.status !== null);
   const last = asked.at(-1);
-  const there = signal && last !== undefined && last.status !== 0;
+  const there = signal && last !== undefined && last.status !== 0 && !last.proxy;
   const answers = there && (traffic?.supabase.answers ?? facts?.reachable ?? true);
   const times = (traffic?.supabase.recent ?? [])
     .filter((r) => r.ok)
@@ -484,7 +488,7 @@ function Tape() {
       {list.length === 0 && <p>Nothing has gone over it yet.</p>}
       <ol>
         {list.map((a) => (
-          <li key={`${a.at}${a.path}${a.ms}`} data-wrong={failed(a) || undefined}>
+          <li key={a.nth} data-wrong={failed(a) || undefined}>
             <time>{time(a.at)}</time>
             <em>{a.method}</em>
             <b>{what(a)}</b>

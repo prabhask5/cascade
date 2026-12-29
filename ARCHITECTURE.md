@@ -77,7 +77,19 @@ A card grows into the page of its story, and the bar at the bottom unfolds into 
 
 ## The demo
 
-`/demo` is a switch, and the switch is a cookie. While it is there `/demo` is the app itself, and every other page leads to its like under `/demo` (`proxy.ts`). The page asks the server for nothing: `demo-server.ts` stands in for it, `demo.ts` has the stories and episodes, and what the app would remember is kept in memory. So the owner can open it in a browser that is signed in, and nothing of theirs is shown, changed or signed out.
+`/demo` is one page (`app/demo/app`), whatever it shows: the app itself, setup or signing in. It is the real app with another backend. `lib/demo/server.ts` takes the place of `fetch` and answers every route as the server would, from what is in `lib/demo/world.ts`: rows with numbers that go up, changed by the app's own rules. `lib/demo/app.ts` has the stories and episodes, `files.ts` and `sound.ts` stand in for the worker that writes episodes to the device and for the sound. What the app would remember is kept in memory. So the owner can open it in a browser that is signed in, and nothing of theirs is shown, changed or signed out.
+
+It lasts for its tab (`lib/demo/door.ts`): a word in `sessionStorage` leads every other page of the app back to `/demo`, until the tab is closed or _Exit_. It has a service worker of its own, the app's one built with another scope (`/demo/sw.js`), so that it opens from a Home Screen with no signal.
+
+**The journeys** are all that Cascade can show, as walks through the app that play by themselves:
+
+- `components/demo/journeys.ts` is what is played. A journey is a name, a page it opens with, and moments: the line that is said and what is done. A moment with a `part` begins one; one with `touch` or `wide` is only on a phone or a computer. What is done goes through `hand.ts`, which presses the app's own keys, writes, pushes and scrolls, with a dot where the finger is. What life does goes through the world (`signal`, `inHand`, `elsewhere`, `world.answers` and the rest).
+- `player.ts` plays them, and is not React's. `bar.tsx` is the bar, which reads from it on every frame how far it is; `line.ts` is the shape of its line on the way between straight and curled up, and `parts.ts` how a journey is cut. How long each moment takes is measured by `pnpm demo:lengths` and kept in `lengths.json`; a test says when a journey has moments that nobody has measured.
+- A touch holds everything: while a journey plays, `lib/demo/clock.ts` is in the place of the browser's timers and frames, and holds them together with every running animation.
+- A jump is the same journey in a hurry: the clock goes sixty times as fast, animations are finished as they start, and the hand does not travel. Forward it goes on from where it is, back it opens the journey anew. A moment whose outcome nobody needs further on says so with `passed`.
+- That they show everything is tested: `tests/support/shown.ts` reads from the source every string that is read or heard and every movement, all journeys are played, and what comes by is compared (`tests/e2e/shown.spec.ts`). What cannot be in one is in `tests/support/unshown.ts` with its reason.
+
+`cr-demo-quick` in `sessionStorage` (0.1, say) hurries a journey; `cr-demo-over-0` has what the first one could not do and how long its moments took, and `cr-demo-jumps` how long each jump took.
 
 Whatever a page is made of (scripts, letters, icons, workers) is served under `/demo` too. A sign-in page of the owner's proxy can then stand in front of everything but `/demo` and `/api`. The service worker notices when that sign-in has run out, and lets the next opening go out to it; until then the app opens from the device and syncs through the API.
 

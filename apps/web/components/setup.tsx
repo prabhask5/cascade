@@ -329,11 +329,17 @@ function Connect({
     return (
       <label className="entry">
         {label}
-        <span>
+        {/* Never a password field, nor letters that a style turns into dots, which Safari takes for one:
+            it would fill it, and offer to keep it. So the dots lie over it, once it is left. */}
+        <span
+          data-hidden={
+            name !== "supabase_url" && fields[name]
+              ? "•".repeat(Math.min(40, fields[name].length))
+              : undefined
+          }
+        >
           <input
-            // Never a password field: a browser would fill it, and offer to keep it.
             type={name === "supabase_url" ? "url" : "text"}
-            className={name === "supabase_url" ? undefined : "hidden-letters"}
             placeholder={
               fixed
                 ? "Set by the server"
@@ -652,7 +658,7 @@ function Likes({ way, state, back }: { way: number; state: SetupState; back: Rea
     const list: Layer[] = [
       ...library.steps.map((step): Layer => {
         const [doing, did, colour, what] = STEPS[step.id];
-        const count = step.count ? step.count.toLocaleString("en-US") : null;
+        const count = step.count > 1 ? step.count.toLocaleString("en-US") : null;
         return {
           id: step.id,
           doing,

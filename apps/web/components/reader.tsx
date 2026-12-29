@@ -11,7 +11,7 @@ import {
   useState,
 } from "react";
 import { artUrl } from "@/lib/client/art";
-import { close, onLeave, useApp, useStore, useView } from "@/lib/client/go";
+import { close, closeThen, onLeave, useApp, useStore, useView } from "@/lib/client/go";
 import { COLOUR, cut } from "@/lib/client/masonry";
 import { EASE, move, ms, over, still } from "@/lib/motion";
 import { effects } from "@/lib/client/effects-later";
@@ -512,14 +512,7 @@ function NextPart({ next }: { next: CatalogueEntry | null }) {
   const app = useApp();
   if (!next) return null;
   return (
-    <button
-      type="button"
-      className="another"
-      onClick={() => {
-        close();
-        setTimeout(() => openEntry(app, next), ms("open") + 80);
-      }}
-    >
+    <button type="button" className="another" onClick={() => closeThen(() => openEntry(app, next))}>
       <span>Next in this series</span>
       <strong>{next.title}</strong>
     </button>

@@ -33,7 +33,7 @@ test.beforeAll(async ({ request, baseURL }) => {
           got.on("end", () =>
             answer
               .writeHead(200, { "content-type": "text/javascript", "cache-control": "no-cache" })
-              .end(body.replace("cascade-v2-", "cascade-v2-next-")),
+              .end(body.replace(/cascade-v2[^-]*-/, "$&next-")),
           );
         },
       );

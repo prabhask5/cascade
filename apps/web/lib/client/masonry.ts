@@ -3,7 +3,7 @@
 // keeps only what is near the window in the page.
 import type { CatalogueEntry, Item, ItemKind } from "@cascade/shared/api";
 import { hash } from "@cascade/paper";
-import { CUTS } from "./demo-cuts";
+import { CUTS } from "../demo/cuts";
 
 /** A card on a table: an item, or something of the library that has not been fetched. */
 export type Laid =

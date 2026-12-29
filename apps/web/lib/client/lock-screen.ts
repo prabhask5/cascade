@@ -1,5 +1,6 @@
 // What the phone shows of the player on its lock screen, and the buttons there.
 import { artUrl } from "./art";
+import { isDemo } from "./device";
 import type { Player } from "./player";
 
 export function describe(player: Player): void {
@@ -9,10 +10,13 @@ export function describe(player: Player): void {
     title: episode.title,
     artist: "This American Life",
     album: `Episode ${episode.number}`,
-    artwork: [
-      { src: artUrl(`episode/${episode.number}`, "wide"), type: "image/webp" },
-      { src: "/demo/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-    ],
+    // (The browser itself would ask the server for it, past the demo's.)
+    artwork: isDemo()
+      ? []
+      : [
+          { src: artUrl(`episode/${episode.number}`, "wide"), type: "image/webp" },
+          { src: "/demo/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+        ],
   });
 }
 export function tell(player: Player, paused: boolean, speed: number): void {

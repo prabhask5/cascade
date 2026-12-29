@@ -26,9 +26,10 @@ export function Sources() {
   const run = useCallback(
     async <T,>(name: string, act: () => Promise<T>, said?: (got: T) => string | null) => {
       setBusy(name);
+      app.mine++;
       try {
         const got = await act();
-        void app.sync.kick();
+        await app.sync.kick();
         const text = said?.(got);
         if (text) app.say(text);
         return true;
@@ -36,6 +37,7 @@ export function Sources() {
         app.say((error as Error).message);
         return false;
       } finally {
+        app.mine--;
         setBusy(null);
       }
     },
@@ -181,7 +183,7 @@ function SourceRow({
       <Switch
         on={on}
         label={s.title}
-        disabled={!signal && !app.backend.demo}
+        disabled={!signal}
         flip={() => {
           setOn(!on);
           void run(s.id, () =>

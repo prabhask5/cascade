@@ -52,6 +52,7 @@ export async function fetchEntry(app: App, key: string): Promise<{ item: Item; b
   const got = await app.backend.call<{ item: Item; body: Body }>("POST", "/catalogue/fetch", {
     key,
   });
+  app.fetched.set(key, got.item.id);
   await app.store.keepTexts([got.body]);
   void app.sync.kick();
   return got;

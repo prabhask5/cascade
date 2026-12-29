@@ -8,12 +8,14 @@ const worker = self as unknown as ServiceWorkerGlobalScope;
 declare const __BUILD__: string;
 declare const __SHELLS__: string[];
 declare const __FILES__: string[];
+/** The demo's own page, and its pictures. */
+declare const __DEMO__: string[];
 
-const CACHE = `cascade-v2-${__BUILD__}`;
+/** The demo has a worker of its own beside the app's, and each keeps its own. */
+const isDemo = new URL(worker.registration.scope).pathname === "/demo";
+const CACHE = `${isDemo ? "cascade-demo" : "cascade-v2"}-${__BUILD__}`;
 /** Kept by the app itself (lib/client/app.ts), for as long as what they belong to is here. */
 const PICTURES = "cr-pictures";
-/** There while the demo is on (lib/client/demo-switch.ts): the server leads to it then. */
-const DEMO = "cr-demo";
 /** Kept when something in front of the server asked for its own sign-in. */
 const DOOR = "/door";
 const own = (r: Response) => r.ok && !r.redirected;
@@ -22,7 +24,9 @@ worker.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE);
-      await cache.addAll(__FILES__);
+      // (One that is named twice would be refused, and all of them with it.)
+      await cache.addAll(isDemo ? [...new Set([...__FILES__, ...__DEMO__])] : __FILES__);
+      if (isDemo) return;
       // A page that leads elsewhere is not kept: where to depends on who asks.
       await Promise.all(
         __SHELLS__.map(async (path) => {
@@ -38,7 +42,9 @@ worker.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       // The last edition's stay: a window of it may be open still, and ask for a part of itself.
-      const old = (await caches.keys()).filter((n) => n.startsWith("cascade-") && n !== CACHE);
+      const old = (await caches.keys()).filter(
+        (n) => n.startsWith("cascade-") && n.startsWith("cascade-demo-") === isDemo && n !== CACHE,
+      );
       for (const name of old.slice(0, -1)) await caches.delete(name);
       await worker.clients.claim();
     })(),
@@ -57,8 +63,8 @@ worker.addEventListener("fetch", (event) => {
   const picture = /^\/api\/v1\/(pictures|art)\//.test(url.pathname);
   if (url.pathname.startsWith("/api/") && !picture) return;
   const navigating = request.mode === "navigate";
-  // The demo is never kept, and never needs to be.
-  if (navigating && /^\/demo(\/|$)/.test(url.pathname)) return;
+  // The demo has its own.
+  if (navigating && !isDemo && /^\/demo(\/|$)/.test(url.pathname)) return;
 
   event.respondWith(
     (async () => {
@@ -67,11 +73,10 @@ worker.addEventListener("fetch", (event) => {
         return kept ?? answer(request);
       }
       const cache = await caches.open(CACHE);
-      // To the demo while it is on, or past the sign-in page in front of the server. With no signal
-      // it is the owner's own app that opens, either way.
+      if (navigating && isDemo) return (await cache.match("/demo")) ?? answer(request);
+      // Past the sign-in page in front of the server. With no signal the app opens all the same.
       // To sign in it is asked too: whoever is signed in already is led on to the app.
-      const asks = url.pathname === "/signin" || (await caches.has(DEMO));
-      if (navigating && (asks || (await cache.delete(DOOR)))) {
+      if (navigating && (url.pathname === "/signin" || (await cache.delete(DOOR)))) {
         const response = await answer(request);
         if (response.status !== 504) return response;
       }

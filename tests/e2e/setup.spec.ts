@@ -49,7 +49,11 @@ test("a field is judged when it is left, and never while it is typed or pasted",
   await expect(says).toHaveCount(0);
 
   await expect(page.locator(passwords)).toHaveCount(0);
-  await expect(anon).toHaveCSS("-webkit-text-security", "disc");
+  // Once a key is left, dots lie over it.
+  await expect(page.locator("[data-hidden]").filter({ has: anon })).toHaveCount(1);
+  await expect(anon).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+  await anon.focus();
+  await expect(anon).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
 });
 
 test("from nothing to a full table, in three pages", async ({ page }) => {

@@ -29,14 +29,16 @@ const nextConfig: NextConfig = {
   // What a browser needs before anyone has signed in is all under `/demo`: with a sign-in page of
   // the owner's proxy in front, `/demo` and `/api` are the only paths to let through.
   assetPrefix: "/demo",
-  // While the demo is on in a browser, these are the app in it (proxy.ts says who may open what).
+  // The demo is one page, whatever it shows, and has the app's service worker under its own address.
   async rewrites() {
     return {
-      beforeFiles: ["/demo", "/demo/signin", "/demo/setup"].map((source) => ({
-        source,
-        has: [{ type: "cookie" as const, key: "cr-demo" }],
-        destination: "/demo/app",
-      })),
+      beforeFiles: [
+        ...["/demo", "/demo/signin", "/demo/setup"].map((source) => ({
+          source,
+          destination: "/demo/app",
+        })),
+        { source: "/demo/sw.js", destination: "/sw.js" },
+      ],
       afterFiles: [],
       fallback: [],
     };
@@ -45,6 +47,7 @@ const nextConfig: NextConfig = {
   // which is only known when the server runs, so the proxy adds it (proxy.ts).
   async headers() {
     return [
+      { source: "/demo/sw.js", headers: [{ key: "Service-Worker-Allowed", value: "/demo" }] },
       {
         source: "/:path*",
         headers: [

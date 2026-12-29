@@ -8,6 +8,7 @@ import { Pwa } from "@/components/pwa";
 import { LOCK_SCRIPT } from "@/lib/client/lock";
 import { OPENING_SCRIPT, WAITING_SCRIPT } from "@/lib/client/opening";
 import { THEME_SCRIPT } from "@/lib/client/theme";
+import { DEMO_SCRIPT } from "@/lib/demo/door";
 
 export const metadata: Metadata = {
   title: "Cascade",
@@ -43,9 +44,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
-        {/* Before anything is painted: the owner's day or night, if it is not the system's; and
+        {/* Before anything is painted: whether this tab is the demo's; the owner's day or night, if it is not the system's; and
             whether this device is locked. */}
-        <script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${LOCK_SCRIPT}` }} />
+        <script
+          dangerouslySetInnerHTML={{ __html: `${DEMO_SCRIPT};${THEME_SCRIPT};${LOCK_SCRIPT}` }}
+        />
         {children}
         <script dangerouslySetInnerHTML={{ __html: `${OPENING_SCRIPT};${WAITING_SCRIPT}` }} />
         <Pwa />
