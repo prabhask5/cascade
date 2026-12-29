@@ -285,6 +285,16 @@ test("a page that breaks takes only itself, and can be tried again", async ({ pa
   });
   await page.getByRole("button", { name: "Settings" }).filter({ visible: true }).first().click();
   await expect(page.getByRole("heading", { name: "Rough water" })).toBeVisible();
+  // It lies over the tab, whole.
+  await rest(page);
+  expect(
+    await page.locator(".trouble-page").evaluate((e) => {
+      const { left, top, width } = e.getBoundingClientRect();
+      return [30, 90, 150].every((y) =>
+        e.contains(document.elementFromPoint(left + width / 2, top + y)),
+      );
+    }),
+  ).toBe(true);
   // The rest goes on.
   await tab(page, "Listen");
   await expect(page.locator(".episode").first()).toBeVisible();

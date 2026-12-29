@@ -6,6 +6,10 @@
   background: var(--ground);
   padding: calc(max(var(--top), 9px) + 10px) 16px calc(var(--bar) + 20px);
 }
+/* Over the tabs, where the page was that it stands for. */
+.trouble-page[data-over] {
+  z-index: 8;
+}
 .trouble-back {
   width: 44px;
   height: 44px;
