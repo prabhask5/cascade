@@ -48,6 +48,11 @@ await build({
       "/demo/board/b-tal.webp",
       "/demo/app.webmanifest",
     ]),
+    __DEMO__: JSON.stringify([
+      "/demo",
+      "/demo/demo.webmanifest",
+      ...inPublic("demo/board", /\.webp$/),
+    ]),
   },
 });
 console.info(`[sw] ${shells.length} shells, ${statics.length} build files`);

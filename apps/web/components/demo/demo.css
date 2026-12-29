@@ -1,0 +1,438 @@
+/* Demo mode: its sign, the list of the journeys, and the bar of the one that plays. All of it lies over
+   the page, which keeps no room for it. */
+.demo-stage {
+  position: absolute;
+  inset: 0;
+}
+.demo-sign {
+  position: absolute;
+  z-index: 170;
+  /* As far to the left as leaves the buttons at the right free. */
+  --at: min(50vw - 10px, 100vw - 214px);
+  left: var(--at);
+  top: calc(var(--top) + 9px);
+  translate: -50%;
+  transition: translate var(--ms-settle) var(--lively);
+  height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 6px 0 14px;
+  border-radius: 16px;
+  background: #f5e8b2;
+  color: #25243f;
+  font: 600 15px/1 var(--font-ui);
+  white-space: nowrap;
+  box-shadow:
+    0 2px 3px rgba(37, 36, 63, 0.1),
+    0 10px 22px rgba(37, 36, 63, 0.13);
+}
+/* In Settings the way back has a name, and nothing is at the right. */
+@media (max-width: 899px) {
+  :root:has(.set-back) .demo-sign {
+    translate: calc(-50% + max(0px, 222px - var(--at)));
+  }
+}
+.demo-sign .show {
+  height: 44px;
+  width: 84px;
+  font-weight: 600;
+  text-decoration: underline 1.5px;
+  text-underline-offset: 4px;
+}
+.demo-sign .out {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 11px;
+  background: #25243f;
+  color: #f5e8b2;
+  font-weight: 600;
+}
+
+/* What lies over the whole page ends above its last pixels, where Safari looks for the colour of the
+   strip under it (`.foot`, components/shell.tsx). The played keyboard goes down to the end. */
+.demo-bar,
+.demo-pane,
+.demo-list,
+.demo-card,
+.demo-hand:not(:has(.demo-board)) {
+  --free: 13px;
+}
+/* ── the bar ── its box and the line are drawn (bar.tsx), and its keys stand on them ── */
+.demo-bar {
+  position: absolute;
+  inset: 0 0 var(--free);
+  z-index: 190;
+  overflow: hidden;
+  color: #25243f;
+  pointer-events: none;
+}
+.demo-bar > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+}
+.demo-bar rect {
+  fill: #f5e8b2;
+  filter: drop-shadow(0 2px 2px rgba(37, 36, 63, 0.1))
+    drop-shadow(0 10px 12px rgba(37, 36, 63, 0.13));
+}
+.demo-bar .line path {
+  stroke: rgba(37, 36, 63, 0.27);
+}
+.demo-bar .line .done {
+  stroke: #3d3a72;
+}
+.demo-bar .stands {
+  fill: #25243f;
+  opacity: 0;
+}
+.demo-bar .face {
+  position: absolute;
+  top: calc(var(--top) + 9px);
+  right: 8px;
+  left: 8px;
+  height: 108px;
+  max-width: 386px;
+  margin-inline: auto;
+  padding: 0 6px;
+  box-sizing: border-box;
+  transform-origin: 50% 0;
+  pointer-events: auto;
+}
+.demo-bar .ring {
+  position: absolute;
+  top: calc(var(--top) + 113px);
+  right: 12px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  pointer-events: auto;
+}
+.demo-bar [inert] {
+  pointer-events: none;
+}
+.demo-bar .keys-row,
+.demo-bar .said-row {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  height: 42px;
+}
+.demo-bar .said-row {
+  align-items: center;
+  gap: 0;
+  height: 46px;
+  padding-left: 10px;
+}
+.demo-bar p {
+  flex: 1;
+  margin: 0;
+  font: 600 13.5px/17px var(--font-ui);
+}
+.demo-bar p span {
+  display: block;
+  animation: demo-said 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes demo-said {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}
+.demo-bar .face button {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 42px;
+  border-radius: 12px;
+}
+.demo-bar .said-row button {
+  width: 42px;
+  height: 44px;
+}
+.demo-bar button:disabled {
+  opacity: 0.32;
+}
+@media (hover: hover) {
+  .demo-bar .face button:not(:disabled):hover {
+    background: rgba(37, 36, 63, 0.09);
+  }
+}
+.demo-bar button svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.3;
+}
+/* What takes a finger for the line. */
+.demo-bar .along {
+  position: absolute;
+  inset: auto 10px 0;
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+/* ── the card a jump is made under ── */
+.demo-card {
+  position: absolute;
+  inset: 0 0 var(--free);
+  z-index: 180;
+  padding: 0 28px;
+  display: grid;
+  align-content: center;
+  justify-content: stretch;
+  background: var(--ground);
+  color: var(--ink);
+  animation: demo-card 200ms ease-out;
+}
+.demo-card[data-gone] {
+  animation: demo-card-gone 220ms ease-in both;
+  pointer-events: none;
+}
+@keyframes demo-card-gone {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes demo-card {
+  from {
+    opacity: 0;
+  }
+}
+.demo-card > div {
+  width: 100%;
+  max-width: 590px;
+  margin: 0 auto;
+}
+.demo-card strong {
+  display: block;
+  font: 400 42px/48px var(--font-name);
+  text-wrap: balance;
+  padding-bottom: 14px;
+  border-bottom: 3px solid currentcolor;
+}
+.demo-card p {
+  margin-top: 20px;
+  font-size: 17px;
+  line-height: 25px;
+  white-space: pre-line;
+}
+
+/* ── touched, everything stands still ── */
+.demo-pane {
+  position: absolute;
+  inset: 0 0 var(--free);
+  z-index: 175;
+  width: 100%;
+  height: calc(100% - var(--free));
+  touch-action: none;
+}
+.demo-pane span {
+  position: absolute;
+  bottom: calc(var(--bottom) + 31px);
+  left: 50%;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: #f5e8b2;
+  color: #25243f;
+  font: 600 15px/1 var(--font-ui);
+  white-space: nowrap;
+  box-shadow: 0 10px 22px rgba(37, 36, 63, 0.16);
+  opacity: 0;
+  translate: -50% 0;
+  transition: opacity 200ms;
+}
+.demo-pane span[data-on] {
+  opacity: 1;
+}
+
+/* What is before the app lies under the bar here. */
+.demo-film {
+  z-index: 160;
+}
+
+/* ── the hand ── */
+.demo-stage .card[data-hovered] .card-x {
+  opacity: 1;
+  pointer-events: auto;
+}
+.demo-hand {
+  position: absolute;
+  inset: 0 0 var(--free, 0);
+  z-index: 172;
+  overflow: clip;
+  pointer-events: none;
+}
+.demo-finger {
+  position: absolute;
+  top: -23px;
+  left: -23px;
+  z-index: 2;
+  width: 46px;
+  height: 46px;
+}
+.demo-finger::before {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #fbfbfd;
+  border-radius: 50%;
+  background: rgba(61, 58, 114, 0.5);
+  box-shadow: 0 2px 10px rgba(37, 36, 63, 0.35);
+  content: "";
+  opacity: 0;
+  transform: scale(1.25);
+  transition:
+    opacity 260ms,
+    transform 170ms cubic-bezier(0.3, 0, 0.3, 1);
+}
+.demo-finger[data-on]::before {
+  opacity: 0.85;
+}
+.demo-finger[data-down]::before {
+  opacity: 1;
+  transform: scale(0.8);
+}
+/* What stands in for the phone's keyboard, which no page can bring up by itself. */
+.demo-board {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-rows: repeat(4, 43px);
+  align-content: start;
+  gap: 11px;
+  height: 336px;
+  padding: 56px 4px 0;
+  box-sizing: border-box;
+  border-radius: 26px 26px 0 0;
+  background: light-dark(#d5d8dd, #2b2b2f);
+  animation: demo-board 360ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.demo-board[data-down] {
+  animation: demo-board-down 300ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+@keyframes demo-board-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes demo-board {
+  from {
+    transform: translateY(100%);
+  }
+}
+.demo-board div {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.demo-board i {
+  flex: 0 1 34px;
+  border-radius: 8px;
+  background: light-dark(#fff, #6b6b70);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+}
+.demo-board i[data-on] {
+  background: light-dark(#aeb3bd, #9a9aa0);
+}
+.demo-board div:nth-child(3) i:is(:first-child, :last-child) {
+  flex-basis: 46px;
+}
+.demo-board div:last-child i {
+  flex: 0 0 92px;
+}
+.demo-board div:last-child i:nth-child(2) {
+  flex: 1;
+}
+
+/* ── the list ── */
+.demo-list {
+  position: absolute;
+  inset: 0 0 var(--free);
+  z-index: 165;
+  padding: calc(var(--top) + 66px) 20px calc(var(--bottom) + 20px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: var(--ground);
+  outline: none;
+}
+.demo-list h1 {
+  font: 400 36px/42px var(--font-name);
+}
+.demo-list > p {
+  margin: 8px 0 14px;
+  color: var(--soft);
+  line-height: 20px;
+}
+.demo-list > .key {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.demo-list ol {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.demo-list ol button {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 11px 16px;
+  border-radius: 18px;
+  background: var(--sheet);
+  box-shadow: 0 1px 2px rgba(37, 36, 63, 0.07);
+  text-align: left;
+}
+.demo-list b,
+.demo-list ol strong {
+  font: 400 19px/24px var(--font-name);
+}
+.demo-list b {
+  flex: 0 0 26px;
+  color: var(--deep);
+}
+.demo-list ol strong,
+.demo-list small {
+  display: block;
+}
+.demo-list small {
+  margin-top: 2px;
+  font-size: 13.5px;
+  line-height: 18px;
+  color: var(--soft);
+}
+@media (min-width: 900px) {
+  .demo-sign,
+  .demo-bar .face {
+    top: 12px;
+  }
+  .demo-sign {
+    left: 50%;
+  }
+  .demo-bar .face {
+    max-width: 420px;
+  }
+  .demo-bar .ring {
+    top: 5px;
+  }
+  .demo-list {
+    inset: 64px auto auto calc(50% - 230px);
+    width: 460px;
+    max-height: calc(100dvh - 90px);
+    padding: 16px 20px 18px;
+    border-radius: 20px;
+    box-shadow:
+      0 16px 50px rgba(0, 0, 0, 0.27),
+      0 0 0 1px var(--line);
+  }
+}
+/* Safari paints what lies under the page in the colour of its foot (components/shell.tsx). */
+:root:has(.demo-list, .demo-card:not([data-gone])) .foot {
+  background: var(--ground);
+}

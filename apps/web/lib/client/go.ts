@@ -37,12 +37,14 @@ export function open(app: App, layer: Layer): void {
 /** One step back at a time: a second touch while a layer is leaving must not leave the app. */
 let leavingNow = false;
 let after: (() => void) | undefined;
-/** Takes the top layer away, as Back does. */
-export function close(): void {
+/** Takes the top layer away, as Back does; then, once it has left, does something. */
+export function closeThen(then?: () => void): void {
   if (leavingNow) return;
   leavingNow = true;
+  after = then;
   history.back();
 }
+export const close = (): void => closeThen();
 /** Takes away whatever is open, once what is leaving has left; then does something. */
 export function closeAll(app: App, then?: () => void): void {
   const { length } = app.view.value.layers;

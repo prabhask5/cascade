@@ -165,7 +165,8 @@ function News() {
       ...news.sources.map((id) => `[data-source="${id}"]`),
     ];
     // Once it is drawn as it is now.
-    const id = setTimeout(() => {
+    // (More of it may come meanwhile: each is shown.)
+    setTimeout(() => {
       for (const place of places.slice(0, 6))
         for (const at of document.querySelectorAll(`.tab[data-on] ${place}, .panel ${place}`))
           glow(at);
@@ -176,7 +177,6 @@ function News() {
           w.more(news.come.length, () => table?.scrollTo({ top: 0, behavior: "smooth" })),
         );
     }, 60);
-    return () => clearTimeout(id);
   }, [app, news]);
   return null;
 }

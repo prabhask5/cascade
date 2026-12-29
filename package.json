@@ -27,7 +27,8 @@
     "stack:up": "docker compose -f dev/supabase/docker-compose.yml up -d --wait",
     "stack:down": "docker compose -f dev/supabase/docker-compose.yml down -v",
     "docs:config": "node scripts/generate-configuration-doc.ts",
-    "budgets": "node scripts/check-budgets.mjs"
+    "budgets": "node scripts/check-budgets.mjs",
+    "demo:lengths": "node scripts/demo-lengths.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

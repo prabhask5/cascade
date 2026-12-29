@@ -1,6 +1,6 @@
 // What the pages of Settings are made of.
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Layer } from "@/lib/client/app";
+import type { App, Layer } from "@/lib/client/app";
 import { note, recall } from "@/lib/client/device";
 import { close, open, useApp, useView } from "@/lib/client/go";
 import { EASE, move } from "@/lib/motion";
@@ -128,30 +128,40 @@ export function Copies({ name, children }: { name: string; children: string }) {
 
 // ── a list that only the server knows ──────────────────────────────────────
 type What = "devices" | "tokens" | "passkeys";
-const known = new Map<What, unknown[]>();
+/** By the app that read them: whoever signs in after a sign-out reads them anew. */
+const known = new WeakMap<App, Map<What, unknown[]>>();
+/** The page behind has the same list, and says how many there are. */
+const readers = new Set<(what: What) => void>();
 
 /**
  * What the server has, read as the page opens. What was read a moment ago is there at once; before
  * that there are blank sheets, as many as there were lines the last time.
  */
 export function useServerList<T>(what: What, get: () => Promise<T[]>) {
-  const [lines, setLines] = useState(() => known.get(what) as T[] | undefined);
+  const app = useApp();
+  const [lines, setLines] = useState(() => known.get(app)?.get(what) as T[] | undefined);
   const [away, setAway] = useState(false);
   const reading = useRef(get);
   reading.current = get;
   const read = useRef(async () => {
     try {
       const found = await reading.current();
-      known.set(what, found);
+      known.set(app, (known.get(app) ?? new Map<What, unknown[]>()).set(what, found));
       note("lines", { ...recall<Record<string, number>>("lines", {}), [what]: found.length });
       setAway(false);
       setLines(found);
+      for (const tell of readers) tell(what);
     } catch {
       setAway(true);
       setLines((was) => was ?? []);
     }
   }).current;
-  useEffect(() => void read(), [read]);
+  useEffect(() => {
+    const tell = (of: What) => of === what && setLines(known.get(app)?.get(what) as T[]);
+    readers.add(tell);
+    void read();
+    return () => void readers.delete(tell);
+  }, [read, app, what]);
   return { lines, read, away };
 }
 

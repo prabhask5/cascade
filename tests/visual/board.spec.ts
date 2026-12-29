@@ -119,11 +119,7 @@ for (const screen of SCREENS)
         }),
       );
     await screen.before?.(page);
-    if (screen.path?.startsWith("/demo") ?? true)
-      await page
-        .context()
-        .addCookies([{ name: "cr-demo", value: "1", url: info.project.use.baseURL as string }]);
-    // The demo without its notice and its guide.
+    // The demo without its sign.
     await page.goto(screen.path ?? "/demo?plain");
     await page
       .locator(screen.ready ?? ".card")

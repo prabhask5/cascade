@@ -1,4 +1,4 @@
-// Which page a browser may open, with the demo on and off, and what the demo leaves alone on the
+// Which page a browser may open, in the demo and outside it, and what the demo leaves alone on the
 // owner's own device.
 import {
   away,
@@ -16,34 +16,13 @@ test.beforeAll(async ({ request }) => {
   test.setTimeout(150_000);
   await setUp(request);
 });
-const ON = { Cookie: "cr-demo=1" };
-
-test("with the demo on, every page is led to its like under /demo", async ({ request }) => {
-  const ways = {
-    "/": "/demo",
-    "/signin": "/demo/signin",
-    "/setup": "/demo/setup",
-    "/demo/nowhere": "/demo",
-  };
-  for (const [from, to] of Object.entries(ways)) {
-    const answer = await request.get(from, { headers: ON, maxRedirects: 0 });
-    expect(answer.status(), from).toBe(307);
-    expect(new URL(answer.headers().location as string, "http://x").pathname, from).toBe(to);
-  }
-  for (const page of ["/demo", "/demo/signin", "/demo/setup"])
-    expect((await request.get(page, { headers: ON, maxRedirects: 0 })).status(), page).toBe(200);
-  // Off, there is only the way in.
-  for (const page of ["/demo/signin", "/demo/setup", "/demo/app"])
+test("anybody may open the demo, whatever is asked for of it", async ({ request }) => {
+  for (const page of ["/demo", "/demo/signin", "/demo/setup", "/demo/sw.js"])
+    expect((await request.get(page, { maxRedirects: 0 })).status(), page).toBe(200);
+  for (const page of ["/demo/nowhere", "/demo/app"])
     expect((await request.get(page, { maxRedirects: 0 })).headers().location, page).toMatch(
       /\/demo$/,
     );
-});
-
-test("the demo opens pages, never data", async ({ request }) => {
-  for (const path of ["sync?since=0", "settings", "export", "tokens", "setup/connection"]) {
-    const answer = await request.get(`/api/v1/${path}`, { headers: ON });
-    expect(answer.status(), path).toBe(401);
-  }
 });
 
 test("everything a page loads is under /demo or /api, and the app is found on the home screen", async ({
@@ -74,7 +53,12 @@ test("on the owner's own device the demo shows none of what is theirs, and chang
   await expect(card(page, "Blood Falls")).toBeVisible();
   await expect(page.getByText(first, { exact: true })).toHaveCount(0);
 
-  // The app's own address, the service worker in between: still the demo.
+  // The app's own address, in this tab: still the demo. In another it is the app.
+  const other = await page.context().newPage();
+  await other.goto("/");
+  await expect(card(other, first)).toBeVisible();
+  await expect(other.locator(".demo-sign")).toHaveCount(0);
+  await other.close();
   await page.goto("/");
   await expect(page).toHaveURL("/demo");
   await away(page, "Blood Falls");

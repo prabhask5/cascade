@@ -28,6 +28,7 @@ export async function signOutEverywhere(app: App): Promise<void> {
 
 async function clear(app: App): Promise<void> {
   app.stop();
+  app.backend.forget?.();
   if (isDemo()) return;
   app.store.close();
   await forgetDevice();

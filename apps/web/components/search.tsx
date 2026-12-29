@@ -108,7 +108,8 @@ export function Search() {
     // What the owner has touched first, then the library, then the archive.
     for (const i of items.values()) if (has(i.title) || has(i.author)) add(fromItem(i), i.id);
     for (const e of library.q === words || words.startsWith(library.q) ? library.entries : []) {
-      const mine = e.item_id ? items.get(e.item_id) : undefined;
+      const id = e.item_id ?? app.fetched.get(e.key);
+      const mine = id ? items.get(id) : undefined;
       if (mine) add(fromItem(mine), mine.id);
       else
         add(
@@ -275,10 +276,6 @@ export function Search() {
               ) : f.here ? null : f.entry || f.episode ? (
                 getting.has(f.key) ? (
                   <span className="row-says">Coming</span>
-                ) : f.entry?.kind === "tale" && f.entry.minutes && app.backend.demo ? (
-                  <Round label={`Save ${f.title}`} onClick={() => void get(f)}>
-                    <Icon name="save" />
-                  </Round>
                 ) : (
                   <Round label={`Get ${f.title} for offline`} onClick={() => void get(f)}>
                     <Icon name="dl" />

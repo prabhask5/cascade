@@ -1,8 +1,6 @@
 // What comes later in the demo: the stories that are dealt, and the texts that are fetched.
-import type { ApiToken, Item, Source } from "@cascade/shared/api";
-import type { App } from "./app";
-import { id, type Sample, source } from "./demo";
-import { world } from "./demo-server";
+import type { Item } from "@cascade/shared/api";
+import type { Sample } from "./app";
 
 /** What is dealt later. */
 export const MORE: Sample[] = [
@@ -78,6 +76,87 @@ export const MORE: Sample[] = [
     "f-feed2",
     "<p>Turn the dial at night and there it is, between two others: a voice that reads out numbers, five at a time, and never says why.</p><p>There were dozens once. The ones that are left have not changed their voices since the seventies.</p>",
   ],
+  [
+    "wiki",
+    "Sailing stones",
+    "Wikipedia",
+    "Rocks that cross a dry lake by themselves, and leave a trail.",
+    5,
+    "f-dance",
+    "<p>On the flat bed of Racetrack Playa, in Death Valley, lie stones with long tracks behind them. Some weigh as much as a person, and for a century nobody saw one move.</p><p>In the winter of 2013 somebody did. The lake had a few centimetres of water on it, and thin ice on that. In the morning the ice broke up, and a light wind pushed the sheets along, stones and all.</p>",
+  ],
+  [
+    "feed",
+    "Nine words for drizzle",
+    "Field Notes",
+    "",
+    4,
+    "f-feed2",
+    "<p>There is the kind that falls, and the kind that hangs. My grandmother had a word for each, and seven more for what lies between.</p><p>I wrote them down on a dry day, and have been waiting since for the right weather to try them.</p>",
+  ],
+  [
+    "wiki",
+    "Wow! signal",
+    "Wikipedia",
+    "In 1977 a telescope heard something for 72 seconds, and never again.",
+    6,
+    "f-tiles",
+    "<p>Jerry Ehman was going through a printout of the Big Ear telescope in Ohio when he came to a column that read 6EQUJ5. He circled it in red, and wrote one word beside it.</p><p>The telescope had listened to that part of the sky for seventy-two seconds, which is as long as it could. It has been listened to many times since, and there was nothing.</p>",
+  ],
+  [
+    "tale",
+    "Inventory",
+    "SCP tale",
+    "",
+    10,
+    "f-tale1",
+    "<p>Once a year somebody counts the spoons. There are always more of them than there were.</p><p>It is not on any list of what is strange here. She put it on hers, in pencil, under the weather.</p>",
+  ],
+  [
+    "wiki",
+    "Voynich manuscript",
+    "Wikipedia",
+    "A book that nobody can read, about plants that nobody has seen.",
+    8,
+    "b-tal",
+    "<p>Its parchment is from the early fifteenth century. The writing runs from left to right, without a correction, in letters that are in no other book.</p><p>Between them are plants, stars and small bathing figures. It has been read many times, each time as something else.</p>",
+  ],
+  [
+    "feed",
+    "The clock that keeps the tide",
+    "Slow Signals",
+    "",
+    5,
+    "f-feed1",
+    "<p>It has one hand, and it is wrong for most of the day. It goes around once in twelve hours and twenty-five minutes, which is how long the moon takes to bring the water back.</p><p>In the harbour nobody looks at the other one.</p>",
+  ],
+  [
+    "wiki",
+    "Moon trees",
+    "Wikipedia",
+    "Seeds that went around the Moon in 1971, and were planted at home.",
+    4,
+    "f-wiki",
+    "<p>Stuart Roosa had been a smokejumper before he was an astronaut. On Apollo 14 he had a small bag with him, with some four hundred seeds of trees in it.</p><p>They sprouted as any others would. They were given away and planted all over the country, and for years nobody had a list of where.</p>",
+  ],
+  [
+    "tale",
+    "The lamp in corridor nine",
+    "SCP tale",
+    "",
+    7,
+    "f-tale2",
+    "<p>It has burned since before the wiring was put in. The electrician was asked about it once, and has since asked to be asked about something else.</p><p>At night it is a little warmer beneath it. That is where they leave the chairs.</p>",
+  ],
+  [
+    "feed",
+    "What a lost glove is worth",
+    "Field Notes",
+    "",
+    3,
+    "f-scp3",
+    "<p>Somebody puts it on a fence, at the height of a hand, and there it stays for a winter. Nobody takes it. Nobody takes it away, either.</p><p>I have counted eleven on my way to work. None of them has met the other one yet.</p>",
+  ],
 ];
 /** The texts of what is on the table from the beginning, but for the first ones. */
 export const TEXTS: Record<string, string> = {
@@ -111,45 +190,3 @@ export const FETCHED: Record<string, Partial<Item> & { html: string }> = {
     html: "<p>He had been introduced to her four times that week. She was very patient about it.</p><p>“It is all right,” she said. “You wrote it down.” And there it was on the back of his hand, in ink that had run a little: she is with us. Trust her.</p>",
   },
 };
-
-let tokens: ApiToken[] = [];
-let owner: App | null = null;
-let made = 0;
-/** What is changed in Sources and settings stays changed, for as long as this app is there. */
-export async function settle(app: App, method: string, path: string, body: unknown) {
-  if (owner !== app) [owner, tokens] = [app, []];
-  const { snapshot } = app.store;
-  const sources = (list: Source[]) => app.store.ingest({ seq: 1, more: false, sources: list });
-  if (path === "/tokens" && method === "GET") return { tokens: [...tokens] };
-  await new Promise((resolve) => setTimeout(resolve, 700 / world.hurry));
-  if (path === "/tokens") {
-    const { name } = body as { name: string };
-    const created_at = new Date().toISOString();
-    tokens.push({ id: id(700 + ++made), name, hint: "5d38", created_at, last_used_at: null });
-    return { token: "cr_demo_4f1c9a72e6b05d38" };
-  }
-  if (path.startsWith("/tokens/")) {
-    tokens = tokens.filter((t) => !path.endsWith(t.id));
-    return {};
-  }
-  if (path === "/episodes/list") {
-    const { numbers } = body as { numbers: number[] };
-    const known = numbers.filter((n) => snapshot.episodes.has(n));
-    for (const number of known) app.act({ kind: "list", number, on: true, order: 100 + number });
-    return { added: known.length, unknown: numbers.filter((n) => !known.includes(n)) };
-  }
-  if (path === "/sources" && method === "POST") {
-    const { address } = body as { address: string };
-    const name = address.replace(/^https?:\/\/(www\.)?|\/.*$/g, "");
-    const mine = {
-      ...source(40 + ++made, "feed", name, "Checked just now"),
-      address: `https://${name}/feed.xml`,
-    };
-    await sources([mine]);
-    return mine;
-  }
-  const one = snapshot.sources.find((s) => path.endsWith(s.id));
-  if (one && method !== "POST")
-    await sources([{ ...one, ...(method === "DELETE" ? { removed: true } : (body as object)) }]);
-  return { added: 2, already: 0, failed: [] };
-}

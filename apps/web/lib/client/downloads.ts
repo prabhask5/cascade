@@ -30,7 +30,7 @@ const NOTHING_KEPT = "This browser keeps nothing here. Use Safari or Chrome, not
 
 export class DownloadShelf {
   live = new Live<Downloads>({ known: false, all: new Map(), lasting: null });
-  private worker: Worker | null = null;
+  private worker: Pick<Worker, "postMessage" | "onmessage"> | null = null;
   private wants = new Set<number>(recall<number[]>("wants", []));
   private pinned = new Set<number>(recall<number[]>("pinned", []));
   private polls = new Map<number, ReturnType<typeof setTimeout>>();
@@ -44,14 +44,16 @@ export class DownloadShelf {
     this.online = online;
   }
 
-  start(): void {
-    if (typeof Worker === "undefined" || !navigator.storage?.getDirectory) {
+  /** `instead`: the demo's, which keeps no files. */
+  start(instead?: Pick<Worker, "postMessage" | "onmessage">): void {
+    if (!instead && (typeof Worker === "undefined" || !navigator.storage?.getDirectory)) {
       this.live.set({ known: true });
       return;
     }
-    this.worker = new Worker("/demo/workers/episodes.js");
+    this.worker = instead ?? new Worker("/demo/workers/episodes.js");
     this.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => this.hear(data);
     this.send({ do: "list" });
+    if (instead) return this.live.set({ lasting: true });
     void navigator.storage.persisted?.().then((lasting) => this.live.set({ lasting }));
   }
   private send = (message: ToWorker) => this.worker?.postMessage(message);
