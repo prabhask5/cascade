@@ -379,6 +379,10 @@ img {
 .foot[data-deep] {
   background: var(--deep);
 }
+/* A menu has one of its own. */
+.app:has(.over) > .foot {
+  display: none;
+}
 .cascade > .foot {
   background: var(--w4);
 }
@@ -2555,6 +2559,8 @@ main {
 .cascade-boat {
   position: absolute;
   left: 0;
+  /* Where it is when nothing is to move. */
+  transform: translateX(var(--from));
   animation:
     fall 0.9s linear both,
     drift 9s 0.9s ease-out forwards;

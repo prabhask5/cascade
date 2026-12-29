@@ -237,6 +237,8 @@ test("with less motion the bar changes at once, and the journey plays all the sa
   await start(page, "Reading", 0.3);
   await expect(bar(page)).toContainText(FIRST[2] as string, { timeout: 30_000 });
   await arrived(page);
+  // What faded away is gone without a movement too.
+  await expect(page.locator(".demo-card")).toHaveCSS("opacity", "0");
   await key(page, "Collapse").click();
   // (Two frames, and not half a second.)
   const width = await bar(page)

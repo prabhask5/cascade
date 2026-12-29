@@ -91,6 +91,10 @@ test("its sign and its list can be used by anyone, and the sign covers nothing",
     back(() => page.keyboard.press("Escape")),
     () => card(page, "SCP-1772").locator(".card-open").click(),
     back(() => search(page, "antimem")),
+    back(async () => {
+      await tab(page, "Listen");
+      await page.locator(".episode-open").first().click();
+    }),
   ]) {
     await go();
     await page.waitForTimeout(900);
@@ -349,6 +353,23 @@ test("the next part of a tale opens where this one was, over the whole page", as
   await expect(reader.locator(".prose p").first()).toBeVisible({ timeout: 15_000 });
   await page.goBack();
   await expect(reader).toHaveCount(0);
+});
+
+test("a menu over the player reaches the end of the page", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "On a computer it stands by itself");
+  await tab(page, "Listen");
+  await page.locator(".episode-open").first().click();
+  await page
+    .locator(".player")
+    .getByRole("button", { name: /stop|sleep/i })
+    .click();
+  await page.waitForTimeout(700);
+  // Safari takes the colour of the strip under the page from what is there.
+  const last = await page.evaluate(() => {
+    const at = [...document.querySelectorAll(".foot")].filter((el) => el.checkVisibility());
+    return at.map((el) => el.closest(".over") !== null);
+  });
+  expect(last).toEqual([true]);
 });
 
 test("back closes one thing at a time", async ({ page }) => {
