@@ -49,15 +49,8 @@ export interface Refused {
   why: string;
   at: string;
 }
-/** What was done on another device, as it comes. */
-export interface Elsewhere {
-  /** Those that were here, and are others now. */
-  items: string[];
-  /** Those that have come to the table. */
-  come: string[];
-  listens: Listen[];
-  sources: string[];
-}
+/** Called with what has come, and the copy before and after it (elsewhere.ts). */
+export type OnPage = (page: Changes, was: Snapshot, now: Snapshot) => void;
 
 export interface Clock {
   now: () => Date;
@@ -95,7 +88,7 @@ export class Store {
     refused: [],
   };
 
-  private onElsewhere: ((news: Elsewhere) => void) | undefined;
+  private onPage: OnPage | undefined;
   private onRefused: (() => void) | undefined;
 
   constructor(
@@ -103,11 +96,11 @@ export class Store {
       factory?: IDBFactory;
       clock?: Clock;
       name?: string;
-      onElsewhere?: (news: Elsewhere) => void;
+      onPage?: OnPage;
       onRefused?: () => void;
     } = {},
   ) {
-    this.onElsewhere = options.onElsewhere;
+    this.onPage = options.onPage;
     this.onRefused = options.onRefused;
     this.factory = options.factory;
     this.name = options.name ?? NAME;
@@ -144,11 +137,8 @@ export class Store {
       },
       this.factory,
     );
-    const [items, bodies, sources, episodes, listens, outbox, settings, cursor, refused] = await transact(
-      this.db,
-      [...TABLES],
-      "readonly",
-      (s) =>
+    const [items, bodies, sources, episodes, listens, outbox, settings, cursor, refused] =
+      await transact(this.db, [...TABLES], "readonly", (s) =>
         Promise.all([
           request(s.items!.getAll()) as Promise<Item[]>,
           request(s.bodies!.getAllKeys()) as Promise<string[]>,
@@ -160,7 +150,7 @@ export class Store {
           request(s.meta!.get("cursor")) as Promise<number | undefined>,
           request(s.meta!.get("refused")) as Promise<Refused[] | undefined>,
         ]),
-    );
+      );
     this.outbox = outbox;
     this.nextN = (outbox.at(-1)?.n ?? 0) + 1;
     this.cursor = cursor ?? 0;
@@ -324,13 +314,10 @@ export class Store {
     });
   }
 
-  /** One that was refused: it is sent once more, as if it were done now, or let go. */
-  async decide({ note }: Refused, again: boolean): Promise<void> {
-    const refused = this.snapshot.refused.filter((each) => each.note.id !== note.id);
+  /** What was refused is another list now (decide, in elsewhere.ts). */
+  keepRefused(refused: readonly Refused[]): Promise<void> {
     this.show({ refused });
-    const { id: _id, at: _at, ...what } = note;
-    if (again) await this.act(what as NewNote);
-    await this.write(["meta"], (s) => void s.meta!.put(refused, "refused"));
+    return this.write(["meta"], (s) => void s.meta!.put(refused, "refused"));
   }
 
   // ── what the server says ─────────────────────────────────────────────────
@@ -359,7 +346,7 @@ export class Store {
     }
     if (!page.more && !this.snapshot.filled) change.filled = true;
     if (Object.keys(change).length) this.show(change);
-    if (before.filled) this.compare(before, page);
+    if (before.filled) this.onPage?.(page, before, this.snapshot);
     await this.write(["items", "sources", "episodes", "listens", "meta"], (s) => {
       for (const x of page.items ?? []) s.items!.put(x);
       for (const x of page.sources ?? []) s.sources!.put(x);
@@ -368,30 +355,6 @@ export class Store {
       if (page.settings) s.meta!.put(page.settings, "settings");
       s.meta!.put(page.seq, "cursor");
     });
-  }
-
-  /** What this page has changed on the screen was done elsewhere: what is done here is shown at once. */
-  private compare(was: Snapshot, page: Changes): void {
-    const now = this.snapshot;
-    const news: Elsewhere = { items: [], come: [], listens: [], sources: [] };
-    for (const { id } of page.items ?? []) {
-      const [a, b] = [was.items.get(id), now.items.get(id)];
-      if (!a) {
-        if (b?.state === "table") news.come.push(id);
-      } else if (b && (a.state !== b.state || a.kept !== b.kept || b.place - a.place > 0.01))
-        news.items.push(id);
-    }
-    for (const { number } of page.listens ?? []) {
-      const [a, b] = [was.listens.get(number) ?? unheard(number), now.listens.get(number)];
-      if (b && (a.second !== b.second || a.heard !== b.heard || a.on_list !== b.on_list))
-        news.listens.push(b);
-    }
-    for (const { id, enabled, removed } of page.sources ?? []) {
-      const a = was.sources.find((s) => s.id === id);
-      if (a && (a.enabled !== enabled || a.removed !== removed)) news.sources.push(id);
-    }
-    if (news.items.length || news.come.length || news.listens.length || news.sources.length)
-      this.onElsewhere?.(news);
   }
 
   /** Forgets the server's side, to take it afresh; what is waiting to be sent stays. */

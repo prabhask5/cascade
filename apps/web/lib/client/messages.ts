@@ -1,5 +1,8 @@
 // The words of what the app says by itself, and what is said before what. One build, and the same
 // words, in all of the owner's apps.
+import { plural } from "@cascade/shared";
+import type { App } from "./app";
+
 export interface Slip {
   /** What it is about: a newer one about the same thing takes its place without a word. */
   about: string;
@@ -22,11 +25,26 @@ const UNDO_MS = 6000;
 const things = (many: number) => `${many} ${many === 1 ? "thing" : "things"}`;
 const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 
-export const SLIPS = {
-  lost: (here: string): Slip => ({
+/** "11 stories and 3 episodes are here." */
+function here({ store, shelf }: App): string {
+  const { items, texts } = store.snapshot;
+  const stories = [...items.values()].filter(
+    (i) => texts.has(i.id) && i.state !== "finished" && i.state !== "removed",
+  ).length;
+  const episodes = [...shelf.live.value.all.values()].filter((d) => d.step === "here").length;
+  const all = [
+    stories || !episodes ? plural(stories, "story", "stories") : "",
+    episodes ? plural(episodes, "episode") : "",
+  ].filter(Boolean);
+  return `${all.join(" and ")} ${stories + episodes === 1 ? "is" : "are"} here.`;
+}
+
+export type Words = typeof words;
+export const words = {
+  lost: (app: App): Slip => ({
     about: "signal",
     text: "No signal.",
-    more: here,
+    more: here(app),
     dot: "lost",
     stays: STAYS_MS,
   }),
@@ -48,8 +66,7 @@ export const SLIPS = {
   signedOut: (signIn: () => void): Slip => ({
     about: "signed out",
     text: "You are signed out.",
-    more: (waiting) =>
-      waiting > 0 ? `Sign in to send ${things(waiting)}.` : "Sign in to go on.",
+    more: (waiting) => (waiting > 0 ? `Sign in to send ${things(waiting)}.` : "Sign in to go on."),
     state: true,
     action: { name: "Sign in", run: signIn },
   }),

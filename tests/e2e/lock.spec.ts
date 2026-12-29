@@ -155,7 +155,11 @@ test("a passcode that was changed on another device: the new one opens it, and i
             cascade: { backend: { call: (...a: unknown[]) => Promise<unknown> } };
           }
         ).cascade;
-        await app.backend.call("POST", "/auth/passcode/change", { current, passcode, confirm: passcode });
+        await app.backend.call("POST", "/auth/passcode/change", {
+          current,
+          passcode,
+          confirm: passcode,
+        });
       },
       { current, passcode },
     );

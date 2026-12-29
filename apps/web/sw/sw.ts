@@ -84,8 +84,7 @@ worker.addEventListener("fetch", (event) => {
       }
       const response = await answer(request);
       // With no signal an address of nothing opens the app too, which says so.
-      if (navigating && response.status === 504)
-        return (await cache.match("/")) ?? response;
+      if (navigating && response.status === 504) return (await cache.match("/")) ?? response;
       // The first time, before anyone had signed in, the app's page could not be kept yet.
       if (navigating && own(response) && __SHELLS__.includes(url.pathname))
         event.waitUntil(cache.put(url.pathname, response.clone()));

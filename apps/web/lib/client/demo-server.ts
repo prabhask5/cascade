@@ -239,7 +239,11 @@ async function answer(
   if (world.answers === "badly") return refuse("upstream_error", "Could not reach Supabase.", 503);
   switch (path) {
     case "/instance":
-      return json({ name: "Cascade", version: VERSION, passcode: { length: world.passcode.length } });
+      return json({
+        name: "Cascade",
+        version: VERSION,
+        passcode: { length: world.passcode.length },
+      });
     case "/setup/state":
       return json(setupState());
     case "/setup/connect": {
@@ -334,8 +338,7 @@ async function answer(
       if (left > 0)
         return refuse("locked", `Too many attempts. Try again in ${left} seconds.`, 423, left);
       if (passcode !== world.passcode) {
-        if (++world.wrong < 5)
-          return refuse("unauthorized", "Not that one.", 401);
+        if (++world.wrong < 5) return refuse("unauthorized", "Not that one.", 401);
         world.closedUntil = Date.now() + 30_000;
         return refuse("locked", "Too many attempts. Try again in 30 seconds.", 423, 30);
       }

@@ -12,10 +12,9 @@ import type {
 } from "@cascade/shared/api";
 import { DEFAULTS } from "@cascade/local";
 import { ask, type Method } from "./api";
-import { home, recall } from "./device";
+import { recall } from "./device";
 import { App, type Backend } from "./app";
 import { world } from "./demo-server";
-import { hop } from "./hop";
 
 export const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 export type Sample = [

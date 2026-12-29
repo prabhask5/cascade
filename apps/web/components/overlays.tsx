@@ -3,9 +3,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { hop } from "@/lib/client/hop";
 import { home } from "@/lib/client/device";
 import { close, open, useApp, useStore, useView } from "@/lib/client/go";
-import { type Slip, SLIPS } from "@/lib/client/messages";
+import type { Slip } from "@/lib/client/messages";
 import { EASE, move, over } from "@/lib/motion";
-import { Block } from "./browse";
+import { Block } from "./block";
 import { Boat, Icon } from "./paper";
 
 export { Mini } from "./mini";
@@ -161,8 +161,8 @@ function News() {
       const table = document.querySelector<HTMLElement>(".tab[data-on] .page");
       // They have come, and are not under the thumb of whoever has scrolled down.
       if (news.come.length && app.view.value.tab === "browse" && (table?.scrollTop ?? 0) > 240)
-        app.tell(
-          SLIPS.more(news.come.length, () => table?.scrollTo({ top: 0, behavior: "smooth" })),
+        void app.tell((w) =>
+          w.more(news.come.length, () => table?.scrollTo({ top: 0, behavior: "smooth" })),
         );
     }, 60);
     return () => clearTimeout(id);

@@ -3,7 +3,6 @@
 // time: it looks as it opens, as it comes back to the screen, and as soon as the server is another.
 import { served } from "./api";
 import type { App } from "./app";
-import { SLIPS } from "./messages";
 
 /**
  * Waits until the worker in charge has done what it does on taking over, and not for long. In
@@ -28,7 +27,13 @@ let take = (): void => location.reload();
 let away = false;
 function say(): void {
   const app = (window as { cascade?: App }).cascade;
-  if (!away) app?.tell(SLIPS.version(() => take(), () => (away = true)));
+  if (away) return;
+  void app?.tell((w) =>
+    w.version(
+      () => take(),
+      () => (away = true),
+    ),
+  );
 }
 const onLook = (look: () => void) =>
   document.addEventListener("visibilitychange", () => {

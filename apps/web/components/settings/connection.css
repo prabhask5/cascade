@@ -144,7 +144,11 @@
   padding: 10px 12px;
   border-radius: 20px;
   background: var(--peri);
-  font: 400 12.5px/22px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font:
+    400 12.5px/22px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
 }
 .tape ol {
   list-style: none;

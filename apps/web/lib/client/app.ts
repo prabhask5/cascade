@@ -1,28 +1,19 @@
 // The app, apart from how it looks: what is on the device, what is on the screen, and
 // everything that can be done. The screens call this and draw what it says.
-import type {
-  Body,
-  CatalogueEntry,
-  Changes,
-  DealResponse,
-  Episode,
-  Item,
-  ItemKind,
-  Settings,
-} from "@cascade/shared/api";
-import { type Elsewhere, type NewNote, Store, Sync, type Transport } from "@cascade/local";
-import { plural } from "@cascade/shared";
+import type { Body, CatalogueEntry, Changes, Episode, Item, Settings } from "@cascade/shared/api";
+import { type NewNote, type OnPage, Store, Sync, type Transport } from "@cascade/local";
+import type { Elsewhere } from "@cascade/local/elsewhere";
 import { again } from "./again";
-import { call, currentSession, type Method, reach, Refused } from "./api";
+import { call, type Method, reach } from "./api";
 import { open } from "./go";
-import { deviceName, home, isDemo, note, PICTURES, recall } from "./device";
+import { deviceName, home, note, recall } from "./device";
 import { DownloadShelf, fileAddress } from "./downloads";
 import { hop } from "./hop";
 import { Live } from "./live";
 import { Player } from "./player";
-import { queued, type Slip, SLIPS } from "./messages";
+import type { Slip, Words } from "./messages";
 import { applyTheme } from "./theme";
-import { log, watch } from "./watch";
+import { watch } from "./watch";
 
 export type Tab = "browse" | "listen" | "saved";
 /** Settings, and the pages behind it. */
@@ -107,15 +98,13 @@ const pictures = () => again(() => import("./pictures"));
 const ASK_EVERY = 30_000;
 /** Out of sight for this long, it lets go of the stream. */
 const LET_GO = 30_000;
-/** So many seconds further on another device is worth a word. */
-const FURTHER = 15;
 /** New things are dealt when the app is opened, this long after the last time. */
 const DEAL_AFTER = 4 * 36e5;
 
 export class App {
   store = new Store({
-    onElsewhere: (news) => this.elsewhere(news),
-    onRefused: () => this.tell(SLIPS.refused(() => open(this, "refused"))),
+    onPage: (...all) => this.came(...all),
+    onRefused: () => void this.tell((w) => w.refused(() => open(this, "refused"))),
   });
   view = new Live<View>({
     tab: "browse",
@@ -179,7 +168,7 @@ export class App {
     if (!recall("device", "")) note("device", Math.random().toString(36).slice(2, 5));
     this.sync = new Sync(this.store, this.backend.transport, {
       onTexts: (bodies) => this.keepPictures(bodies.map((b) => b.html)),
-      onAuth: () => this.tell(SLIPS.signedOut(() => hop(home("signin")))),
+      onAuth: () => void this.tell((w) => w.signedOut(() => hop(home("signin")))),
       onRun: (run) => void this.heardFrom(run),
     });
     if (this.backend.demo) {
@@ -250,26 +239,8 @@ export class App {
     let gone = false;
     let stop = () => {};
     this.unhear = () => ((gone = true), stop());
-    void import("@cascade/local/realtime").then(({ listen }) => {
-      if (gone) return;
-      const access = async () => {
-        const s = await currentSession();
-        return {
-          url: s.supabase_url,
-          anonKey: s.anon_key,
-          token: s.access_token,
-          expiresAt: s.expires_at,
-        };
-      };
-      stop = listen(access, () => !document.hidden && void this.sync.kick(), {
-        on: (on) => (watch.live = { ...watch.live, on }),
-        heard: (table, { state, kept, device }) => {
-          const at = Date.now();
-          watch.live = { on: true, heard: watch.live.heard + 1, last: at };
-          const path = `${table} ${kept && state === "later" ? "saved" : (state ?? "")} ${device ?? ""}`;
-          log({ at, method: "LIVE", path, status: null, ms: 0 });
-        },
-      });
+    void again(() => import("./hear")).then(({ hear }) => {
+      if (!gone) stop = hear(() => !document.hidden && void this.sync.kick());
     });
   }
   private deafen(): void {
@@ -281,20 +252,12 @@ export class App {
   /** It has caught up since it was last out of sight: what comes from now on is news. */
   private seen = false;
   /** This device has asked for new things: they are no news. */
-  private mine = 0;
+  mine = 0;
   /** Something that was done on another device has come. */
-  private elsewhere = (news: Elsewhere): void => {
+  private came: OnPage = (page, was, now) => {
     if (!this.seen || document.hidden) return;
-    const { episode, second } = this.player.live.value;
-    const heard = news.listens.find((l) => l.number === episode?.number);
-    // What is being listened to never moves by itself.
-    if (heard && !heard.heard && heard.device !== this.device() && heard.second > second + FURTHER)
-      this.tell(
-        SLIPS.further((heard.device ?? "other device").replace(/,.*| \w{3}$/g, ""), () =>
-          this.player.seek(heard.second),
-        ),
-      );
-    if (!this.mine) this.view.set({ news });
+    const mine = this.mine > 0;
+    void again(() => import("./news")).then((m) => m.news(this, page, was, now, mine));
   };
 
   /** The app was opened, or came back to the front. */
@@ -327,7 +290,8 @@ export class App {
     this.sentAway += run.sent;
     this.unsay("signed out");
     if (was === false || this.misses > 1) {
-      this.tell(SLIPS.back(this.sentAway));
+      const { sentAway } = this;
+      void this.tell((w) => w.back(sentAway));
       this.shelf.carryOn();
     }
     this.misses = 0;
@@ -345,32 +309,21 @@ export class App {
     }
     if (answers === "no") {
       if (this.reached !== false) this.lost();
-    } else if (error && ++this.misses === 2) this.tell(SLIPS.server(() => void this.sync.kick()));
+    } else if (error && ++this.misses === 2)
+      void this.tell((w) => w.server(() => void this.sync.kick()));
   }
   private lost(): void {
     this.reached = false;
     this.sentAway = 0;
     this.view.set({ signal: false });
-    this.tell(SLIPS.lost(this.here()));
+    void this.tell((w) => w.lost(this));
   }
-  /** "11 stories and 3 episodes are here." */
-  private here(): string {
-    const { items, texts } = this.store.snapshot;
-    const stories = [...items.values()].filter(
-      (i) => texts.has(i.id) && i.state !== "finished" && i.state !== "removed",
-    ).length;
-    const episodes = [...this.shelf.live.value.all.values()].filter((d) => d.step === "here").length;
-    const all = [
-      stories || !episodes ? plural(stories, "story", "stories") : "",
-      episodes ? plural(episodes, "episode") : "",
-    ].filter(Boolean);
-    return `${all.join(" and ")} ${stories + episodes === 1 ? "is" : "are"} here.`;
-  }
-
   // ── messages ─────────────────────────────────────────────────────────────
-  /** Says something, at once or when what is being said has been. */
-  tell(slip: Slip): void {
-    this.view.set({ slips: queued(this.view.value.slips, slip) });
+  /** Says something, at once or when what is being said has been. The words come after the page. */
+  tell(say: (words: Words) => Slip): Promise<void> {
+    return again(() => import("./messages")).then(({ queued, words }) =>
+      this.view.set({ slips: queued(this.view.value.slips, say(words)) }),
+    );
   }
   unsay(about: string): void {
     const { slips } = this.view.value;
@@ -378,7 +331,7 @@ export class App {
       this.view.set({ slips: slips.filter((each) => each.about !== about) });
   }
   say(text: string, undo: Undo | null = null): void {
-    this.tell(undo ? SLIPS.undo(text, undo) : SLIPS.said(text));
+    void this.tell((w) => (undo ? w.undo(text, undo) : w.said(text)));
   }
 
   private applied: Settings | null = null;
@@ -392,7 +345,7 @@ export class App {
   }
 
   // ── pictures ─────────────────────────────────────────────────────────────
-  private keepPictures(texts: string[]): void {
+  keepPictures(texts: string[]): void {
     if (!this.backend.demo) void pictures().then((m) => m.keepIn(this, texts));
   }
   /** The paper of everything on the table, and none of what has gone. */
@@ -462,64 +415,15 @@ export class App {
     this.say("Back on the table", this.back(item));
   }
 
-  private asked = 0;
-  async deal({
-    count = 12,
-    below = false,
-    quiet = false,
-  }: { count?: number; below?: boolean; quiet?: boolean } = {}): Promise<void> {
-    if (this.view.value.dealing) return;
-    if (!this.view.value.signal && (quiet || !(await this.sync.kick()))) {
-      if (!quiet) this.tell(SLIPS.lost(this.here()));
-      return;
-    }
-    const mine = ++this.asked;
-    const { filter, part } = this.view.value;
-    const kind: ItemKind | undefined =
-      filter === "all" ? undefined : filter === "scp" ? part : filter;
-    this.mine++;
-    this.view.set({ dealing: true });
-    try {
-      const { dealt } = await this.backend.call<DealResponse>("POST", "/table/deal", {
-        count,
-        below,
-        ...(kind ? { kind } : {}),
-      });
-      note("dealt", Date.now());
-      await this.sync.kick();
-      // A run that was under way may have looked before the deal: it goes once more by itself.
-      if (dealt) this.keepArt();
-      else if (!quiet) this.say("Nothing new is ready yet. More is being fetched.");
-    } catch (error) {
-      if (!quiet)
-        this.say(
-          error instanceof Refused
-            ? error.message
-            : "The server was not reached. What you have is all here.",
-        );
-    } finally {
-      this.mine--;
-      if (mine === this.asked) this.view.set({ dealing: false });
-    }
-  }
+  /** New things on the table: on top, or under what is there. */
+  deal = (what: { count?: number; below?: boolean; quiet?: boolean } = {}): Promise<void> =>
+    again(() => import("./deal")).then((m) => m.deal(this, what));
 
   /** Fetches something of the catalogue: with its text, and onto the table. */
-  async fetchEntry(key: string): Promise<{ item: Item; body: Body }> {
-    const got = await this.backend.call<{ item: Item; body: Body }>("POST", "/catalogue/fetch", {
-      key,
-    });
-    await this.store.keepTexts([got.body]);
-    void this.sync.kick();
-    return got;
-  }
-  async textOf(id: string): Promise<Body> {
-    const here = await this.store.text(id);
-    if (here) return here;
-    const { body } = await this.backend.call<{ body: Body }>("GET", `/items/${id}`);
-    await this.store.keepTexts([body]);
-    this.keepPictures([body.html]);
-    return body;
-  }
+  fetchEntry = (key: string): Promise<{ item: Item; body: Body }> =>
+    again(() => import("./deal")).then((m) => m.fetchEntry(this, key));
+  textOf = (id: string): Promise<Body> =>
+    again(() => import("./deal")).then((m) => m.textOf(this, id));
 
   settings(changes: Partial<Settings>): void {
     this.act({ kind: "settings", changes });
@@ -556,20 +460,6 @@ export class App {
     const full = await this.withActs(episode);
     if (this.player.live.value.episode?.number === number) this.player.live.set({ episode: full });
   }
-
-}
-
-/** Takes everything of the owner's off this device. */
-export async function forgetDevice(): Promise<void> {
-  // What is here is the owner's, and not the demo's to take.
-  if (isDemo()) return;
-  indexedDB.deleteDatabase("cascade");
-  if (typeof caches !== "undefined") await caches.delete(PICTURES);
-  for (const name of ["wants", "pinned", "dealt", "counts", "lock", "lock-seen"]) note(name, null);
-  await navigator.storage
-    ?.getDirectory?.()
-    .then((dir) => dir.removeEntry("episodes", { recursive: true }))
-    .catch(() => {});
 }
 
 const short = (title: string) => (title.length > 26 ? `${title.slice(0, 24).trimEnd()}…` : title);

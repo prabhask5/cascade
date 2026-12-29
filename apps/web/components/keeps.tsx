@@ -1,3 +1,4 @@
+"use client";
 // A part that breaks takes only its own page with it. The rest of the app goes on.
 import { Component, Fragment, type ReactNode, Suspense } from "react";
 import { late } from "@/lib/client/again";

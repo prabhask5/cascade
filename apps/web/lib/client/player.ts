@@ -1,8 +1,9 @@
 // The player: one audio element for as long as the app is open. It knows nothing of the
 // screen; the place it is at is kept every five seconds and whenever it stops.
 import type { Episode, Listen } from "@cascade/shared/api";
-import { artUrl } from "./art";
+import { again } from "./again";
 import { Live } from "./live";
+import type * as LockScreen from "./lock-screen";
 
 export interface Playing {
   episode: Episode | null;
@@ -104,7 +105,7 @@ export class Player {
             : "It could not be played. Try again when there is signal.",
         });
     });
-    this.controls();
+    this.screen((m) => m.controls(this));
     return audio;
   }
 
@@ -230,43 +231,10 @@ export class Player {
   }
 
   // ── the lock screen ──────────────────────────────────────────────────────
-  private describe(): void {
-    const { episode } = this.live.value;
-    if (!episode || !("mediaSession" in navigator)) return;
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: episode.title,
-      artist: "This American Life",
-      album: `Episode ${episode.number}`,
-      artwork: [
-        { src: artUrl(`episode/${episode.number}`, "wide"), type: "image/webp" },
-        { src: "/demo/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-      ],
-    });
-  }
-  private tell(): void {
-    if (!("mediaSession" in navigator) || !this.audio) return;
-    const { duration, second } = this.live.value;
-    navigator.mediaSession.playbackState = this.audio.paused ? "paused" : "playing";
-    if (duration > 0)
-      navigator.mediaSession.setPositionState?.({
-        duration,
-        position: Math.min(second, duration),
-        playbackRate: this.speed,
-      });
-  }
-  private controls(): void {
-    if (!("mediaSession" in navigator)) return;
-    const on = (action: MediaSessionAction, act: MediaSessionActionHandler) => {
-      try {
-        navigator.mediaSession.setActionHandler(action, act);
-      } catch {
-        // This browser has no such button.
-      }
-    };
-    on("play", () => void this.play());
-    on("pause", () => this.pause());
-    on("seekbackward", (d) => this.by(-(d.seekOffset ?? 15)));
-    on("seekforward", (d) => this.by(d.seekOffset ?? 30));
-    on("seekto", (d) => d.seekTime !== undefined && this.seek(d.seekTime));
+  private describe = (): void => this.screen((m) => m.describe(this));
+  private tell = (): void =>
+    this.screen((m) => this.audio && m.tell(this, this.audio.paused, this.speed));
+  private screen(act: (m: typeof LockScreen) => void): void {
+    if ("mediaSession" in navigator) void again(() => import("./lock-screen")).then(act);
   }
 }

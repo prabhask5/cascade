@@ -87,15 +87,14 @@ export class Sync {
       }
       await this.pull(held);
       if (held) {
-        await this.texts();
+        await this.bring();
         throw held;
       }
       sent += await this.send();
       this.failures = 0;
       this.options.onRun?.({ ok: true, sent, fresh: this.store.snapshot.items.size - before });
       // Beside the answer: what is on the table shows at once, and its texts follow.
-      await this.texts();
-      await this.titles();
+      await this.bring(true);
       return true;
     } catch (error) {
       if (error instanceof TransportError && error.kind === "auth") {
@@ -143,6 +142,15 @@ export class Sync {
     }
   }
 
+  /** The texts of what is here, and now and then the library's titles (bring.ts). */
+  private async bring(titles = false): Promise<void> {
+    const { bringTexts, bringTitles } = await import("./bring.ts");
+    await bringTexts(this.store, this.transport, this.options, () => this.stopped);
+    if (!titles || Date.now() - this.titlesAt < 864e5) return;
+    await bringTitles(this.store, this.transport);
+    this.titlesAt = Date.now();
+  }
+
   private async pull(held: unknown): Promise<void> {
     for (let more = true; more && !this.stopped;) {
       const after = this.store.after();
@@ -158,39 +166,5 @@ export class Sync {
       if (page.seq === after && this.store.snapshot.filled) break;
       await this.store.ingest(page);
     }
-  }
-
-  private async texts(): Promise<void> {
-    const drop = this.store.unneeded();
-    await this.store.dropTexts(drop);
-    if (drop.length) this.options.onDropped?.(drop);
-    const tried = new Set<string>();
-    for (;;) {
-      const ids = this.store.wanting().filter((id) => !tried.has(id));
-      if (!ids.length || this.stopped) return;
-      for (const id of ids) tried.add(id);
-      const { bodies, missing } = await this.transport.bodies(ids);
-      await this.store.keepTexts(bodies);
-      if (bodies.length) this.options.onTexts?.(bodies);
-      for (const id of missing.slice(0, 10)) {
-        try {
-          const body = await this.transport.body(id);
-          await this.store.keepTexts([body]);
-          this.options.onTexts?.([body]);
-        } catch (error) {
-          if (!(error instanceof TransportError) || error.kind !== "refused") throw error;
-          // Its page is gone. It says so when it is opened.
-        }
-      }
-    }
-  }
-
-  /** The library's titles, asked about once a day. */
-  private async titles(): Promise<void> {
-    if (Date.now() - this.titlesAt < 864e5) return;
-    const have = await this.store.titles();
-    const got = await this.transport.titles(have?.version ?? null);
-    if (got.titles.length) await this.store.keepTitles(got);
-    this.titlesAt = Date.now();
   }
 }

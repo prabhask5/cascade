@@ -24,16 +24,9 @@ import { Choosing, type NotNow, type Refusal } from "../choosing";
 import { NOT_THAT } from "../pad";
 import { Icon } from "../paper";
 import type { Refused as Kept } from "@cascade/local";
+import { decide } from "@cascade/local/elsewhere";
 import { setLock } from "./lock-setting";
-import {
-  Copies,
-  dayInWords,
-  Row,
-  ServerList,
-  SetPage,
-  useServerList,
-  whenInWords,
-} from "./parts";
+import { Copies, dayInWords, Row, ServerList, SetPage, useServerList, whenInWords } from "./parts";
 
 const AWAY = "Your server knows them, and it can’t be reached just now.";
 /** Keeps the place of what is said, so that nothing moves when it comes. */
@@ -570,7 +563,11 @@ export function Files() {
         <Save
           name="Take out your feeds"
           act={async () => {
-            download("cascade-feeds.opml", await call<string>("GET", "/sources/opml"), "text/x-opml");
+            download(
+              "cascade-feeds.opml",
+              await call<string>("GET", "/sources/opml"),
+              "text/x-opml",
+            );
             return null;
           }}
         />
@@ -672,8 +669,8 @@ export function About() {
         <Icon name="next" size={22} width={2} />
       </a>
       <p className="note">
-        Wikipedia texts are CC BY-SA 4.0, SCP texts CC BY-SA 3.0; each names its author. Episodes are
-        for your own listening.
+        Wikipedia texts are CC BY-SA 4.0, SCP texts CC BY-SA 3.0; each names its author. Episodes
+        are for your own listening.
       </p>
     </SetPage>
   );
@@ -723,7 +720,7 @@ export function NotTaken() {
                 type="button"
                 className="small-key"
                 onClick={() => {
-                  void app.store.decide(each, true);
+                  void decide(app.store, each, true);
                   void app.sync.kick();
                 }}
               >
@@ -733,7 +730,7 @@ export function NotTaken() {
                 type="button"
                 className="small-key"
                 aria-label={`Let it go: ${words(each)}`}
-                onClick={() => void app.store.decide(each, false)}
+                onClick={() => void decide(app.store, each, false)}
               >
                 <Icon name="x" size={16} width={2.4} />
               </button>

@@ -35,7 +35,9 @@ export function sourcesInWords(sources: readonly Source[]): string {
 /** "This one and 2 others". */
 export function devicesInWords(devices: readonly Device[]): string {
   const others = devices.filter((device) => !device.current).length;
-  return others ? `This one and ${others === 1 ? "one other" : `${others} others`}` : "Only this one";
+  return others
+    ? `This one and ${others === 1 ? "one other" : `${others} others`}`
+    : "Only this one";
 }
 
 /** What the phone does by itself: a choice that is the same is no choice of its own. */

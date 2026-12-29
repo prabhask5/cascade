@@ -11,17 +11,10 @@ import type {
   MigrateResponse,
   SetupState,
 } from "@cascade/shared/api";
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ask, call, forgetSession, Refused } from "@/lib/client/api";
-import { forgetDevice } from "@/lib/client/app";
 import { deviceName, home, recall, thisDevice } from "@/lib/client/device";
+import { forgetDevice } from "@/lib/client/forget";
 import { hop } from "@/lib/client/hop";
 import { keepPasscode } from "@/lib/client/keep-passcode";
 import { addPasskey, canHavePasskeys } from "@/lib/client/passkey";
@@ -162,9 +155,7 @@ export function Setup() {
       <Page step={2} name="Your new passcode is set" title="One thing is left">
         <div className="panel-box">
           <strong>Take RESET_PASSCODE away</strong>
-          <p>
-            It is still set on your server. The next start would take your passcode away again.
-          </p>
+          <p>It is still set on your server. The next start would take your passcode away again.</p>
         </div>
         <div className="two setup-end">
           <button type="button" className="key main" onClick={() => hop(home())}>
@@ -346,7 +337,9 @@ function Connect({
             placeholder={
               fixed
                 ? "Set by the server"
-                : saved && name !== "supabase_url" && (name !== "database_url" || state.has_database_url)
+                : saved &&
+                    name !== "supabase_url" &&
+                    (name !== "database_url" || state.has_database_url)
                   ? "Saved. Leave it empty to keep it."
                   : placeholder
             }
@@ -761,7 +754,9 @@ function Likes({ way, state, back }: { way: number; state: SetupState; back: Rea
         </p>
         <p>
           Back up the <code>/data</code> folder.{" "}
-          {state.secret_from === "file" ? "The key to your settings is in it." : "Your settings are in it."}
+          {state.secret_from === "file"
+            ? "The key to your settings is in it."
+            : "Your settings are in it."}
         </p>
       </div>
       {trouble && (

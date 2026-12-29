@@ -181,11 +181,11 @@ export function ServerList<T extends { id: string }>({
       const was = places.current.get(id);
       now.set(id, el.offsetTop);
       if (was !== undefined && was !== el.offsetTop)
-        move(
-          el,
-          [{ transform: `translateY(${was - el.offsetTop}px)` }, { transform: "none" }],
-          { duration: 320, easing: EASE.calm, calm: [{}, {}] },
-        );
+        move(el, [{ transform: `translateY(${was - el.offsetTop}px)` }, { transform: "none" }], {
+          duration: 320,
+          easing: EASE.calm,
+          calm: [{}, {}],
+        });
     }
     places.current = now;
   }, [lines]);

@@ -45,13 +45,13 @@ export function Sources() {
     <SetPage layer="sources" title="Sources">
       <p className="say">Wider means more of it in Browse. Drag an edge.</p>
       <Mix />
-        <ul className="rows sources">
-          {sources
-            .filter((s) => !s.removed)
-            .map((s) => (
-              <SourceRow key={s.id} source={s} busy={busy} run={run} signal={signal} />
-            ))}
-        </ul>
+      <ul className="rows sources">
+        {sources
+          .filter((s) => !s.removed)
+          .map((s) => (
+            <SourceRow key={s.id} source={s} busy={busy} run={run} signal={signal} />
+          ))}
+      </ul>
       <AddFeed busy={busy === "add"} run={run} />
       <MyList busy={busy !== null} run={run} />
     </SetPage>

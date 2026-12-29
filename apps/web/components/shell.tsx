@@ -1,6 +1,6 @@
 "use client";
 // The app on the screen: three tabs that stay as they were left, and layers over them.
-import { type ComponentType, Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { again, late } from "@/lib/client/again";
 import { App, type Layer, type Tab } from "@/lib/client/app";
 import {
@@ -27,15 +27,11 @@ const PARTS = [
   () => import("./player"),
   () => import("./saved"),
   () => import("./search"),
-  () => import("./settings/list"),
+  () => import("./settings/all"),
   () => import("./listen"),
   () => import("./menu"),
   () => import("./overlays"),
   () => import("./lock"),
-  () => import("./settings/pages"),
-  () => import("./settings/sources"),
-  () => import("./settings/here"),
-  () => import("./settings/connection"),
   () => import("./ask"),
 ] as const;
 const Reader = late(PARTS[0], "Reader");
@@ -52,22 +48,10 @@ const Lock = late(PARTS[8], "Lock");
 const FirstOpen = late(() => import("./first"), "FirstOpen");
 const Search = late(PARTS[3], "Search");
 const Lost = late(() => import("./trouble"), "Lost");
-const Ask = late(PARTS[13], "Ask");
+const Ask = late(PARTS[9], "Ask");
 /** Settings and the pages behind it: each lies over the one it was opened from. */
-const SET: Partial<Record<Layer, ComponentType>> = {
-  settings: late(PARTS[4], "Settings"),
-  sources: late(PARTS[10], "Sources"),
-  here: late(PARTS[11], "Here"),
-  looks: late(PARTS[9], "Looks"),
-  passcode: late(PARTS[9], "PasscodePage"),
-  "new-passcode": late(PARTS[9], "NewPasscode"),
-  devices: late(PARTS[9], "Devices"),
-  tokens: late(PARTS[9], "Tokens"),
-  connection: late(PARTS[12], "Connection"),
-  files: late(PARTS[9], "Files"),
-  about: late(PARTS[9], "About"),
-  refused: late(PARTS[9], "NotTaken"),
-};
+const SetLayers = late(PARTS[4], "SetLayers");
+const isSet = (layer: Layer) => !["reader", "player", "search"].includes(layer);
 
 const TABS: readonly [Tab, IconName, string][] = [
   ["browse", "cards", "Browse"],
@@ -75,13 +59,22 @@ const TABS: readonly [Tab, IconName, string][] = [
   ["saved", "save", "Saved"],
 ];
 
-export function Shell({ make, lost = false }: { make?: () => App; lost?: boolean }) {
-  const [app] = useState(() => (make ? make() : new App()));
+/** Should it all break, that is said in its place. */
+export const Shell = (props: { make?: () => App; lost?: boolean }) => (
+  <Keeps>
+    <Whole {...props} />
+  </Keeps>
+);
+function Whole({ make, lost = false }: { make?: () => App; lost?: boolean }) {
+  const [app] = useState(() => {
+    const app = make ? make() : new App();
+    if (lost) app.view.set({ lost });
+    return app;
+  });
   const [on, setOn] = useState(false);
   useEffect(() => {
     // The app is here (lib/client/opening.ts).
     delete document.documentElement.dataset.coming;
-    app.view.set({ lost });
     const stop = followHistory(app);
     setOn(true);
     void app.start();
@@ -92,10 +85,10 @@ export function Shell({ make, lost = false }: { make?: () => App; lost?: boolean
       stop();
       app.stop();
     };
-  }, [app, lost]);
+  }, [app]);
   return (
     <AppContext value={app}>
-      <Screen lost={lost} />
+      <Screen />
       {on && (
         <Suspense>
           <Lock />
@@ -105,7 +98,7 @@ export function Shell({ make, lost = false }: { make?: () => App; lost?: boolean
   );
 }
 
-function Screen({ lost }: { lost: boolean }) {
+function Screen() {
   const app = useApp();
   const tab = useView((v) => v.tab);
   const layers = useView((v) => v.layers);
@@ -116,13 +109,10 @@ function Screen({ lost }: { lost: boolean }) {
   useEffect(() => {
     if (opening) setFirst(true);
   }, [opening]);
-  // (From the first paint: the server says so already.)
-  const [came, setCame] = useState(false);
-  useEffect(() => setCame(true), []);
-  const nowhere = useView((v) => v.lost) || (lost && !came);
+  const nowhere = useView((v) => v.lost);
   const playing = useLive(app.player.live, (p) => p.episode !== null);
   const top = layers.at(-1);
-  const panel = layers.findLast((l) => l === "search" || l in SET);
+  const panel = layers.findLast((l) => l === "search" || isSet(l));
   const asked = useView((v) => v.asked !== null);
   const under = top === "reader" || top === "player";
   // A tab is made when it is first wanted, and then stays as it was left.
@@ -159,20 +149,7 @@ function Screen({ lost }: { lost: boolean }) {
               </Suspense>
             </Keeps>
           )}
-          {layers.map((layer) => {
-            const Page = SET[layer];
-            return (
-              Page && (
-                <div key={layer} inert={layer !== panel}>
-                  <Keeps layer={layer}>
-                    <Suspense>
-                      <Page />
-                    </Suspense>
-                  </Keeps>
-                </div>
-              )
-            );
-          })}
+          <Suspense>{layers.some(isSet) && <SetLayers />}</Suspense>
           <Bar />
         </div>
       </div>
@@ -312,7 +289,7 @@ function SideBar() {
   const app = useApp();
   const tab = useView((v) => v.tab);
   const layers = useView((v) => v.layers);
-  const at = layers.includes("search") ? "search" : layers.some((l) => l in SET) ? "settings" : tab;
+  const at = layers.includes("search") ? "search" : layers.some(isSet) ? "settings" : tab;
   const panel = (layer: Layer) => closeAll(app, () => open(app, layer));
   const item = (id: string, icon: IconName, name: string, act: () => void) => (
     <button key={id} type="button" aria-current={at === id ? "page" : undefined} onClick={act}>

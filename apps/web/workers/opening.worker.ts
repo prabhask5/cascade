@@ -83,11 +83,7 @@ function draw(
     const here = mix(H + 70 * u, cy + y * u, back(pt(ms, 120 + d, 760 + d)));
     const up = io(pt(ms, 1380 + i * 45, 1960 + i * 18));
     const down = io(pt(ms, OVER + (3 - i) * 70, 2620 + (3 - i) * 55));
-    return mix(
-      mix(here, (-150 + i * 34) * u, up),
-      H + (90 + 30 * i) * u,
-      hole ? down : 0,
-    );
+    return mix(mix(here, (-150 + i * 34) * u, up), H + (90 + 30 * i) * u, hole ? down : 0);
   };
   const sheet = (i: number) => {
     const [, p, , v] = SEA[i] as (typeof SEA)[number];

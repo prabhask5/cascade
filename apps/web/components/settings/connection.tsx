@@ -189,7 +189,13 @@ export function Connection() {
       <Shores
         first={there ? took(last.ms) : signal ? "No answer" : "No signal"}
         second={
-          !there ? "" : answers ? (usual === undefined ? "" : took(times.at(-1) ?? usual)) : "No answer"
+          !there
+            ? ""
+            : answers
+              ? usual === undefined
+                ? ""
+                : took(times.at(-1) ?? usual)
+              : "No answer"
         }
         asked={watch.requests}
         passed={traffic?.supabase.requests ?? 0}
@@ -198,7 +204,15 @@ export function Connection() {
         <Dial
           colour="peri"
           name="Database"
-          says={!there && !signal ? "No signal" : !there ? "Not known" : answers ? "Answers" : "No answer"}
+          says={
+            !there && !signal
+              ? "No signal"
+              : !there
+                ? "Not known"
+                : answers
+                  ? "Answers"
+                  : "No answer"
+          }
           is={answers ? "well" : "bad"}
         >
           {usual === undefined ? "nothing asked yet" : `in ${usual}\u00a0ms, usually`}
@@ -222,7 +236,13 @@ export function Connection() {
         <Dial
           colour="lil"
           name="Devices"
-          says={!devices ? "Not known" : devices.signed_in === 1 ? "Only this" : `${devices.signed_in} in all`}
+          says={
+            !devices
+              ? "Not known"
+              : devices.signed_in === 1
+                ? "Only this"
+                : `${devices.signed_in} in all`
+          }
           is={devices ? "well" : "wait"}
         >
           {devices && devices.in_step < devices.signed_in
@@ -572,7 +592,13 @@ function Supabase({
           ["Where it is", facts ? new URL(facts.supabase_url).host : "…"],
           [
             "From your server",
-            !facts ? "…" : !facts.reachable ? "Does not answer" : usual === undefined ? "Answers" : `Answers in ${took(usual)}`,
+            !facts
+              ? "…"
+              : !facts.reachable
+                ? "Does not answer"
+                : usual === undefined
+                  ? "Answers"
+                  : `Answers in ${took(usual)}`,
           ],
           [
             "Its tables",
@@ -586,7 +612,11 @@ function Supabase({
           ],
           [
             "Kept up to date",
-            !facts ? "…" : facts.has_database_url ? "By itself, in Postgres" : "By itself, if Supabase lets it",
+            !facts
+              ? "…"
+              : facts.has_database_url
+                ? "By itself, in Postgres"
+                : "By itself, if Supabase lets it",
           ],
           [
             "The key to its keys",
@@ -602,7 +632,9 @@ function Supabase({
           ],
           [
             "Your server",
-            traffic && facts ? `Version ${facts.version}, up for ${long(now - traffic.since)}` : "…",
+            traffic && facts
+              ? `Version ${facts.version}, up for ${long(now - traffic.since)}`
+              : "…",
           ],
           [
             "Your feeds",

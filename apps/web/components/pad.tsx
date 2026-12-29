@@ -210,12 +210,14 @@ export function Pad({
       <div className="code-pad">
         <Dots typed={typed.length} length={length} label="Your passcode" ref={dots} />
         {/* It counts down in sight, and is read out as it was when it came. */}
-        <p className="code-said" aria-hidden={left > 0 || undefined} role={left ? undefined : "alert"}>
+        <p
+          className="code-said"
+          aria-hidden={left > 0 || undefined}
+          role={left ? undefined : "alert"}
+        >
           {words}
         </p>
-        {left > 0 && (
-          <Once key={until}>{words}</Once>
-        )}
+        {left > 0 && <Once key={until}>{words}</Once>}
         <Keys onKey={press} closed={closed || left > 0} />
         {onPasskey && canHavePasskeys() && (
           <button type="button" className="key code-passkey" disabled={resting} onClick={onPasskey}>

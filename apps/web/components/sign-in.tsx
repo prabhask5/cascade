@@ -9,7 +9,7 @@ import { hop } from "@/lib/client/hop";
 import { keepPasscode } from "@/lib/client/keep-passcode";
 import { OPENED } from "@/lib/client/opening";
 import { signWithPasskey } from "@/lib/client/passkey";
-import { tellLeft } from "@/lib/client/sign-out";
+import { tellLeft } from "@/lib/client/left";
 import { warm } from "@/lib/client/verifier";
 import { NOT_THAT, Pad, type PadHands } from "./pad";
 
