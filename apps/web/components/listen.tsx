@@ -372,6 +372,7 @@ const Strip = memo(function Strip({
     <div
       ref={box}
       className="episode"
+      data-number={number}
       data-coming={coming || leaving || undefined}
       style={{ "--colour": `var(--${colour})` } as React.CSSProperties}
       onPointerDown={() => {

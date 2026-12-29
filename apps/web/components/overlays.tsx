@@ -1,6 +1,7 @@
 // What the app says by itself, and what the keys do.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { hop } from "@/lib/client/hop";
+import { again } from "@/lib/client/again";
 import { home } from "@/lib/client/device";
 import { close, open, useApp, useStore, useView } from "@/lib/client/go";
 import type { Slip } from "@/lib/client/messages";
@@ -19,6 +20,16 @@ export function Messages() {
   const app = useApp();
   // The box about the signal folds up into the sign. Until it does there is no sign.
   const [folding, setFolding] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(
+      () =>
+        void again(() => import("@/lib/client/messages")).then(
+          (m) => m.wantsHome() && app.tell((w) => w.home()),
+        ),
+      6000,
+    );
+    return () => clearTimeout(id);
+  }, [app]);
   const sign = signal ? "" : `No signal${waiting ? `, ${waiting} waiting` : ""}`;
   const about = slip?.about === "signal";
   useEffect(() => {
@@ -105,7 +116,7 @@ function Box({
   }, [slip]);
   const more = typeof slip.more === "function" ? slip.more(waiting) : slip.more;
   return (
-    <div className="slip" ref={box} role="status" data-dot={slip.dot}>
+    <div className="message" ref={box} role="status" data-dot={slip.dot}>
       <span>
         {slip.text}
         {more && <small>{more}</small>}

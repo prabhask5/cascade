@@ -34,6 +34,15 @@ const PARTS = [
   () => import("./lock"),
   () => import("./ask"),
 ] as const;
+/** What the app itself brings in when it is needed: here before the signal goes. */
+const LATER = [
+  () => import("@/lib/client/messages"),
+  () => import("@/lib/client/deal"),
+  () => import("@/lib/client/news"),
+  () => import("@/lib/client/wave"),
+  () => import("@/lib/client/lock-screen"),
+  () => import("@cascade/local/bring"),
+];
 const Reader = late(PARTS[0], "Reader");
 const PlayerSheet = late(PARTS[1], "PlayerSheet");
 const DeskPlayer = late(PARTS[1], "DeskPlayer");
@@ -78,7 +87,7 @@ function Whole({ make, lost = false }: { make?: () => App; lost?: boolean }) {
     const stop = followHistory(app);
     setOn(true);
     void app.start();
-    for (const part of [...PARTS, fetchEffects]) void again<unknown>(part);
+    for (const part of [...PARTS, ...LATER, fetchEffects]) void again<unknown>(part);
     // For the tests and for whoever looks for trouble: what the page works with.
     (window as { cascade?: App }).cascade = app;
     return () => {

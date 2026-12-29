@@ -2047,7 +2047,7 @@ main {
 .app:not([data-top="reader"], [data-top="player"]):has(.mini[data-on]) .lower {
   translate: 0 -70px;
 }
-.slip {
+.message {
   position: absolute;
   left: 0;
   right: 0;
@@ -2065,18 +2065,18 @@ main {
   box-shadow: var(--card-shadow);
   pointer-events: auto;
 }
-.slip > span {
+.message > span {
   flex: 1;
   min-width: 0;
 }
-.slip small {
+.message small {
   display: block;
   font-weight: 450;
   font-size: 13.5px;
   line-height: 18px;
   opacity: 0.86;
 }
-.slip button {
+.message button {
   flex: none;
   height: 44px;
   padding: 0 15px;
@@ -2084,18 +2084,18 @@ main {
   background: rgba(251, 251, 253, 0.18);
   font-weight: 700;
 }
-.slip .away {
+.message .away {
   width: 40px;
   padding: 0;
   background: none;
   display: grid;
   place-items: center;
 }
-.slip[data-dot] > span {
+.message[data-dot] > span {
   position: relative;
   padding-left: 16px;
 }
-.slip[data-dot] > span::before {
+.message[data-dot] > span::before {
   content: "";
   position: absolute;
   left: 0;
@@ -2105,13 +2105,13 @@ main {
   border-radius: 50%;
   background: #b1c3f8;
 }
-.slip[data-dot="good"] > span::before {
+.message[data-dot="good"] > span::before {
   background: #5fcf97;
 }
-.slip[data-dot="bad"] > span::before {
+.message[data-dot="bad"] > span::before {
   background: #ff8a80;
 }
-.slip > i {
+.message > i {
   position: absolute;
   left: 0;
   right: 0;
@@ -2157,8 +2157,13 @@ main {
   z-index: 8;
   border-radius: inherit;
   border: 2px solid light-dark(#5e79c4, #a9bdf5);
-  box-shadow: 0 0 0 5px color-mix(in srgb, #5e79c4 26%, transparent);
+  box-shadow:
+    0 0 0 5px color-mix(in srgb, #5e79c4 26%, transparent),
+    inset 0 0 0 4px color-mix(in srgb, #5e79c4 30%, transparent);
   pointer-events: none;
+}
+.carry-card:has(> .glow) {
+  position: relative;
 }
 
 /* ── search and sources ── */
@@ -2189,6 +2194,7 @@ main {
   gap: 8px;
 }
 .rows > li {
+  position: relative;
   min-height: 72px;
   border-radius: 16px;
   display: grid;
@@ -2475,6 +2481,13 @@ main {
   font-weight: 600;
   color: var(--soft);
   animation: sayin 0.35s ease-out;
+}
+.cascade strong {
+  position: absolute;
+  left: 30px;
+  top: calc(max(var(--top), 9px) + 148px);
+  font: 400 25px/30px var(--font-name);
+  font-variant-numeric: tabular-nums;
 }
 @keyframes sayin {
   from {

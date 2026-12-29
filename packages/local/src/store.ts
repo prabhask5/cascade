@@ -39,6 +39,8 @@ export interface Snapshot {
   settings: Settings;
   /** Ids of the items whose text is on this device. */
   texts: ReadonlySet<string>;
+  /** While the first copy is fetched: how many stories and episodes there are to come. */
+  total: number;
   /** Notes not yet sent. */
   waiting: number;
   /** Notes the server did not take, with the reason: kept until the owner decides. */
@@ -84,6 +86,7 @@ export class Store {
     listens: new Map(),
     settings: DEFAULTS,
     texts: new Set(),
+    total: 0,
     waiting: 0,
     refused: [],
   };
@@ -344,6 +347,7 @@ export class Store {
       for (const e of page.episodes) episodes.set(e.number, e);
       change.episodes = episodes;
     }
+    if (page.total) change.total = page.total;
     if (!page.more && !this.snapshot.filled) change.filled = true;
     if (Object.keys(change).length) this.show(change);
     if (before.filled) this.onPage?.(page, before, this.snapshot);

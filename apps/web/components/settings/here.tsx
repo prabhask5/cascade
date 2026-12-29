@@ -120,7 +120,7 @@ function Server() {
       <dl className="facts">
         <div>
           <dt>Episodes</dt>
-          <dd>{fact(`${held?.episodes.length}, ${megabytes(bytes)}`)}</dd>
+          <dd>{fact(bytes ? `${held?.episodes.length}, ${megabytes(bytes)}` : "None")}</dd>
         </div>
         <div>
           <dt>Pictures</dt>

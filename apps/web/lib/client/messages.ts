@@ -2,6 +2,7 @@
 // words, in all of the owner's apps.
 import { plural } from "@cascade/shared";
 import type { App } from "./app";
+import { installed, isDemo, note, recall } from "./device";
 
 export interface Slip {
   /** What it is about: a newer one about the same thing takes its place without a word. */
@@ -107,6 +108,16 @@ export const words = {
     more: "Share, then Add to Home Screen.",
   }),
 };
+
+/** Whether to say, once, how it is kept on the Home Screen: in Safari on an iPhone or an iPad. */
+export function wantsHome(): boolean {
+  const { userAgent } = navigator;
+  const safari =
+    /iPhone|iPad/.test(userAgent) && /Safari\//.test(userAgent) && !/CriOS|FxiOS/.test(userAgent);
+  if (!safari || installed() || isDemo() || recall("home-hint", false)) return false;
+  note("home-hint", true);
+  return true;
+}
 
 /** What can be undone comes first, then what there is to answer, and last how things are. */
 const rank = (slip: Slip) => (slip.state ? 2 : slip.stays === undefined ? 1 : 0);

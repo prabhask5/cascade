@@ -116,19 +116,6 @@
 .offer-about .say {
   max-width: 310px;
 }
-.key.file {
-  position: relative;
-  overflow: hidden;
-  cursor: pointer;
-}
-.key.file input,
-.small-key.file input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  font-size: 0;
-  cursor: pointer;
-}
 @media (min-width: 900px) {
   .setup.set > .setup-page {
     flex: 0 0 auto;

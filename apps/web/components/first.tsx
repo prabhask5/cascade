@@ -1,7 +1,7 @@
 // The first time on a device: the boat goes down the cascade while the first copy is fetched,
 // one step of water for each step of the work.
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { useView } from "@/lib/client/go";
+import { useStore, useView } from "@/lib/client/go";
 import { move } from "@/lib/motion";
 import { Boat, Water } from "./paper";
 
@@ -52,6 +52,8 @@ function Cascade({
   says: string;
   ref_?: React.RefObject<HTMLDivElement | null>;
 }) {
+  const come = useStore((s) => s.items.size + s.episodes.size);
+  const total = useStore((s) => s.total);
   return (
     <div className="cascade" ref={ref_} style={{ "--step": step } as CSSProperties}>
       <div className="cascade-sun" />
@@ -97,6 +99,11 @@ function Cascade({
       <p key={says} role="status">
         {says}
       </p>
+      {total > 0 && (
+        <strong>
+          {Math.min(come, total).toLocaleString("en-US")} of {total.toLocaleString("en-US")}
+        </strong>
+      )}
     </div>
   );
 }

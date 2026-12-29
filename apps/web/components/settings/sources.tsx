@@ -159,7 +159,11 @@ function SourceRow({
   useEffect(() => setOn(s.enabled), [s.enabled]);
   const feed = s.kind === "feed";
   return (
-    <li style={{ background: `var(--${colourOf(s.kind)})` }} data-more={more || undefined}>
+    <li
+      style={{ background: `var(--${colourOf(s.kind)})` }}
+      data-source={s.id}
+      data-more={more || undefined}
+    >
       <button
         type="button"
         className="row-open"
@@ -314,7 +318,7 @@ function MyList({ busy, run }: { busy: boolean; run: Run }) {
       }}
     >
       <h2>My list of episodes</h2>
-      <label className="field">
+      <label className="entry">
         Their numbers
         <span>
           <input

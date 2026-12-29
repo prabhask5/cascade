@@ -104,7 +104,7 @@ export function Copies({ name, children }: { name: string; children: string }) {
     return () => clearTimeout(id);
   }, [done]);
   return (
-    <div className="field">
+    <div className="entry">
       {name}
       <span>
         <code>{children}</code>

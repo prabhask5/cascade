@@ -327,7 +327,7 @@ function Connect({
     const is = found[name];
     const bad = is?.ok === false;
     return (
-      <label className="field">
+      <label className="entry">
         {label}
         <span>
           <input
@@ -723,7 +723,7 @@ function Likes({ way, state, back }: { way: number; state: SetupState; back: Rea
       </button>
       {more && (
         <div className="feeds">
-          <label className="field">
+          <label className="entry">
             Addresses of feeds or websites, one on each line
             <textarea
               rows={3}

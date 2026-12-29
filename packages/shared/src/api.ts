@@ -362,6 +362,8 @@ const changesSchema = z.object({
   /** Ask from here next. */
   seq: z.number().int(),
   more: z.boolean(),
+  /** From the beginning (`after=0`): how many stories and episodes there are to come in all. */
+  total: z.number().int().optional(),
   items: z.array(itemSchema).optional(),
   sources: z.array(sourceSchema).optional(),
   episodes: z.array(episodeSchema).optional(),

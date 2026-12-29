@@ -308,6 +308,7 @@ function CarryOn() {
             key={key}
             className="carry-card"
             data-episode
+            data-number={e.number}
             style={{ background: "var(--but)" }}
           >
             <Round

@@ -474,7 +474,7 @@ export function Tokens() {
           void make();
         }}
       >
-        <label className="field">
+        <label className="entry">
           What is the new one for?
           <span>
             <input
