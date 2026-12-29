@@ -5,7 +5,7 @@
 // token stays here, on the disk before it is needed again.
 import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { decryptJson, encryptJson, type Envelope } from "./crypto";
-import { sha256 } from "./pin";
+import { sha256 } from "./passcode";
 import { dataPath } from "./paths";
 import { appSecret } from "./secret";
 

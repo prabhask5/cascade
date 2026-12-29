@@ -42,7 +42,7 @@ describe("the description of the API", () => {
       "GET /instance",
       "GET /openapi.json",
       "GET /setup/state",
-      "POST /auth/pin",
+      "POST /auth/passcode",
       "POST /auth/refresh",
     ]);
   });

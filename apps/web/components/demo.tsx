@@ -5,7 +5,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { App } from "@/lib/client/app";
 import { type Begin, demoApp } from "@/lib/client/demo";
-import { DEMO_PIN, reset, standIn, world } from "@/lib/client/demo-server";
+import { DEMO_PASSCODE, reset, standIn, world } from "@/lib/client/demo-server";
 import { forgetful, home, recall } from "@/lib/client/device";
 import { again, late } from "@/lib/client/again";
 import { onHop } from "@/lib/client/hop";
@@ -38,18 +38,18 @@ export function Demo() {
     const bare = new URLSearchParams(location.search).has("plain");
     setPlain(bare);
     setReady(true);
-    void makeVerifier(DEMO_PIN).then((v) => {
+    void makeVerifier(DEMO_PASSCODE).then((v) => {
       verifier = v;
       lockable();
     });
   }, []);
   return ready ? <Stand plain={plain} /> : null;
 }
-/** The device can check the demo's PIN, as one that is signed in can. */
+/** The device can check the demo's passcode, as one that is signed in can. */
 function lockable(): void {
   writeLock({
     verifier,
-    length: DEMO_PIN.length,
+    length: DEMO_PASSCODE.length,
     after: null,
     version: 1,
     stale: false,

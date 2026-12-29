@@ -16,10 +16,10 @@ export function DemoDoor() {
           saved, nothing is sent, and it starts over when you load it again.
         </p>
         <p className="setup-note">
-          This Cascade belongs to somebody. What is theirs is behind a PIN, and never in the demo.{" "}
-          <a href="/">It is mine: open it</a>
+          This Cascade belongs to somebody. What is theirs is behind a passcode, and never in the
+          demo. <a href="/">It is mine: open it</a>
         </p>
-        <div className="setup-go pin-go">
+        <div className="setup-go passcode-go">
           <button
             type="button"
             disabled={opening}

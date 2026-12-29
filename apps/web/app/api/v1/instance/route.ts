@@ -16,12 +16,12 @@ export const GET = api(() => {
   const done = state.stage === "complete";
   const config = done ? getConfig() : null;
   return json({
-    name: "Cascade Reader",
+    name: "Cascade",
     version: VERSION,
     api_version: 1,
     configured: done,
     stage: state.stage,
-    pin: done ? state.pin : null,
+    passcode: done ? state.passcode : null,
     supabase_url: config?.supabaseUrl ?? null,
     anon_key: config?.supabaseAnonKey ?? null,
     limits: { notes_per_request: 100, rows_per_pull: 2000, audio_piece_bytes: 4_194_304 },

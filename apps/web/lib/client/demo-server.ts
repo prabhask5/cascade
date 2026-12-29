@@ -10,7 +10,7 @@ import type {
   SetupState,
 } from "@cascade/shared/api";
 
-export const DEMO_PIN = "123456";
+export const DEMO_PASSCODE = "123456";
 const TABLES = 7;
 type Checks = ConnectResponse["checks"];
 
@@ -18,7 +18,7 @@ type Checks = ConnectResponse["checks"];
 export const world = {
   /** Whether it answers at all; and if it does, whether it is the server as it should be. */
   answers: "well" as "well" | "badly" | "no",
-  pin: DEMO_PIN,
+  passcode: DEMO_PASSCODE,
   wrong: 0,
   closedUntil: 0,
   setup: {} as Partial<SetupState>,
@@ -48,10 +48,10 @@ const setupState = (): SetupState => ({
   has_database_url: false,
   supabase_url: null,
   secret_from: "env",
-  pin: { length: world.pin.length } as SetupState["pin"],
-  pin_version: 1,
-  pin_reset: false,
-  reset_pin_env: false,
+  passcode: { length: world.passcode.length } as SetupState["passcode"],
+  passcode_version: 1,
+  passcode_reset: false,
+  reset_passcode_env: false,
   ...world.setup,
 });
 
@@ -157,7 +157,7 @@ function connect(body: Asked): Checks {
 
 function migrated(): MigrateResponse {
   const ok = world.migrate === "well";
-  if (ok) world.setup = { ...world.setup, stage: "pin" };
+  if (ok) world.setup = { ...world.setup, stage: "passcode" };
   return {
     ok,
     method: world.migrate === "by hand" ? "manual" : "pg-meta",
@@ -231,7 +231,7 @@ async function answer(
   if (world.answers === "badly") return refuse("upstream_error", "Could not reach Supabase.", 503);
   switch (path) {
     case "/instance":
-      return json({ pin: { length: world.pin.length } });
+      return json({ passcode: { length: world.passcode.length } });
     case "/setup/state":
       return json(setupState());
     case "/setup/connect": {
@@ -259,9 +259,9 @@ async function answer(
         "-- Cascade: full database setup.\n-- Paste into your Supabase Studio SQL editor and run. Safe to run more than once.\nbegin;\ncreate table if not exists public.cr_schema_version (…);\n…\ncommit;",
         { headers: { "Content-Type": "text/plain" } },
       );
-    case "/setup/pin":
-      world.pin = body.pin ?? "";
-      world.setup = { ...world.setup, stage: "complete", pin_reset: false };
+    case "/setup/passcode":
+      world.passcode = body.passcode ?? "";
+      world.setup = { ...world.setup, stage: "complete", passcode_reset: false };
       return json({ ok: true });
     case "/setup/sources":
       world.began = Date.now();
@@ -276,26 +276,26 @@ async function answer(
         latest_version: TABLES,
         has_database_url: true,
         secret_from: "file",
-        reset_pin_env: false,
+        reset_passcode_env: false,
         version: "1.0.0",
         ...world.connection,
       } satisfies Connection);
     case "/connection":
       return json((await import("./demo-traffic")).traffic(world.traffic));
-    case "/auth/pin":
-    case "/auth/pin/change": {
-      const pin = body.current ?? body.pin;
+    case "/auth/passcode":
+    case "/auth/passcode/change": {
+      const passcode = body.current ?? body.passcode;
       const left = Math.ceil((world.closedUntil - Date.now()) / 1000);
       if (left > 0)
         return refuse("locked", `Too many attempts. Try again in ${left} seconds.`, 423, left);
-      if (pin !== world.pin) {
+      if (passcode !== world.passcode) {
         if (++world.wrong < 5)
-          return refuse("unauthorized", "That PIN didn’t work. Try again.", 401);
+          return refuse("unauthorized", "That passcode didn’t work. Try again.", 401);
         world.closedUntil = Date.now() + 30_000;
         return refuse("locked", "Too many attempts. Try again in 30 seconds.", 423, 30);
       }
       world.wrong = 0;
-      if (path.endsWith("change")) world.pin = body.pin ?? "";
+      if (path.endsWith("change")) world.passcode = body.passcode ?? "";
       return json({ ok: true });
     }
     case "/auth/session":

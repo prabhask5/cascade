@@ -9,7 +9,7 @@ volumes = ["/data"]
 [[check]]
 name = "it says what it is, and is not set up"
 path = "/api/v1/instance"
-json = { name = "Cascade Reader", configured = false }
+json = { name = "Cascade", configured = false }
 
 [[check]]
 name = "everything leads to setup"

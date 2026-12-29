@@ -77,7 +77,7 @@ test("on the owner's own device the demo shows none of what is theirs, and chang
   await out.click();
   await page.getByRole("button", { name: /^Sign out\?/ }).click();
   await expect(page).toHaveURL("/demo/signin");
-  await expect(page.locator(".pin[data-ready]")).toBeVisible();
+  await expect(page.locator(".passcode[data-ready]")).toBeVisible();
 
   await page.getByRole("button", { name: "Exit" }).click();
   await expect(page).toHaveURL("/");

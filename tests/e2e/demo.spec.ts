@@ -230,7 +230,7 @@ test("a row at the top of Sources leads to each part, and Connection is among th
   for (const [chip, title] of [
     ["Looks", "Looks"],
     ["Connection", "Connection"],
-    ["PIN and lock", "PIN"],
+    ["Passcode and lock", "Passcode"],
   ] as const) {
     await parts.getByRole("button", { name: chip }).click();
     await expect(parts.getByRole("button", { name: chip })).toHaveAttribute("aria-pressed", "true");

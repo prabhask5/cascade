@@ -1,19 +1,19 @@
-// The lock: out of sight for as long as the owner chose, the app asks for the PIN again. The PIN
+// The lock: out of sight for as long as the owner chose, the app asks for the passcode again. The passcode
 // is checked on the device, so that it opens with no signal.
 import type { SetupState } from "@cascade/shared/api";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ask, forgetSession, Refused } from "@/lib/client/api";
 import { deviceName, installed } from "@/lib/client/device";
 import { useApp, useStore } from "@/lib/client/go";
-import { keepPin } from "@/lib/client/keep-pin";
+import { keepPasscode } from "@/lib/client/keep-passcode";
 import { countFailure, isLocked, readLock, stampSeen, updateLock } from "@/lib/client/lock";
 import { checkVerifier, warm } from "@/lib/client/verifier";
 import { EASE, move, over } from "@/lib/motion";
-import { PinPad, PinSays, waitWords } from "./pin-pad";
+import { PasscodePad, PasscodeSays, waitWords } from "./pad";
 import { Ashore } from "./sea";
 
 const html = () => document.documentElement;
-/** `locked` asks for the PIN. `cover` only hides the app from the list of open apps. */
+/** `locked` asks for the passcode. `cover` only hides the app from the list of open apps. */
 function hide(how: "locked" | "cover" | null): void {
   if (how) html().dataset.lock = how;
   else delete html().dataset.lock;
@@ -52,7 +52,7 @@ export function Lock() {
     const newer = () => {
       if (document.hidden || !readLock()) return;
       ask<SetupState>("GET", "/setup/state").then(
-        (s) => updateLock({ stale: s.pin_version !== readLock()?.version }),
+        (s) => updateLock({ stale: s.passcode_version !== readLock()?.version }),
         () => {},
       );
     };
@@ -95,7 +95,7 @@ function Asking({
   gone: () => void;
 }) {
   const [state] = useState(readLock);
-  const [pin, setPin] = useState("");
+  const [passcode, setPasscode] = useState("");
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState(0);
   const [trouble, setTrouble] = useState<string | null>(null);
@@ -113,7 +113,7 @@ function Asking({
   }, [waiting]);
 
   const refuse = (said: string, ms: number) => {
-    setPin("");
+    setPasscode("");
     setWrong((n) => n + 1);
     setTrouble(said);
     // Both from the same moment: 30 seconds are never 31.
@@ -152,19 +152,19 @@ function Asking({
     if (kept?.stale) {
       // Chosen anew on another device: the server knows it, and this device learns it.
       try {
-        await ask("POST", "/auth/pin", {
-          pin: value,
+        await ask("POST", "/auth/passcode", {
+          passcode: value,
           device: { name: deviceName(), kind: installed() ? "pwa" : "web" },
         });
         signedIn();
-        await keepPin(value);
+        await keepPasscode(value);
         return open();
       } catch (error) {
         if (error instanceof Refused) return refuse(error.message, (error.retryAfter ?? 0) * 1000);
-        // No signal: underground, the PIN that this device knows is good enough.
+        // No signal: underground, the passcode that this device knows is good enough.
         if (await checkVerifier(value, kept.verifier)) return open();
         return refuse(
-          "Your PIN was changed. With no signal, use the one before it.",
+          "Your passcode was changed. With no signal, use the one before it.",
           countFailure(),
         );
       }
@@ -175,12 +175,12 @@ function Asking({
   return (
     <div className="lock" ref={page} role="dialog" aria-modal="true" aria-label="Locked">
       <Ashore sheet={sheet}>
-        <PinSays trouble={waiting ? waitWords(wait) : trouble}>Your PIN</PinSays>
-        <PinPad
-          label="Your PIN"
-          value={pin}
+        <PasscodeSays trouble={waiting ? waitWords(wait) : trouble}>Your passcode</PasscodeSays>
+        <PasscodePad
+          label="Your passcode"
+          value={passcode}
           change={(value) => {
-            setPin(value);
+            setPasscode(value);
             setTrouble(null);
           }}
           send={(value) => void send(value)}

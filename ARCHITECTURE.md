@@ -19,7 +19,7 @@ One rule decides most of the rest: **the screen never waits for the network.** W
 |                          |                                                                                     |
 | ------------------------ | ----------------------------------------------------------------------------------- |
 | `apps/web/app/api/v1`    | The routes. Thin: they check the request and call `lib/server`.                     |
-| `apps/web/lib/server`    | Setup, PIN, sources, the library, episodes, pictures, the clock of jobs.            |
+| `apps/web/lib/server`    | Setup, passcode, sources, the library, episodes, pictures, the clock of jobs.            |
 | `apps/web/lib/client`    | The app's controller, downloads, the player, history, movements.                    |
 | `apps/web/components`    | The screens.                                                                        |
 | `apps/web/sw`, `workers` | The service worker, and the worker that saves episodes.                             |
@@ -53,15 +53,15 @@ One clock (`jobs.ts`) checks feeds every twenty minutes, keeps the reserve full 
 
 ## Getting in
 
-There is one owner and one PIN of 6 to 12 digits, hashed with argon2id, with waits that grow after wrong ones. Behind it is one Supabase user whose password only the server knows. A browser has a key in an HttpOnly cookie that stays the same while it is signed in, and the page holds an access token in memory; a client is given both tokens. The refresh token behind a browser's key stays on the server, in `/data/sessions.json`: the auth server (GoTrue v2.198.0) ends a whole session when it is shown a token that is two behind, which a phone that lost two answers would do. Only the auth server's own word that a session is over signs anybody out; a limit it has reached, or a gateway that answers for it, does not. Row level security is on for every table, and the API acts as the owner, not as the service role, wherever it can. Keys are in `/data/config.json`; it and the sessions are encrypted with AES-GCM.
+There is one owner and one passcode of 6 to 12 digits, hashed with argon2id, with waits that grow after wrong ones. Behind it is one Supabase user whose password only the server knows. A browser has a key in an HttpOnly cookie that stays the same while it is signed in, and the page holds an access token in memory; a client is given both tokens. The refresh token behind a browser's key stays on the server, in `/data/sessions.json`: the auth server (GoTrue v2.198.0) ends a whole session when it is shown a token that is two behind, which a phone that lost two answers would do. Only the auth server's own word that a session is over signs anybody out; a limit it has reached, or a gateway that answers for it, does not. Row level security is on for every table, and the API acts as the owner, not as the service role, wherever it can. Keys are in `/data/config.json`; it and the sessions are encrypted with AES-GCM.
 
-The lock (`lib/client/lock.ts`, `components/lock.tsx`) is each device's own. When a PIN is right the device makes an argon2id verifier of it, in a worker, and keeps that; a script before the first paint decides whether the page may be seen. `pin_version` tells a device that the PIN was changed elsewhere: with signal the server is asked and a new verifier is made, and without it the old PIN still opens the device.
+The lock (`lib/client/lock.ts`, `components/lock.tsx`) is each device's own. When a passcode is right the device makes an argon2id verifier of it, in a worker, and keeps that; a script before the first paint decides whether the page may be seen. `passcode_version` tells a device that the passcode was changed elsewhere: with signal the server is asked and a new verifier is made, and without it the old passcode still opens the device.
 
 ## Hearing of changes
 
 The web app listens to Supabase itself. A phone has only this server's address and a token, so it listens at `/live` (`lib/server/live.ts`), a stream of server-sent events that say "something changed, up to this number" and never what. However many listen, the server has one subscription to Supabase, from the first to the last of them. What a request to this server changes is told at once. Realtime tells of the rest, and `cr_newest` is read every three seconds for what it missed or has no word for. All three only lead to one question, whether there is a newer number, so nothing is told twice.
 
-An API token never opens what would let whoever finds it get further: `authenticateOwner` guards the PIN, the Supabase connection and the tokens.
+An API token never opens what would let whoever finds it get further: `authenticateOwner` guards the passcode, the Supabase connection and the tokens.
 
 ## The connection
 

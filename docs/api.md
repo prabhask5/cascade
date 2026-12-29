@@ -8,7 +8,7 @@ Errors are always `{ "error": { "code", "message", "retry_after_seconds"? } }`. 
 
 `POST /setup/migrate` answers when all is done; with `Accept: application/x-ndjson` it tells of each step on a line of its own.
 
-`GET /instance` needs no sign-in. It says whether the server is set up, how many digits the PIN has, and the limits: notes in one request, rows in one pull, bytes in one piece of audio.
+`GET /instance` needs no sign-in. It says whether the server is set up, how many digits the passcode has, and the limits: notes in one request, rows in one pull, bytes in one piece of audio.
 
 ## 2. Get in
 
@@ -18,16 +18,16 @@ The simplest is an API token, made in **Sources → API tokens**. It does not ex
 Authorization: Bearer cr_…
 ```
 
-It opens everything except what is only the owner's: signing in and out, the PIN, the Supabase connection, and the tokens themselves. Those answer `403`.
+It opens everything except what is only the owner's: signing in and out, the passcode, the Supabase connection, and the tokens themselves. Those answer `403`.
 
-A client can also sign in with the PIN:
+A client can also sign in with the passcode:
 
 ```http
-POST /api/v1/auth/pin
-{ "pin": "123456", "device": { "name": "Ada's iPhone", "kind": "client" } }
+POST /api/v1/auth/passcode
+{ "passcode": "123456", "device": { "name": "Ada's iPhone", "kind": "client" } }
 ```
 
-A `client` is answered with `access_token`, `expires_at` (epoch seconds) and `refresh_token`. Send the access token the same way. Before it expires, `POST /auth/refresh` gives new ones; a refresh token works once, so save the new one before anything else. After wrong PINs the server answers `423` with `retry_after_seconds`.
+A `client` is answered with `access_token`, `expires_at` (epoch seconds) and `refresh_token`. Send the access token the same way. Before it expires, `POST /auth/refresh` gives new ones; a refresh token works once, so save the new one before anything else. After wrong passcodes the server answers `423` with `retry_after_seconds`.
 
 ## 3. Pull
 

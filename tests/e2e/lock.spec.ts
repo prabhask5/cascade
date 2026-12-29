@@ -1,11 +1,11 @@
-// The lock: off until it is switched on, and then it asks for the PIN, with signal and without.
+// The lock: off until it is switched on, and then it asks for the passcode, with signal and without.
 import type { Page } from "@playwright/test";
 import {
   accessible,
   expect,
   holds,
   opensOffline,
-  PIN,
+  passcode,
   setUp,
   signIn,
   test,
@@ -34,9 +34,9 @@ const settings = async (page: Page) => {
   await page.getByRole("switch", { name: "Lock Cascade" }).scrollIntoViewIfNeeded();
 };
 /** Typed as soon as the pad is there. */
-const type = async (page: Page, pin: string) => {
-  await expect(locked(page).locator(".pin[data-ready]")).toBeVisible();
-  await page.keyboard.type(pin);
+const type = async (page: Page, passcode: string) => {
+  await expect(locked(page).locator(".passcode[data-ready]")).toBeVisible();
+  await page.keyboard.type(passcode);
 };
 /** Chosen here, so that a test needs no other before it. */
 const lockAtOnce = async (page: Page) => {
@@ -51,7 +51,7 @@ const lockAtOnce = async (page: Page) => {
 };
 const locked = (page: Page) => page.getByRole("dialog", { name: "Locked" });
 
-test("off, until it is switched on; then only the PIN opens it, and what was open is still there", async ({
+test("off, until it is switched on; then only the passcode opens it, and what was open is still there", async ({
   page,
 }) => {
   await signIn(page);
@@ -65,8 +65,8 @@ test("off, until it is switched on; then only the PIN opens it, and what was ope
   await expect(lock).toHaveAttribute("aria-checked", "false");
   await lock.click();
   await expect(page.getByRole("button", { name: "5 min" })).toHaveAttribute("aria-pressed", "true");
-  // It signed in here, so the device can check the PIN already.
-  await expect(page.getByText("Enter your PIN once")).toHaveCount(0);
+  // It signed in here, so the device can check the passcode already.
+  await expect(page.getByText("Enter your passcode once")).toHaveCount(0);
 
   await comeBack(page);
   await expect(locked(page)).toBeVisible();
@@ -80,7 +80,7 @@ test("off, until it is switched on; then only the PIN opens it, and what was ope
   await type(page, "111111");
   await expect(page.getByText("Not that one.")).toBeVisible();
   await expect(page.locator(".dots [data-on]")).toHaveCount(0);
-  await type(page, PIN);
+  await type(page, passcode);
   await expect(locked(page)).toHaveCount(0);
   await expect(page.locator(".card").first()).toBeVisible();
   await expect(page.getByRole("searchbox")).toHaveCount(0);
@@ -113,7 +113,7 @@ test("off, until it is switched on; then only the PIN opens it, and what was ope
   await hide(true);
   await hide(false);
   await expect(locked(page)).toBeVisible();
-  await type(page, PIN);
+  await type(page, passcode);
   await expect(locked(page)).toHaveCount(0);
   // Where it was left.
   await expect(page.getByRole("dialog", { name: "Sources and settings" })).toBeVisible();
@@ -134,12 +134,12 @@ test("wrong again and again: it waits, also after it was closed", async ({ page 
   await expect(page.getByText(/Too many tries. Again in \d+ seconds/)).toBeVisible();
   await page.reload();
   await expect(page.getByText(/Too many tries. Again in \d+ seconds/)).toBeVisible();
-  await type(page, PIN);
+  await type(page, passcode);
   await expect(page.locator(".dots [data-on]")).toHaveCount(0);
   await expect(locked(page)).toBeVisible();
 });
 
-test("a PIN that was changed on another device: the new one opens it, and is learned", async ({
+test("a passcode that was changed on another device: the new one opens it, and is learned", async ({
   page,
   context,
   browserName,
@@ -147,28 +147,28 @@ test("a PIN that was changed on another device: the new one opens it, and is lea
   const other = "135791";
   await signIn(page);
   await lockAtOnce(page);
-  const change = (current: string, pin: string) =>
+  const change = (current: string, passcode: string) =>
     page.evaluate(
-      async ({ current, pin }) => {
+      async ({ current, passcode }) => {
         const app = (
           window as unknown as {
             cascade: { backend: { call: (...a: unknown[]) => Promise<unknown> } };
           }
         ).cascade;
-        await app.backend.call("POST", "/auth/pin/change", { current, pin, confirm: pin });
+        await app.backend.call("POST", "/auth/passcode/change", { current, passcode, confirm: passcode });
       },
-      { current, pin },
+      { current, passcode },
     );
   const stale = () =>
     page.evaluate(() => JSON.parse(localStorage.getItem("cr-lock") ?? "{}").stale as boolean);
-  await change(PIN, other);
+  await change(passcode, other);
   await comeBack(page);
   await expect(locked(page)).toBeVisible();
   await expect.poll(stale).toBe(true);
   if (browserName === "chromium") {
-    // No signal: the PIN that this device knows still opens it.
+    // No signal: the passcode that this device knows still opens it.
     await context.setOffline(true);
-    await type(page, PIN);
+    await type(page, passcode);
     await page.keyboard.press("Enter");
     await expect(locked(page)).toHaveCount(0);
     await context.setOffline(false);
@@ -182,7 +182,7 @@ test("a PIN that was changed on another device: the new one opens it, and is lea
   await page.keyboard.press("Enter");
   await expect(locked(page)).toHaveCount(0);
   await expect.poll(stale).toBe(false);
-  await change(other, PIN);
+  await change(other, passcode);
 });
 
 test("underground: locked and opened with no signal at all", async ({
@@ -197,7 +197,7 @@ test("underground: locked and opened with no signal at all", async ({
   await context.setOffline(true);
   await page.reload();
   await expect(locked(page)).toBeVisible();
-  await type(page, PIN);
+  await type(page, passcode);
   await expect(locked(page)).toHaveCount(0);
   await expect(page.locator(".card").first()).toBeVisible();
 });

@@ -8,7 +8,7 @@ import pg from "pg";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 export const DATA = path.join(root, "tests/.tmp/data");
-export const PIN = "246810";
+export const passcode = "246810";
 const env = Object.fromEntries(
   readFileSync(path.join(root, "dev/supabase/dev.env"), "utf8")
     .split("\n")
@@ -65,9 +65,9 @@ export async function setUp(
     service_role_key: SUPABASE.service,
   });
   await post("/setup/migrate", {});
-  await post("/setup/pin", { pin: PIN, confirm: PIN });
-  const { access_token } = await post("/auth/pin", {
-    pin: PIN,
+  await post("/setup/passcode", { passcode: passcode, confirm: passcode });
+  const { access_token } = await post("/auth/passcode", {
+    passcode: passcode,
     device: { name: "Setup", kind: "client" },
   });
   await post(
@@ -90,8 +90,8 @@ export async function setUp(
 
 export async function signIn(page: Page): Promise<void> {
   await page.goto("/signin");
-  await expect(page.locator(".pin[data-ready]")).toBeVisible();
-  for (const digit of PIN)
+  await expect(page.locator(".passcode[data-ready]")).toBeVisible();
+  for (const digit of passcode)
     await page.locator(".keys").getByRole("button", { name: digit, exact: true }).click();
   await page.waitForURL("/");
   await expect(page.locator(".card").first()).toBeVisible({ timeout: 30_000 });

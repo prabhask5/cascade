@@ -625,8 +625,11 @@ function Kept({
       [`Version ${facts.version}`, jobs.join(", ")].filter(Boolean).join(". "),
     ],
   ];
-  if (facts.reset_pin_env)
-    cards.push(["RESET_PIN is still set", "Take it away: the next start clears your PIN"]);
+  if (facts.reset_passcode_env)
+    cards.push([
+      "RESET_PASSCODE is still set",
+      "Take it away: the next start clears your passcode",
+    ]);
   return (
     <>
       <ul className="kept">

@@ -17,14 +17,14 @@ import { deviceName, home, installed } from "@/lib/client/device";
 import { place } from "@/lib/client/place";
 import { open, useApp, useStore, useView } from "@/lib/client/go";
 import { ask, forgetSession } from "@/lib/client/api";
-import { keepPin } from "@/lib/client/keep-pin";
+import { keepPasscode } from "@/lib/client/keep-passcode";
 import { enterDemo } from "@/lib/client/demo-switch";
 import { useLive } from "@/lib/client/live";
 import { readLock, updateLock } from "@/lib/client/lock";
 import { still } from "@/lib/motion";
 import { Chips, Icon } from "./paper";
 import { Panel, PanelHead } from "./panel";
-import { PinPad, PinSays } from "./pin-pad";
+import { PasscodePad, PasscodeSays } from "./pad";
 import { Switch } from "./switch";
 
 const NAMES = { wiki: "Wikipedia", scp: "SCP", tale: "Tales", feed: "Feeds" } as const;
@@ -90,7 +90,7 @@ const PARTS = [
   ["mix", "Sources"],
   ["looks", "Looks"],
   ["list", "My list"],
-  ["pin", "PIN and lock"],
+  ["passcode", "Passcode and lock"],
   ["tokens", "API tokens"],
   ["connection", "Connection"],
   ["files", "In and out"],
@@ -594,7 +594,7 @@ function Rest({ run, busy }: { run: Run; busy: string | null }) {
           </button>
         </form>
       </Group>
-      <Pin />
+      <Passcode />
       <LockChoice />
       <Devices run={run} />
       <Tokens run={run} />
@@ -701,7 +701,7 @@ function Rest({ run, busy }: { run: Run; busy: string | null }) {
           />
           <Sure
             label="Sign out everywhere"
-            sure="Every device? Each asks for the PIN again."
+            sure="Every device? Each asks for the passcode again."
             act={() =>
               void run("everywhere", async () => {
                 await call("POST", "/auth/logout-everywhere");
@@ -714,8 +714,8 @@ function Rest({ run, busy }: { run: Run; busy: string | null }) {
           />
         </div>
         <p className="about">
-          Cascade Reader. Wikipedia texts are CC BY-SA 4.0, SCP texts CC BY-SA 3.0; each names its
-          author. Episodes are for your own listening.
+          Cascade. Wikipedia texts are CC BY-SA 4.0, SCP texts CC BY-SA 3.0; each names its author.
+          Episodes are for your own listening.
         </p>
       </Group>
     </>
@@ -891,20 +891,20 @@ function Tokens({ run }: { run: Run }) {
 }
 
 const ASKS = {
-  current: "Your PIN now",
+  current: "Your passcode now",
   new: "The new one, 6 to 12 digits",
   again: "The new one again",
 } as const;
-function Pin() {
+function Passcode() {
   const app = useApp();
   const [step, setStep] = useState<"no" | keyof typeof ASKS>("no");
   const [typed, setTyped] = useState({ current: "", next: "" });
-  const [pin, setPin] = useState("");
+  const [passcode, setPasscode] = useState("");
   const [trouble, setTrouble] = useState<string | null>(null);
   const [wrong, setWrong] = useState(0);
   const [busy, setBusy] = useState(false);
   const go = (to: typeof step, said: string | null = null) => {
-    setPin("");
+    setPasscode("");
     setTrouble(said);
     if (said) setWrong((n) => n + 1);
     setStep(to);
@@ -918,10 +918,10 @@ function Pin() {
   }, [asking]);
   if (step === "no")
     return (
-      <Group title="PIN" id="pin">
+      <Group title="Passcode" id="passcode">
         <div className="buttons">
           <button type="button" className="act" onClick={() => go("current")}>
-            Change the PIN
+            Change the passcode
           </button>
         </div>
       </Group>
@@ -936,17 +936,17 @@ function Pin() {
       setTyped((t) => ({ ...t, next: value }));
       return go("again");
     }
-    if (value !== typed.next) return go("new", "Those didn’t match. Enter the new PIN again.");
+    if (value !== typed.next) return go("new", "Those didn’t match. Enter the new passcode again.");
     setBusy(true);
     try {
-      await app.backend.call("POST", "/auth/pin/change", {
+      await app.backend.call("POST", "/auth/passcode/change", {
         current: typed.current,
-        pin: value,
+        passcode: value,
         confirm: value,
       });
-      await keepPin(value);
+      await keepPasscode(value);
       go("no");
-      app.say("The PIN is changed. Other devices ask for it again.");
+      app.say("The passcode is changed. Other devices ask for it again.");
     } catch (error) {
       go("current", (error as Error).message);
     } finally {
@@ -954,14 +954,14 @@ function Pin() {
     }
   };
   return (
-    <Group title="PIN" id="pin">
-      <PinSays trouble={trouble}>{ASKS[step]}</PinSays>
+    <Group title="Passcode" id="passcode">
+      <PasscodeSays trouble={trouble}>{ASKS[step]}</PasscodeSays>
       <div ref={pad}>
-        <PinPad
+        <PasscodePad
           label={ASKS[step]}
-          value={pin}
+          value={passcode}
           change={(value) => {
-            setPin(value);
+            setPasscode(value);
             setTrouble(null);
           }}
           send={(value) => void send(value)}
@@ -973,10 +973,10 @@ function Pin() {
         <button
           type="button"
           className="act"
-          disabled={pin.length < 6 || busy}
-          onClick={() => void send(pin)}
+          disabled={passcode.length < 6 || busy}
+          onClick={() => void send(passcode)}
         >
-          {step === "again" ? "Change the PIN" : "Continue"}
+          {step === "again" ? "Change the passcode" : "Continue"}
         </button>
         <button type="button" className="act" disabled={busy} onClick={() => go("no")}>
           Leave it as it is
@@ -997,7 +997,7 @@ function LockChoice() {
   const app = useApp();
   const after = useStore((s) => s.settings.lock_after_s ?? null);
   const [kept, setKept] = useState(() => readLock() !== null);
-  const [pin, setPin] = useState("");
+  const [passcode, setPasscode] = useState("");
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState(0);
   const [trouble, setTrouble] = useState<string | null>(null);
@@ -1009,12 +1009,12 @@ function LockChoice() {
     if (busy) return;
     setBusy(true);
     try {
-      await ask("POST", "/auth/pin", {
-        pin: value,
+      await ask("POST", "/auth/passcode", {
+        passcode: value,
         device: { name: deviceName(), kind: installed() ? "pwa" : "web" },
       });
       forgetSession();
-      if (!(await keepPin(value)))
+      if (!(await keepPasscode(value)))
         throw new Error("This browser keeps nothing, so it cannot lock.");
       updateLock({ after });
       setKept(true);
@@ -1022,7 +1022,7 @@ function LockChoice() {
       setTrouble((error as Error).message);
       setWrong((n) => n + 1);
     }
-    setPin("");
+    setPasscode("");
     setBusy(false);
   };
   return (
@@ -1030,7 +1030,8 @@ function LockChoice() {
       <div className="lock-choice">
         <div className="switch-line">
           <span>
-            Ask for the PIN when Cascade was out of sight for a while. It opens with no signal too.
+            Ask for the passcode when Cascade was out of sight for a while. It opens with no signal
+            too.
           </span>
           <Switch
             on={after !== null}
@@ -1054,13 +1055,13 @@ function LockChoice() {
         )}
         {after !== null && !kept && (
           <>
-            <PinSays trouble={trouble}>
-              Enter your PIN once, so that this device can check it by itself.
-            </PinSays>
-            <PinPad
-              label="Your PIN"
-              value={pin}
-              change={(value) => (setPin(value), setTrouble(null))}
+            <PasscodeSays trouble={trouble}>
+              Enter your passcode once, so that this device can check it by itself.
+            </PasscodeSays>
+            <PasscodePad
+              label="Your passcode"
+              value={passcode}
+              change={(value) => (setPasscode(value), setTrouble(null))}
               send={(value) => void send(value)}
               sender="Lock"
               busy={busy}

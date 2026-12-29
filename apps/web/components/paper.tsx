@@ -21,7 +21,7 @@ const ICONS = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   undo: '<path d="M8 5L4 9l4 4"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11H9"/>',
   list: '<path d="M4 6h16M4 12h16M4 18h10"/>',
-  pin: '<path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/>',
+  passcode: '<path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/>',
 } as const;
 export type IconName = keyof typeof ICONS;
 export const icon = (name: IconName, size = 22, width = 1.8): string =>

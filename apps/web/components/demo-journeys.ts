@@ -2,7 +2,7 @@
 // train, the way home, and so on. Everything there is to see is in one of these; what a journey
 // cannot show by touching the app, the world around it does: the signal goes, a phone is put down.
 import { DEMO_SOURCES, table } from "@/lib/client/demo";
-import { DEMO_PIN, world } from "@/lib/client/demo-server";
+import { DEMO_PASSCODE, world } from "@/lib/client/demo-server";
 import { note } from "@/lib/client/device";
 import { close } from "@/lib/client/go";
 import { updateLock } from "@/lib/client/lock";
@@ -157,25 +157,25 @@ export const JOURNEYS: readonly Journey[] = [
         do: async (h) => {
           world.migrate = "well";
           await h.tap([".setup-go button", "Try again"]);
-          await h.see([".setup h1", "Choose a PIN"], 25_000);
+          await h.see([".setup h1", "Choose a passcode"], 25_000);
         },
       },
       {
-        says: "A PIN. Six digits, and then again to be sure",
-        shows: ["Setup: choose a PIN"],
+        says: "A passcode. Six digits, and then again to be sure",
+        shows: ["Setup: choose a passcode"],
         do: async (h) => {
-          await h.keys(DEMO_PIN);
+          await h.keys(DEMO_PASSCODE);
           await h.tap([".setup-go button", "Continue"]);
           await h.see([".setup h1", "Enter it again"]);
         },
       },
       {
         says: "Another one by mistake: the dots shake, and it starts again",
-        shows: ["Setup: two PINs that differ"],
+        shows: ["Setup: two passcodes that differ"],
         do: async (h) => {
           await h.keys("111111");
-          await h.tap([".setup-go button", "Set the PIN"]);
-          await h.see([".setup h1", "Choose a PIN"]);
+          await h.tap([".setup-go button", "Set the passcode"]);
+          await h.see([".setup h1", "Choose a passcode"]);
         },
         look: 2200,
       },
@@ -183,11 +183,11 @@ export const JOURNEYS: readonly Journey[] = [
         says: "This time they are the same",
         shows: ["Setup: what do you like?"],
         do: async (h) => {
-          await h.keys(DEMO_PIN);
+          await h.keys(DEMO_PASSCODE);
           await h.tap([".setup-go button", "Continue"]);
           await h.see([".setup h1", "Enter it again"]);
-          await h.keys(DEMO_PIN);
-          await h.tap([".setup-go button", "Set the PIN"]);
+          await h.keys(DEMO_PASSCODE);
+          await h.tap([".setup-go button", "Set the passcode"]);
           await h.see([".setup h1", "What do you like?"]);
         },
         look: 2400,
@@ -1059,20 +1059,20 @@ export const JOURNEYS: readonly Journey[] = [
         look: 2200,
       },
       {
-        says: "Another PIN: the one now, and the new one twice",
-        shows: ["Changing the PIN"],
+        says: "Another passcode: the one now, and the new one twice",
+        shows: ["Changing the passcode"],
         do: async (h) => {
-          await part(h, "PIN and lock");
+          await part(h, "Passcode and lock");
           await h.wait(900);
-          await h.tap(["button", "Change the PIN"]);
-          await h.see(".pin[data-ready]");
+          await h.tap(["button", "Change the passcode"]);
+          await h.see(".passcode[data-ready]");
           await h.rest();
-          for (const [pin, word] of [
-            [DEMO_PIN, "Continue"],
+          for (const [passcode, word] of [
+            [DEMO_PASSCODE, "Continue"],
             ["246810", "Continue"],
-            ["246810", "Change the PIN"],
+            ["246810", "Change the passcode"],
           ] as const) {
-            await h.keys(pin);
+            await h.keys(passcode);
             await h.tap([".group button", word]);
             await h.wait(500);
           }
@@ -1178,7 +1178,7 @@ export const JOURNEYS: readonly Journey[] = [
   },
   {
     name: "Behind the lock",
-    says: "The PIN, wrong and right, and signing in",
+    says: "The passcode, wrong and right, and signing in",
     before: () => updateLock({ after: 0, fails: 0, until: 0, stale: false }),
     steps: [
       {
@@ -1193,25 +1193,25 @@ export const JOURNEYS: readonly Journey[] = [
         look: 2600,
       },
       {
-        says: "Taken out again, it asks for the PIN",
+        says: "Taken out again, it asks for the passcode",
         shows: ["Locked"],
         do: async (h) => {
           inHand(true);
-          await h.see(".lock .pin[data-ready]");
+          await h.see(".lock .passcode[data-ready]");
         },
         look: 2000,
       },
       {
         says: "A wrong one: the dots shake",
-        shows: ["Locked: a wrong PIN"],
+        shows: ["Locked: a wrong passcode"],
         do: (h) => h.keys("111111"),
         look: 1800,
       },
       {
         says: "The right one: the sea goes down, and everything is as it was",
-        shows: ["Locked: the right PIN, and it opens"],
+        shows: ["Locked: the right passcode, and it opens"],
         do: async (h) => {
-          await h.keys(DEMO_PIN);
+          await h.keys(DEMO_PASSCODE);
           await h.gone(".lock");
         },
         look: 2200,
@@ -1229,8 +1229,8 @@ export const JOURNEYS: readonly Journey[] = [
         look: 3400,
       },
       {
-        says: "The PIN was changed on another device, and there is no signal. The old one is asked for",
-        shows: ["Locked: the PIN was changed elsewhere"],
+        says: "The passcode was changed on another device, and there is no signal. The old one is asked for",
+        shows: ["Locked: the passcode was changed elsewhere"],
         do: async (h) => {
           await h.later("The next day, on the subway", {
             before: () => {
@@ -1247,7 +1247,7 @@ export const JOURNEYS: readonly Journey[] = [
       {
         says: "And the old one opens it",
         do: async (h) => {
-          await h.keys(DEMO_PIN);
+          await h.keys(DEMO_PASSCODE);
           await h.tap([".keys button", "Open"]);
           await h.gone(".lock");
           updateLock({ after: null });
@@ -1268,7 +1268,7 @@ export const JOURNEYS: readonly Journey[] = [
         shows: ["Sign in: the server is not reached"],
         do: async (h) => {
           await h.tap([".signed-out button", "Sign in"]);
-          await h.see(".pin[data-ready]");
+          await h.see(".passcode[data-ready]");
         },
         look: 2600,
       },
@@ -1279,8 +1279,8 @@ export const JOURNEYS: readonly Journey[] = [
         look: 1800,
       },
       {
-        says: "A wrong PIN",
-        shows: ["Sign in: a wrong PIN"],
+        says: "A wrong passcode",
+        shows: ["Sign in: a wrong passcode"],
         do: async (h) => {
           await h.keys("111111");
           await h.wait(900);
@@ -1301,7 +1301,7 @@ export const JOURNEYS: readonly Journey[] = [
         says: "The right one, and Cascade opens",
         do: async (h) => {
           await h.later("Half a minute later", { on: "signin" });
-          await h.keys(DEMO_PIN);
+          await h.keys(DEMO_PASSCODE);
           await h.see(".card");
         },
         look: 2200,
@@ -1409,18 +1409,18 @@ export const JOURNEYS: readonly Journey[] = [
         look: 2600,
       },
       {
-        says: "The lock, on a device that does not know the PIN yet: it asks once",
+        says: "The lock, on a device that does not know the passcode yet: it asks once",
         shows: ["The lock, on a device that was signed in before"],
         do: async (h) => {
-          await part(h, "PIN and lock");
+          await part(h, "Passcode and lock");
           await h.wait(700);
           await h.tap(`[aria-label="Lock Cascade"]`);
-          await h.see(".lock-choice .pin[data-ready]");
+          await h.see(".lock-choice .passcode[data-ready]");
           await h.rest();
           await h.wait(1200);
-          await h.keys(DEMO_PIN);
+          await h.keys(DEMO_PASSCODE);
           await h.tap([".lock-choice .keys button", "Lock"]);
-          await h.gone(".lock-choice .pin");
+          await h.gone(".lock-choice .passcode");
           await h.wait(900);
           await h.tap(`[aria-label="Lock Cascade"]`);
         },
@@ -1429,7 +1429,7 @@ export const JOURNEYS: readonly Journey[] = [
         says: "The connection. Supabase does not answer",
         shows: ["Connection: Supabase does not answer"],
         do: async (h) => {
-          world.connection = { reachable: false, schema_version: null, reset_pin_env: true };
+          world.connection = { reachable: false, schema_version: null, reset_passcode_env: true };
           world.traffic = "no answer";
           await part(h, "Connection");
           await h.wait(700);
@@ -1686,10 +1686,10 @@ export const JOURNEYS: readonly Journey[] = [
           inHand(false);
           await h.wait(300);
           inHand(true);
-          await h.see(".lock .pin[data-ready]");
+          await h.see(".lock .passcode[data-ready]");
           await h.rest();
           await h.wait(1500);
-          await h.keys(DEMO_PIN);
+          await h.keys(DEMO_PASSCODE);
           await h.gone(".lock");
         },
       },
@@ -1716,7 +1716,7 @@ export const JOURNEYS: readonly Journey[] = [
       {
         says: "The server is not up yet",
         shows: ["Setup: the server does not answer"],
-        do: (h) => h.see([".pin-go button", "Try again"]),
+        do: (h) => h.see([".passcode-go button", "Try again"]),
         look: 2400,
       },
       {
@@ -1724,7 +1724,7 @@ export const JOURNEYS: readonly Journey[] = [
         shows: ["Setup: set by the server, or saved", "Night: setup"],
         do: async (h) => {
           world.answers = "well";
-          await h.tap([".pin-go button", "Try again"]);
+          await h.tap([".passcode-go button", "Try again"]);
           await h.see(".fields");
         },
         look: 2800,
@@ -1746,17 +1746,17 @@ export const JOURNEYS: readonly Journey[] = [
         do: async (h) => {
           world.migrate = "well";
           await h.tap([".setup-go button", "I have run it"]);
-          await h.see([".setup h1", "Choose a PIN"], 25_000);
+          await h.see([".setup h1", "Choose a passcode"], 25_000);
         },
       },
       {
-        says: "The PIN, twice",
+        says: "The passcode, twice",
         do: async (h) => {
-          await h.keys(DEMO_PIN);
+          await h.keys(DEMO_PASSCODE);
           await h.tap([".setup-go button", "Continue"]);
           await h.see([".setup h1", "Enter it again"]);
-          await h.keys(DEMO_PIN);
-          await h.tap([".setup-go button", "Set the PIN"]);
+          await h.keys(DEMO_PASSCODE);
+          await h.tap([".setup-go button", "Set the passcode"]);
           await h.see([".setup h1", "What do you like?"]);
         },
       },
@@ -1782,20 +1782,20 @@ export const JOURNEYS: readonly Journey[] = [
         look: 2800,
       },
       {
-        says: "The PIN was forgotten, and taken away on the server: a new one",
-        shows: ["A PIN that was taken away: a new one"],
+        says: "The passcode was forgotten, and taken away on the server: a new one",
+        shows: ["A passcode that was taken away: a new one"],
         do: async (h) => {
-          await h.later("A forgotten PIN", {
+          await h.later("A forgotten passcode", {
             on: "setup",
-            before: at("pin", { pin_reset: true, reset_pin_env: true }),
+            before: at("passcode", { passcode_reset: true, reset_passcode_env: true }),
           });
-          await h.see(".pin[data-ready]");
+          await h.see(".passcode[data-ready]");
           await h.wait(1200);
-          await h.keys(DEMO_PIN);
+          await h.keys(DEMO_PASSCODE);
           await h.tap([".setup-go button", "Continue"]);
           await h.see([".setup h1", "Enter it again"]);
-          await h.keys(DEMO_PIN);
-          await h.tap([".setup-go button", "Set the PIN"]);
+          await h.keys(DEMO_PASSCODE);
+          await h.tap([".setup-go button", "Set the passcode"]);
         },
       },
       {
@@ -1809,7 +1809,7 @@ export const JOURNEYS: readonly Journey[] = [
         shows: ["Night: signing in"],
         do: async (h) => {
           await h.later("On another phone", { on: "signin" });
-          await h.keys(DEMO_PIN);
+          await h.keys(DEMO_PASSCODE);
           await h.see(".card");
         },
         look: 2400,

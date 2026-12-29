@@ -4,7 +4,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
-import { expect, opensOffline, PIN, setUp, test } from "./support/app.ts";
+import { expect, opensOffline, passcode, setUp, test } from "./support/app.ts";
 
 /** Stands before the server, and has another edition of the app once `released`. */
 let released = false;
@@ -48,8 +48,8 @@ test.afterAll(() => void (door.closeAllConnections(), door.close()));
 const inUse = async (page: Page) => {
   released = false;
   await page.goto(`${at}/signin`);
-  await page.locator(".pin[data-ready]").waitFor();
-  await page.keyboard.type(PIN);
+  await page.locator(".passcode[data-ready]").waitFor();
+  await page.keyboard.type(passcode);
   await page.waitForURL(`${at}/`);
   await opensOffline(page);
   await page.reload();

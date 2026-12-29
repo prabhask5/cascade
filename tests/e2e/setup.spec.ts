@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { accessible, asNew, expect, PIN, SUPABASE, tab, test } from "./support/app.ts";
+import { accessible, asNew, expect, passcode, SUPABASE, tab, test } from "./support/app.ts";
 
 const begin = async (page: Page) => {
   await page.goto("/setup");
@@ -83,7 +83,7 @@ test("from nothing to a full table, by the wizard alone", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText("Working, 2 of 4 done");
   await expect(page.getByText("Tables made")).toBeVisible();
 
-  await expect(page.getByRole("heading", { name: "Choose a PIN" })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Choose a passcode" })).toBeVisible({
     timeout: 30_000,
   });
   const type = async (digits: string) => {
@@ -92,36 +92,36 @@ test("from nothing to a full table, by the wizard alone", async ({ page }) => {
   };
   const dots = page.locator(".dots [data-on]");
   const next = page.getByRole("button", { name: "Continue" });
-  await expect(page.locator(".pin[data-ready]")).toBeVisible();
+  await expect(page.locator(".passcode[data-ready]")).toBeVisible();
   await expect(dots).toHaveCount(0);
   await expect(page.locator("input")).toHaveCount(0);
   await expect(next).toBeDisabled();
   // The keys of the page and those of a keyboard, one after the other.
-  await type(PIN.slice(0, 2));
-  await page.keyboard.type(`${PIN.slice(2)}9`);
-  await expect(dots).toHaveCount(PIN.length + 1);
+  await type(passcode.slice(0, 2));
+  await page.keyboard.type(`${passcode.slice(2)}9`);
+  await expect(dots).toHaveCount(passcode.length + 1);
   await page.keyboard.press("Backspace");
   await page.locator(".keys").getByRole("button", { name: "Delete" }).click();
-  await expect(dots).toHaveCount(PIN.length - 1);
-  await page.keyboard.type(PIN.slice(-1));
+  await expect(dots).toHaveCount(passcode.length - 1);
+  await page.keyboard.type(passcode.slice(-1));
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Enter it again" })).toBeVisible();
   await expect(dots).toHaveCount(0);
   // Back, and once more.
   await page.getByRole("button", { name: "Back" }).click();
-  await expect(page.getByRole("heading", { name: "Choose a PIN" })).toBeVisible();
-  await type(PIN);
+  await expect(page.getByRole("heading", { name: "Choose a passcode" })).toBeVisible();
+  await type(passcode);
   await next.click();
   // Not the same: it is chosen again.
   await type("111111");
-  await page.getByRole("button", { name: "Set the PIN" }).click();
+  await page.getByRole("button", { name: "Set the passcode" }).click();
   await expect(page.getByText("Those didn’t match. Start again.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Choose a PIN" })).toBeVisible();
-  await type(PIN);
+  await expect(page.getByRole("heading", { name: "Choose a passcode" })).toBeVisible();
+  await type(passcode);
   await expect(page.getByText("Those didn’t match")).toHaveCount(0);
   await next.click();
-  await type(PIN);
-  await page.getByRole("button", { name: "Set the PIN" }).click();
+  await type(passcode);
+  await page.getByRole("button", { name: "Set the passcode" }).click();
 
   await expect(page.getByRole("heading", { name: "What do you like?" })).toBeVisible({
     timeout: 20_000,
@@ -147,13 +147,13 @@ test("from nothing to a full table, by the wizard alone", async ({ page }) => {
   await expect(page).toHaveURL("/signin");
 
   // A keyboard alone signs in, with no field for a browser to fill.
-  await expect(page.locator(".pin[data-ready]")).toBeVisible();
+  await expect(page.locator(".passcode[data-ready]")).toBeVisible();
   await expect(page.locator("input")).toHaveCount(0);
   await page.keyboard.type("111111");
-  await expect(page.getByText("That PIN didn’t work. Try again.")).toBeVisible();
+  await expect(page.getByText("That passcode didn’t work. Try again.")).toBeVisible();
   await expect(dots).toHaveCount(0);
-  await expect(page.locator(".dots i")).toHaveCount(PIN.length);
-  await page.keyboard.type(PIN);
+  await expect(page.locator(".dots i")).toHaveCount(passcode.length);
+  await page.keyboard.type(passcode);
   await expect(page).toHaveURL("/");
 });
 
@@ -167,7 +167,7 @@ test("going back keeps what was entered, and the keys go to no other address", a
   await page.getByLabel("Anon key").fill(SUPABASE.anon);
   await page.getByLabel("Service role key").fill(SUPABASE.service);
   await page.getByRole("button", { name: "Set up the database" }).click();
-  await expect(page.getByRole("heading", { name: "Choose a PIN" })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Choose a passcode" })).toBeVisible({
     timeout: 30_000,
   });
   await page.getByRole("button", { name: "Back" }).click();
@@ -176,7 +176,7 @@ test("going back keeps what was entered, and the keys go to no other address", a
   await expect(page.getByLabel("Anon key")).toHaveAttribute("placeholder", /^Saved/);
   // Empty is as it was.
   await page.getByRole("button", { name: "Set up the database" }).click();
-  await expect(page.getByRole("heading", { name: "Choose a PIN" })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Choose a passcode" })).toBeVisible({
     timeout: 30_000,
   });
   const state = JSON.stringify(await (await request.get("/api/v1/setup/state")).json());
@@ -209,10 +209,10 @@ test.describe("with a pretend server", () => {
       has_database_url: false,
       supabase_url: SUPABASE.url,
       secret_from: "file",
-      pin: null,
-      pin_version: 0,
-      pin_reset: false,
-      reset_pin_env: false,
+      passcode: null,
+      passcode_version: 0,
+      passcode_reset: false,
+      reset_passcode_env: false,
     };
     let run = false;
     await page.route("**/setup/state", (r) => r.fulfill({ json: state }));
@@ -228,7 +228,7 @@ test.describe("with a pretend server", () => {
             schema_version: run ? 1 : 0,
             latest_version: 1,
             message: "Cascade’s tables were not found.",
-            state: run ? { ...state, stage: "pin" } : state,
+            state: run ? { ...state, stage: "passcode" } : state,
           },
         )}\n`,
       }),
@@ -239,6 +239,6 @@ test.describe("with a pretend server", () => {
     await expect(page.getByText("Cascade’s tables were not found.")).toBeVisible();
     run = true;
     await page.getByRole("button", { name: "I have run it" }).click();
-    await expect(page.getByRole("heading", { name: "Choose a PIN" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Choose a passcode" })).toBeVisible();
   });
 });

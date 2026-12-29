@@ -5,23 +5,31 @@ import { argon2id, argon2Verify } from "hash-wasm";
 // code on every processor the image is built for, with nothing compiled per machine.
 const PARAMETERS = { parallelism: 1, iterations: 2, memorySize: 19_456, hashLength: 32 };
 
-/** A PIN is 6 to 12 digits. */
-export const isValidPin = (pin: string): boolean => /^\d{6,12}$/.test(pin);
+/** A passcode is 6 to 12 digits. */
+export const isPasscode = (passcode: string): boolean => /^\d{6,12}$/.test(passcode);
 
 /** What the sign-in screen needs to draw itself: a dot for each digit. */
-export interface PinShape {
+export interface PasscodeShape {
   kind: "digits";
   length: number;
 }
-export const shapeOf = (pin: string): PinShape => ({ kind: "digits", length: pin.length });
+export const shapeOf = (passcode: string): PasscodeShape => ({
+  kind: "digits",
+  length: passcode.length,
+});
 
-export function hashPin(pin: string): Promise<string> {
-  return argon2id({ ...PARAMETERS, password: pin, salt: randomBytes(16), outputType: "encoded" });
+export function hashPasscode(passcode: string): Promise<string> {
+  return argon2id({
+    ...PARAMETERS,
+    password: passcode,
+    salt: randomBytes(16),
+    outputType: "encoded",
+  });
 }
 
-export async function verifyPin(pinHash: string, pin: string): Promise<boolean> {
+export async function verifyPasscode(passcodeHash: string, passcode: string): Promise<boolean> {
   try {
-    return await argon2Verify({ password: pin, hash: pinHash });
+    return await argon2Verify({ password: passcode, hash: passcodeHash });
   } catch {
     return false;
   }

@@ -4,6 +4,7 @@ import { ZodError, type z } from "zod";
 import { getConfig, NotConfiguredError } from "./config";
 import { DecryptError } from "./crypto";
 import type { Hub } from "./live";
+import { sentence, whatIsWrong } from "./sentence";
 import { rateLimit } from "./rate-limit";
 
 declare global {
@@ -23,14 +24,25 @@ export class ApiError extends Error {
   }
 }
 
-function errorResponse(code: ErrorCode, message: string, retryAfterSeconds?: number): NextResponse {
+/** When to ask again, for whoever is told to come back later and was not told when. */
+const LATER_S: Partial<Record<ErrorCode, number>> = {
+  rate_limited: 60,
+  not_configured: 30,
+  upstream_error: 5,
+};
+
+function errorResponse(
+  code: ErrorCode,
+  message: string,
+  retryAfterSeconds = LATER_S[code],
+): NextResponse {
   const headers: Record<string, string> = { "Cache-Control": "no-store" };
   if (retryAfterSeconds) headers["Retry-After"] = String(retryAfterSeconds);
   return NextResponse.json(
     {
       error: {
         code,
-        message,
+        message: sentence(message),
         ...(retryAfterSeconds ? { retry_after_seconds: retryAfterSeconds } : {}),
       },
     },
@@ -45,13 +57,6 @@ export function json<T>(data: T, init?: { status?: number }): NextResponse {
   });
 }
 
-function zodMessage(err: ZodError): string {
-  const issue = err.issues[0];
-  if (!issue) return "The request was not valid.";
-  const where = issue.path.length ? `${issue.path.join(".")}: ` : "";
-  return `${where}${issue.message}`;
-}
-
 /** What came from the visitor's side: the page was left while it was still sending. */
 const leftEarly = (err: unknown): boolean =>
   (err as { code?: string } | null)?.code === "ECONNRESET" &&
@@ -64,7 +69,7 @@ function toErrorResponse(err: unknown, req: NextRequest): NextResponse {
       console.error(`[api] ${req.method} ${req.nextUrl.pathname}: ${err.message}`);
     return errorResponse(err.code, err.message, err.retryAfterSeconds);
   }
-  if (err instanceof ZodError) return errorResponse("bad_request", zodMessage(err));
+  if (err instanceof ZodError) return errorResponse("bad_request", whatIsWrong(err));
   if (err instanceof NotConfiguredError) return errorResponse("not_configured", err.message);
   if (err instanceof DecryptError) return errorResponse("internal_error", err.message);
   if (err instanceof SyntaxError)
@@ -94,6 +99,12 @@ function requestOrigin(req: NextRequest): string {
     req.headers.get("host") ??
     req.nextUrl.host;
   return `${proto}://${host}`;
+}
+
+/** The name of the address the request was sent to, without a port. */
+export function hostOf(req: NextRequest): string {
+  const host = (req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "").split(",")[0];
+  return URL.canParse(`http://${host?.trim()}`) ? new URL(`http://${host?.trim()}`).hostname : "";
 }
 
 /**

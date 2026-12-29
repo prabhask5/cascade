@@ -21,15 +21,15 @@ function ask(message: Record<string, unknown>): Promise<{ verifier?: string; ok?
   });
 }
 
-/** Starts the worker ahead of the first pin, so that the first check does not wait for it. */
+/** Starts the worker ahead of the first passcode, so that the first check does not wait for it. */
 export function warm(): void {
-  void ask({ kind: "check", pin: "", verifier: "" });
+  void ask({ kind: "check", passcode: "", verifier: "" });
 }
 
-export async function makeVerifier(pin: string): Promise<string> {
-  return (await ask({ kind: "make", pin })).verifier ?? "";
+export async function makeVerifier(passcode: string): Promise<string> {
+  return (await ask({ kind: "make", passcode })).verifier ?? "";
 }
 
-export async function checkVerifier(pin: string, verifier: string): Promise<boolean> {
-  return (await ask({ kind: "check", pin, verifier })).ok === true;
+export async function checkVerifier(passcode: string, verifier: string): Promise<boolean> {
+  return (await ask({ kind: "check", passcode, verifier })).ok === true;
 }

@@ -39,13 +39,13 @@ Tables are updated when the container starts, if you gave it a way in. If you di
 - Your Supabase's database, as you already do.
 - **Sources → In and out** gives one file with everything you have read, kept and heard, which can be imported into another Cascade.
 
-## A forgotten PIN
+## A forgotten passcode
 
-Set `RESET_PIN=true`, restart, open the app and choose another. Then take the variable away and restart. Nothing you have read is touched.
+Set `RESET_PASSCODE=true`, restart, open the app and choose another. Then take the variable away and restart. Nothing you have read is touched.
 
 ## The lock
 
-Sources, Lock asks for the PIN again when Cascade was out of sight for as long as you choose. It is off until you switch it on, and then it is on for every device. The device checks the PIN itself, so it opens with no signal. It keeps other people's eyes off the app; what is kept on the device is not encrypted by it.
+Sources, Lock asks for the passcode again when Cascade was out of sight for as long as you choose. It is off until you switch it on, and then it is on for every device. The device checks the passcode itself, so it opens with no signal. It keeps other people's eyes off the app; what is kept on the device is not encrypted by it.
 
 ## The connection
 

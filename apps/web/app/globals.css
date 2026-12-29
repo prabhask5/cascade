@@ -2652,11 +2652,11 @@ main {
   color: var(--on-deep);
   font: 400 20px var(--font-name);
 }
-.pin-go {
+.passcode-go {
   display: flex;
   gap: 10px;
 }
-.pin-go .round {
+.passcode-go .round {
   flex: none;
   width: 56px;
   background: var(--sheet);
@@ -2965,7 +2965,7 @@ main {
   max-width: 460px;
   margin: 0 auto;
 }
-.pin {
+.passcode {
   display: grid;
   justify-items: center;
   width: 100%;
@@ -2993,7 +2993,7 @@ main {
   background: var(--deep);
   scale: 1.2;
 }
-.pin-says {
+.passcode-says {
   min-height: 42px;
   display: grid;
   place-items: center;
@@ -3003,7 +3003,7 @@ main {
   text-align: center;
   text-wrap: balance;
 }
-.pin-says[data-trouble] {
+.passcode-says[data-trouble] {
   color: light-dark(#7c1f2a, #f7b4a8);
 }
 .keys {

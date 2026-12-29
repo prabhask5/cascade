@@ -269,7 +269,7 @@ describe("who is let in", () => {
     for (const [method, path] of [
       ["POST", "/tokens"],
       ["DELETE", `/tokens/${randomUUID()}`],
-      ["POST", "/auth/pin/change"],
+      ["POST", "/auth/passcode/change"],
       ["POST", "/setup/sources"],
       ["GET", "/setup/connection"],
     ] as const)
@@ -302,7 +302,7 @@ describe("the pages", () => {
       expect((await ask("GET", file, undefined, null)).status, file).toBe(200);
     }
   });
-  it("the app itself is behind its PIN, or behind a sign-in page in front of it", async () => {
+  it("the app itself is behind its passcode, or behind a sign-in page in front of it", async () => {
     const answer = await ask("GET", "/", undefined, null);
     expect([302, 303, 307]).toContain(answer.status);
     const to = new URL(answer.headers.get("location") as string, CASCADE_URL);

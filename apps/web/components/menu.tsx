@@ -195,7 +195,7 @@ function EpisodeMenu({ number, close }: { number: number; close: () => void }) {
   if (step === "here") {
     const pinned = app.shelf.isPinned(number);
     list.push({
-      icon: "pin",
+      icon: "passcode",
       label: pinned ? "Let it go when heard" : "Keep on this device",
       says: pinned ? "A day after it is heard" : "Also after it is heard",
       colour: "but",

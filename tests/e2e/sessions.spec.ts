@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { type APIRequestContext, request as playwrightRequest } from "@playwright/test";
 import { PORT } from "../playwright.config.ts";
-import { asNew, DATA, expect, PIN, SUPABASE, test } from "./support/app.ts";
+import { asNew, DATA, expect, passcode, SUPABASE, test } from "./support/app.ts";
 
 test.skip(
   ({ isMobile, browserName }) => isMobile || browserName !== "chromium",
@@ -41,8 +41,8 @@ const session = (cookie: string) =>
   restarted.get("/api/v1/auth/session", { headers: { Cookie: `cr-auth=${cookie}` } });
 
 const signIn = async (request: APIRequestContext, kind: "web" | "client") => {
-  const answer = await request.post("/api/v1/auth/pin", {
-    data: { pin: PIN, device: { name: "A browser", kind } },
+  const answer = await request.post("/api/v1/auth/passcode", {
+    data: { passcode: passcode, device: { name: "A browser", kind } },
   });
   expect(answer.ok(), await answer.text()).toBe(true);
   return answer;
@@ -58,7 +58,7 @@ test.beforeAll(async ({ request }) => {
       { supabase_url: SUPABASE.url, anon_key: SUPABASE.anon, service_role_key: SUPABASE.service },
     ],
     ["migrate", {}],
-    ["pin", { pin: PIN, confirm: PIN }],
+    ["passcode", { passcode: passcode, confirm: passcode }],
   ] as const)
     expect((await request.post(`/api/v1/setup/${step}`, { data })).ok(), step).toBe(true);
   restarted = await playwrightRequest.newContext({ baseURL: `http://127.0.0.1:${again}` });
@@ -139,23 +139,23 @@ test("a Supabase that cannot answer signs nobody out; signing out does, for good
   expect((await session(key)).status()).toBe(401);
 });
 
-test("RESET_PIN: only a new PIN is asked for, and it is said that RESET_PIN must go", async ({
+test("RESET_PASSCODE: only a new passcode is asked for, and it is said that RESET_PASSCODE must go", async ({
   page,
 }) => {
-  await start({ RESET_PIN: "true" });
+  await start({ RESET_PASSCODE: "true" });
   const at = `http://127.0.0.1:${again}`;
   await page.goto(at);
-  await expect(page.getByRole("heading", { name: "Choose a new PIN" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose a new passcode" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Back" })).toHaveCount(0);
-  for (const heading of ["Choose a new PIN", "Enter it again"]) {
+  for (const heading of ["Choose a new passcode", "Enter it again"]) {
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
-    await page.keyboard.type(PIN);
+    await page.keyboard.type(passcode);
     await page.keyboard.press("Enter");
   }
-  await expect(page.getByText("Take RESET_PIN away")).toBeVisible();
+  await expect(page.getByText("Take RESET_PASSCODE away")).toBeVisible();
   // Not "What do you like?" again: that was answered long ago.
   await page.reload();
-  await expect(page.getByText("Take RESET_PIN away")).toBeVisible();
+  await expect(page.getByText("Take RESET_PASSCODE away")).toBeVisible();
   await page.getByRole("button", { name: "Open Cascade" }).click();
   await expect(page).toHaveURL(`${at}/`);
 });

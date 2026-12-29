@@ -5,7 +5,7 @@ import {
   expect,
   holds,
   kick,
-  PIN,
+  passcode,
   rest,
   setUp,
   signIn,
@@ -329,39 +329,39 @@ test("an episode: downloaded, played, its place kept, heard", async ({ page, bro
   await expect(page.locator(".carry-card").filter({ hasText: "Three Miles" })).toBeVisible();
 });
 
-test("the PIN is changed from a keyboard, and a field keeps what is typed in it", async ({
+test("the passcode is changed from a keyboard, and a field keeps what is typed in it", async ({
   page,
 }) => {
   await page
     .getByRole("button", { name: /^Sources/ })
     .first()
     .click();
-  await page.getByRole("button", { name: "Change the PIN" }).click();
+  await page.getByRole("button", { name: "Change the passcode" }).click();
   const dots = page.locator(".dots [data-on]");
-  await expect(page.locator(".pin[data-ready]")).toBeVisible();
-  // A number typed in another field is not a PIN.
+  await expect(page.locator(".passcode[data-ready]")).toBeVisible();
+  // A number typed in another field is not a passcode.
   await page.getByLabel("Episode numbers").pressSequentially("550");
   await expect(dots).toHaveCount(0);
   await page.getByLabel("Episode numbers").blur();
-  const enter = async (asks: string, pin: string) => {
-    await expect(page.locator(".pin-says")).toContainText(asks);
-    await page.keyboard.type(pin);
-    await expect(dots).toHaveCount(pin.length);
+  const enter = async (asks: string, passcode: string) => {
+    await expect(page.locator(".passcode-says")).toContainText(asks);
+    await page.keyboard.type(passcode);
+    await expect(dots).toHaveCount(passcode.length);
     await page.keyboard.press("Enter");
   };
   // A wrong one is asked for again, and counts once: twice, and the fifth would come too soon.
   let tries = 0;
-  page.on("request", (r) => void (r.url().endsWith("/auth/pin/change") && tries++));
-  await enter("Your PIN now", "111111");
-  await enter("The new one, 6", PIN);
-  await enter("The new one again", PIN);
-  await enter("That PIN didn’t work", PIN);
+  page.on("request", (r) => void (r.url().endsWith("/auth/passcode/change") && tries++));
+  await enter("Your passcode now", "111111");
+  await enter("The new one, 6", passcode);
+  await enter("The new one again", passcode);
+  await enter("That passcode didn’t work", passcode);
   expect(tries).toBe(1);
-  await enter("The new one, 6", PIN);
+  await enter("The new one, 6", passcode);
   await enter("The new one again", "222222");
-  await enter("Those didn’t match", PIN);
-  await enter("The new one again", PIN);
-  await expect(page.getByText("The PIN is changed.")).toBeVisible();
+  await enter("Those didn’t match", passcode);
+  await enter("The new one again", passcode);
+  await expect(page.getByText("The passcode is changed.")).toBeVisible();
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
 });
 

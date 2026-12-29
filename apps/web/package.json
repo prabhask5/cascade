@@ -17,6 +17,7 @@
     "@cascade/shared": "workspace:*",
     "@cascade/ui-tokens": "workspace:*",
     "@mozilla/readability": "^0.6.0",
+    "@simplewebauthn/server": "^14.2.1",
     "@supabase/supabase-js": "^2.120.1",
     "fast-xml-parser": "^5.0.0",
     "hash-wasm": "^4.13.0",

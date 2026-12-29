@@ -1,6 +1,6 @@
 # An iPhone app
 
-What a native app needs to know, on top of [Building a client](api.md). It is set up with two things: the server's address and an API token. No PIN, no Supabase address, no second host: everything goes to `https://<the server>/api/v1`, with
+What a native app needs to know, on top of [Building a client](api.md). It is set up with two things: the server's address and an API token. No passcode, no Supabase address, no second host: everything goes to `https://<the server>/api/v1`, with
 
 ```http
 Authorization: Bearer <API token>
@@ -31,7 +31,7 @@ A sign-in page in front of the server (Cloudflare Access, for one) has to let `/
 | All of it as a file | `GET /export`, `POST /import`                                                                              |
 | How it is           | `GET /connection`, `GET` and `DELETE /storage`, `GET /devices`, `GET /tokens`                              |
 
-Closed to a token, and answered `403`: signing in and out, changing the PIN, everything under `/setup` (the Supabase connection), and making or revoking tokens. Those are done in the web app.
+Closed to a token, and answered `403`: signing in and out, changing the passcode, everything under `/setup` (the Supabase connection), and making or revoking tokens. Those are done in the web app.
 
 `GET /sync` has all of it: stories, sources, episodes, places heard and settings. The other `GET` routes are for asking about something the phone does not have.
 

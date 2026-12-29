@@ -1,5 +1,11 @@
 import { randomBytes } from "node:crypto";
-import type { SetupState } from "@cascade/shared/api";
+import type { NextRequest } from "next/server";
+import type {
+  CheckFieldRequest,
+  ConnectionTest,
+  FieldCheck,
+  SetupState,
+} from "@cascade/shared/api";
 import {
   connect,
   LATEST_SCHEMA_VERSION,
@@ -11,15 +17,16 @@ import {
   type EffectiveConfig,
   getConfig,
   readStoredConfig,
-  resetPinRequested,
+  resetPasscodeRequested,
   type StoredConfig,
   updateStoredConfig,
 } from "./config";
 import { DecryptError } from "./crypto";
 import { ApiError } from "./http";
 import { clearLockout } from "./lockout";
-import { hashPin, isValidPin, shapeOf } from "./pin";
-import { type Check, passes, probeSupabase } from "./probe";
+import { hashPasscode, isPasscode, shapeOf } from "./passcode";
+import { passkeyIds } from "./passkeys";
+import { type Check, get, passes, probeSupabase, roleOf } from "./probe";
 import { appSecret } from "./secret";
 import { adminClient, statelessClient } from "./supabase";
 import { normalizeSupabaseUrl } from "./url";
@@ -41,7 +48,7 @@ function requireSupabase(): Connected {
 }
 
 /** What `/setup/state` reports. Never throws: an unreadable configuration is a state too. */
-export function setupState(): SetupState {
+export function setupState(req?: NextRequest): SetupState {
   try {
     const c = getConfig();
     return {
@@ -57,10 +64,11 @@ export function setupState(): SetupState {
       // Shown back to the owner while they are still setting up, and to nobody after that.
       supabase_url: c.setupCompletedAt ? null : c.supabaseUrl,
       secret_from: appSecret().source,
-      pin: c.pinHash ? c.pinShape : null,
-      pin_version: c.pinVersion,
-      pin_reset: c.setupCompletedAt !== null && c.stage === "pin",
-      reset_pin_env: resetPinRequested(),
+      passcode: c.passcodeHash ? c.passcodeShape : null,
+      passcode_version: c.passcodeVersion,
+      passkeys: req ? passkeyIds(req) : [],
+      passcode_reset: c.setupCompletedAt !== null && c.stage === "passcode",
+      reset_passcode_env: resetPasscodeRequested(),
     };
   } catch (err) {
     if (!(err instanceof DecryptError)) throw err;
@@ -76,12 +84,61 @@ export function setupState(): SetupState {
       has_database_url: false,
       supabase_url: null,
       secret_from: "file",
-      pin: null,
-      pin_version: 0,
-      pin_reset: false,
-      reset_pin_env: resetPinRequested(),
+      passcode: null,
+      passcode_version: 0,
+      passkeys: [],
+      passcode_reset: false,
+      reset_passcode_env: resetPasscodeRequested(),
     };
   }
+}
+
+// ── one field of the first page ────────────────────────────────────────────
+const NAMES: Record<string, string> = { anon: "anon", service_role: "service role" };
+/** Looks at one field as it is left. What takes another one that is not there yet is not told. */
+export async function checkField(asked: CheckFieldRequest): Promise<FieldCheck> {
+  const now = getConfig();
+  const url = normalizeSupabaseUrl(asked.supabase_url || (now.supabaseUrl ?? ""));
+  const wrong = (message: string): FieldCheck => ({ ok: false, message });
+  if (asked.field === "supabase_url") {
+    if (!url) return wrong("That is not an address. It looks like https://database.example.com.");
+    // (It wants a key before it says anything, and that is an answer.)
+    const answer = await get(`${url}/auth/v1/health`, asked.anon_key ?? "");
+    if ("error" in answer) return wrong(`Nothing answers there (${answer.error}).`);
+    return answer.status === 404 || answer.status >= 500
+      ? wrong(`Something answers there, and it is not a Supabase (HTTP ${answer.status}).`)
+      : { ok: true, message: "" };
+  }
+  const isAnon = asked.field === "anon_key";
+  const key = (isAnon ? asked.anon_key : asked.service_role_key) ?? "";
+  const [wanted, other] = isAnon ? ["anon", "service_role"] : ["service_role", "anon"];
+  const role = roleOf(key);
+  if (role === other)
+    return wrong(
+      `That is the ${NAMES[other as string]} key${key === (isAnon ? asked.service_role_key : asked.anon_key) ? " again" : ""}. The ${NAMES[wanted as string]} key is the other one.`,
+    );
+  if (role !== wanted)
+    return wrong(`That does not look like ${isAnon ? "an anon" : "a service role"} key.`);
+  if (!url) return { ok: null, message: "" };
+  const answer = await get(
+    isAnon ? `${url}/auth/v1/health` : `${url}/auth/v1/admin/users?per_page=1`,
+    key,
+  );
+  if ("error" in answer) return { ok: null, message: "" };
+  return answer.status === 200
+    ? { ok: true, message: "" }
+    : wrong("It was refused. Copy it again from your Supabase settings.");
+}
+
+/** Looks at everything setup looked at, with what was saved then. Changes nothing. */
+export async function testConnection(): Promise<ConnectionTest> {
+  const config = requireSupabase();
+  const { checks } = await probeSupabase({
+    url: config.supabaseUrl,
+    anonKey: config.supabaseAnonKey,
+    serviceRoleKey: config.supabaseServiceRoleKey,
+  });
+  return { ok: checks.every((check) => check.ok), checks };
 }
 
 // ── the connection ─────────────────────────────────────────────────────────
@@ -91,7 +148,6 @@ export async function saveConnection(input: {
   anon_key?: string;
   service_role_key?: string;
   database_url?: string;
-  check_only?: boolean;
 }): Promise<{ ok: boolean; checks: Check[] }> {
   const now = getConfig();
   // What was typed; else what is kept already, so that a field may be left empty to keep it.
@@ -141,7 +197,7 @@ export async function saveConnection(input: {
     }
   }
   const ok = passes(checks);
-  if (ok && !input.check_only) {
+  if (ok) {
     // Another Supabase, or another project's keys, is another database: its tables have not been
     // seen yet.
     const moved =
@@ -313,7 +369,7 @@ export async function migrate(
   });
 }
 
-// ── the owner and the pin ─────────────────────────────────────────────
+// ── the owner and the passcode ─────────────────────────────────────────────
 function newPassword(): string {
   return randomBytes(48).toString("base64url").slice(0, 64);
 }
@@ -388,20 +444,20 @@ async function endEverySession(
     await adminClient(config).auth.admin.signOut(data.session.access_token, "global");
 }
 
-export function pinProblem(pin: string, confirm: string): string | null {
-  if (!isValidPin(pin)) return "A PIN is 6 to 12 digits.";
-  if (pin !== confirm) return "The two PINs are not the same.";
+export function passcodeProblem(passcode: string, confirm: string): string | null {
+  if (!isPasscode(passcode)) return "A passcode is six to twelve digits.";
+  if (passcode !== confirm) return "The two passcodes are not the same.";
   return null;
 }
 
-/** The last step of setup, and where RESET_PIN lands. Re-keys the owner, which signs every device out. */
-export async function createPin(pin: string, confirm: string): Promise<void> {
+/** The last step of setup, and where RESET_PASSCODE lands. Re-keys the owner, which signs every device out. */
+export async function createPasscode(passcode: string, confirm: string): Promise<void> {
   const c = getConfig();
   if (c.stage === "connect" || c.stage === "database")
     throw new ApiError("bad_request", "Finish connecting the database first.");
   if (c.stage === "complete")
-    throw new ApiError("forbidden", "There is a PIN already. Change it in Sources.");
-  const problem = pinProblem(pin, confirm);
+    throw new ApiError("forbidden", "A passcode is already set. Change it in Settings.");
+  const problem = passcodeProblem(passcode, confirm);
   if (problem) throw new ApiError("bad_request", problem);
 
   const owner = await ensureOwner();
@@ -416,15 +472,15 @@ export async function createPin(pin: string, confirm: string): Promise<void> {
   }
   updateStoredConfig({
     ...owner,
-    pinHash: await hashPin(pin),
-    pinShape: shapeOf(pin),
-    pinVersion: c.pinVersion + 1,
+    passcodeHash: await hashPasscode(passcode),
+    passcodeShape: shapeOf(passcode),
+    passcodeVersion: c.passcodeVersion + 1,
     setupCompletedAt: c.setupCompletedAt ?? new Date().toISOString(),
   });
   clearLockout();
   if (again) {
     await adminClient(requireSupabase())
       .from("cr_auth_events")
-      .insert({ user_id: owner.ownerUserId, kind: "pin_reset" });
+      .insert({ user_id: owner.ownerUserId, kind: "passcode_reset" });
   }
 }

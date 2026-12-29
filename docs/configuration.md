@@ -10,7 +10,7 @@ Cascade needs no environment variables: open it and the setup wizard asks for ev
 | `SUPABASE_ANON_KEY` | The Supabase anon key. | The setup wizard asks for it. |
 | `SUPABASE_SERVICE_ROLE_KEY` | The Supabase service role key. It is used only on the server. | The setup wizard asks for it. |
 | `DATABASE_URL` | Direct Postgres connection string, reachable from the container. Lets the app make and update its own tables. | The setup wizard asks for it; it is optional there too. |
-| `RESET_PIN` | Set to `true` and restart to choose a new PIN in the app, then remove it and restart again. Nothing else is touched. | The PIN stays as it is. |
+| `RESET_PASSCODE` | Set to `true` and restart to choose a new passcode in the app, then remove it and restart again. Nothing else is touched. | The passcode stays as it is. |
 | `CASCADE_DATA_DIR` | Where the encrypted configuration, pictures, the SCP library and fetched episodes are kept. Only for running Cascade outside its container. | `/data`, the container's volume; when that cannot be written, `.data` beside the app. |
 | `CASCADE_CONTACT` | A web address or email that Cascade gives in its user agent when it asks Wikipedia, the SCP data, feeds and This American Life for something. Wikipedia asks for one. | The repository's address. |
 | `CASCADE_ALLOW_PRIVATE` | Set to `true` to let feeds be fetched from addresses inside your home network. | Such addresses are refused. |

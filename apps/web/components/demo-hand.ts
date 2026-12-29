@@ -432,7 +432,7 @@ export class Hand {
     if (leave) field.blur();
   }
   async keys(digits: string): Promise<void> {
-    await this.see(".pin[data-ready]");
+    await this.see(".passcode[data-ready]");
     for (const d of digits) await this.tap([".keys button", d], true);
   }
   /** A notice stays until it is answered, however long somebody reads. */

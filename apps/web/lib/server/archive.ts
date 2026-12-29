@@ -55,7 +55,7 @@ export async function exportAll(user_id: string): Promise<Export> {
     .eq("user_id", user_id)
     .maybeSingle();
   return {
-    app: "Cascade Reader",
+    app: "Cascade",
     version: 1,
     exported_at: new Date().toISOString(),
     items,

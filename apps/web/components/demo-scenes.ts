@@ -3,7 +3,7 @@
 import type { Item } from "@cascade/shared/api";
 import type { App } from "@/lib/client/app";
 import { type Begin, DEMO_SOURCES, table } from "@/lib/client/demo";
-import { DEMO_PIN, world } from "@/lib/client/demo-server";
+import { DEMO_PASSCODE, world } from "@/lib/client/demo-server";
 import { note } from "@/lib/client/device";
 import { close, open } from "@/lib/client/go";
 import { updateLock } from "@/lib/client/lock";
@@ -83,7 +83,7 @@ const sources = async (s: Stage, group?: string) => {
   await s.wait(700);
 };
 const keys = async (s: Stage, digits: string) => {
-  await s.see(".pin[data-ready]");
+  await s.see(".passcode[data-ready]");
   for (const d of digits) {
     await s.press(".keys button", d);
     await s.wait(110);
@@ -148,7 +148,7 @@ const connect = async (s: Stage, address: string, anon: string, service: string)
   await s.type("Service role key", service);
 };
 export const at =
-  (stage: "connect" | "database" | "pin" | "complete", more = {}) =>
+  (stage: "connect" | "database" | "passcode" | "complete", more = {}) =>
   () => {
     world.setup = { stage, secret_from: "file", ...more };
   };
@@ -255,17 +255,17 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
         before: () => (at("database")(), (world.migrate = "by hand")),
         play: (s) => s.press("button", "Set up the database"),
       },
-      { name: "Setup: choose a PIN", on: "setup", before: at("pin") },
+      { name: "Setup: choose a passcode", on: "setup", before: at("passcode") },
       {
-        name: "Setup: two PINs that differ",
+        name: "Setup: two passcodes that differ",
         on: "setup",
-        before: at("pin"),
+        before: at("passcode"),
         play: async (s) => {
           await keys(s, "123456");
           await s.press(".setup-go button", "Continue");
           await s.wait(500);
           await keys(s, "111111");
-          await s.press(".setup-go button", "Set the PIN");
+          await s.press(".setup-go button", "Set the passcode");
         },
       },
       { name: "Setup: what do you like?", on: "setup", before: at("complete") },
@@ -293,15 +293,15 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
         before: () => (at("complete")(), history.replaceState(null, "", "/demo/setup?step=done")),
       },
       {
-        name: "A PIN that was taken away: a new one",
+        name: "A passcode that was taken away: a new one",
         on: "setup",
-        before: at("pin", { pin_reset: true, reset_pin_env: true }),
+        before: at("passcode", { passcode_reset: true, reset_passcode_env: true }),
       },
       {
         name: "After that: one thing is left",
         on: "setup",
         before: () => (
-          at("complete", { reset_pin_env: true })(),
+          at("complete", { reset_passcode_env: true })(),
           history.replaceState(null, "", "/demo/setup?step=done")
         ),
       },
@@ -310,8 +310,8 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
   [
     "Signing in",
     [
-      { name: "Sign in", says: `The demo’s PIN is ${DEMO_PIN}`, on: "signin" },
-      { name: "Sign in: a wrong PIN", on: "signin", play: (s) => keys(s, "111111") },
+      { name: "Sign in", says: `The demo’s passcode is ${DEMO_PASSCODE}`, on: "signin" },
+      { name: "Sign in: a wrong passcode", on: "signin", play: (s) => keys(s, "111111") },
       {
         name: "Sign in: too many tries",
         on: "signin",
@@ -1032,11 +1032,11 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
         },
       },
       {
-        name: "Changing the PIN",
-        says: `It is ${DEMO_PIN} now`,
+        name: "Changing the passcode",
+        says: `It is ${DEMO_PASSCODE} now`,
         play: async (s) => {
-          await sources(s, "PIN");
-          await s.press("button", "Change the PIN");
+          await sources(s, "Passcode");
+          await s.press("button", "Change the passcode");
         },
       },
       {
@@ -1106,7 +1106,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
       {
         name: "Connection: Supabase does not answer",
         before: () => {
-          world.connection = { reachable: false, schema_version: null, reset_pin_env: true };
+          world.connection = { reachable: false, schema_version: null, reset_passcode_env: true };
           world.traffic = "no answer";
         },
         play: connection,
@@ -1186,17 +1186,17 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
   [
     "The lock",
     [
-      { name: "Locked", says: `The demo’s PIN is ${DEMO_PIN}`, before: locked() },
+      { name: "Locked", says: `The demo’s passcode is ${DEMO_PASSCODE}`, before: locked() },
       {
-        name: "Locked: the right PIN, and it opens",
+        name: "Locked: the right passcode, and it opens",
         before: locked(),
         play: async (s) => {
           await s.wait(700);
-          await keys(s, DEMO_PIN);
+          await keys(s, DEMO_PASSCODE);
         },
       },
       {
-        name: "Locked: a wrong PIN",
+        name: "Locked: a wrong passcode",
         before: locked(),
         play: async (s) => {
           await s.wait(700);
@@ -1212,7 +1212,7 @@ export const SCENES: readonly (readonly [string, readonly Scene[]])[] = [
         },
       },
       {
-        name: "Locked: the PIN was changed elsewhere",
+        name: "Locked: the passcode was changed elsewhere",
         says: "Six digits and Open; with no signal the old one is asked for",
         before: locked(() => {
           updateLock({ stale: true, version: 0 });

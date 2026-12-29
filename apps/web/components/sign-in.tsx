@@ -1,17 +1,17 @@
 "use client";
-// The one hidden owner is let in by the PIN.
+// The one hidden owner is let in by the passcode.
 import type { Instance } from "@cascade/shared/api";
 import { useCallback, useEffect, useState } from "react";
 import { hop } from "@/lib/client/hop";
 import { ask, Refused } from "@/lib/client/api";
-import { keepPin } from "@/lib/client/keep-pin";
+import { keepPasscode } from "@/lib/client/keep-passcode";
 import { deviceName, home, installed, note, recall } from "@/lib/client/device";
-import { PinPad, PinSays, waitWords } from "./pin-pad";
+import { PasscodePad, PasscodeSays, waitWords } from "./pad";
 import { warm } from "@/lib/client/verifier";
 import { Ashore } from "./sea";
 
 export function SignIn() {
-  const [pin, setPin] = useState("");
+  const [passcode, setPasscode] = useState("");
   const [wrong, setWrong] = useState(0);
   const [length, setLength] = useState<number | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
@@ -21,14 +21,14 @@ export function SignIn() {
   const look = useCallback(
     () =>
       ask<Instance>("GET", "/instance").then((i) => {
-        setLength(i.pin?.length ?? null);
-        note("pin-length", i.pin?.length ?? null);
+        setLength(i.passcode?.length ?? null);
+        note("passcode-length", i.passcode?.length ?? null);
       }),
     [],
   );
   useEffect(() => {
     warm();
-    setLength(recall<number | null>("pin-length", null));
+    setLength(recall<number | null>("passcode-length", null));
     look().catch(() => setTrouble("The server is not reached."));
   }, [look]);
   useEffect(() => {
@@ -48,19 +48,19 @@ export function SignIn() {
     setBusy(true);
     setTrouble(null);
     try {
-      await ask("POST", "/auth/pin", {
-        pin: value,
+      await ask("POST", "/auth/passcode", {
+        passcode: value,
         device: { name: deviceName(), kind: installed() ? "pwa" : "web" },
       });
-      await keepPin(value);
+      await keepPasscode(value);
       hop(home(), true);
     } catch (error) {
-      setPin("");
+      setPasscode("");
       setWrong((n) => n + 1);
       setTrouble((error as Error).message);
       if (error instanceof Refused) {
         if (error.retryAfter) setUntil(Date.now() + error.retryAfter * 1000);
-        // The PIN may have been changed on another device, to one that is longer or shorter: until
+        // The passcode may have been changed on another device, to one that is longer or shorter: until
         // that is known, no digit is the last one.
         setLength(null);
         void look().catch(() => {});
@@ -70,12 +70,12 @@ export function SignIn() {
   };
   return (
     <Ashore>
-      <PinSays trouble={wait ? waitWords(wait) : trouble}>Your PIN</PinSays>
-      <PinPad
-        label="Your PIN"
-        value={pin}
+      <PasscodeSays trouble={wait ? waitWords(wait) : trouble}>Your passcode</PasscodeSays>
+      <PasscodePad
+        label="Your passcode"
+        value={passcode}
         change={(value) => {
-          setPin(value);
+          setPasscode(value);
           setTrouble(null);
         }}
         send={(value) => void send(value)}

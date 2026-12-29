@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { decryptJson, encryptJson, type Envelope } from "./crypto";
-import type { PinShape } from "./pin";
+import type { PasscodeShape } from "./passcode";
+import type { StoredPasskey } from "./passkeys";
 import { dataPath } from "./paths";
 import { appSecret } from "./secret";
 
@@ -16,18 +17,20 @@ export interface StoredConfig {
   ownerUserId: string | null;
   /** Random 64-char password of the hidden owner user. Exists only here. */
   ownerPassword: string | null;
-  /** argon2id hash of the pin. Null until the pin step, or after RESET_PIN. */
-  pinHash: string | null;
+  /** argon2id hash of the passcode. Null until the passcode step, or after RESET_PASSCODE. */
+  passcodeHash: string | null;
   /** Digits (and how many) or a phrase, so that the sign-in screen can draw itself. */
-  pinShape: PinShape | null;
-  /** Goes up by one each time a pin is chosen, so that a device can tell its copy is of an older one. */
-  pinVersion: number;
+  passcodeShape: PasscodeShape | null;
+  /** Goes up by one each time a passcode is chosen, so that a device can tell its copy is of an older one. */
+  passcodeVersion: number;
+  /** Another way in beside the passcode, each for the address it was made at. */
+  passkeys: StoredPasskey[];
   setupCompletedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
-type SetupStage = "connect" | "database" | "pin" | "complete";
+type SetupStage = "connect" | "database" | "passcode" | "complete";
 
 /** Config with environment overrides applied. */
 export interface EffectiveConfig extends StoredConfig {
@@ -56,13 +59,28 @@ function emptyConfig(): StoredConfig {
     schemaVerified: false,
     ownerUserId: null,
     ownerPassword: null,
-    pinHash: null,
-    pinShape: null,
-    pinVersion: 0,
+    passcodeHash: null,
+    passcodeShape: null,
+    passcodeVersion: 0,
+    passkeys: [],
     setupCompletedAt: null,
     createdAt: now,
     updatedAt: now,
   };
+}
+
+/** Until 1.1 the passcode was called a PIN, in here too. It is the same six to twelve digits. */
+type Before = { pinHash: string | null; pinShape: PasscodeShape | null; pinVersion: number };
+function renamed(stored: StoredConfig & Partial<Before>): StoredConfig {
+  const { pinHash, pinShape, pinVersion, ...now } = stored;
+  return "passcodeHash" in now || pinHash === undefined
+    ? now
+    : {
+        ...(now as StoredConfig),
+        passcodeHash: pinHash,
+        passcodeShape: pinShape ?? null,
+        passcodeVersion: pinVersion ?? 0,
+      };
 }
 
 interface Cache {
@@ -82,7 +100,10 @@ export function readStoredConfig(): StoredConfig | null {
   const stat = statSync(file);
   if (cache && cache.mtimeMs === stat.mtimeMs && cache.size === stat.size) return cache.stored;
   const envelope = JSON.parse(readFileSync(file, "utf8")) as Envelope;
-  const stored = { ...emptyConfig(), ...decryptJson<StoredConfig>(envelope, appSecret().value) };
+  const stored = {
+    ...emptyConfig(),
+    ...renamed(decryptJson<StoredConfig & Partial<Before>>(envelope, appSecret().value)),
+  };
   cache = { mtimeMs: stat.mtimeMs, size: stat.size, stored };
   return stored;
 }
@@ -113,14 +134,14 @@ function stageOf(
     | "supabaseAnonKey"
     | "supabaseServiceRoleKey"
     | "schemaVerified"
-    | "pinHash"
+    | "passcodeHash"
     | "ownerUserId"
     | "ownerPassword"
   >,
 ): SetupStage {
   if (!c.supabaseUrl || !c.supabaseAnonKey || !c.supabaseServiceRoleKey) return "connect";
   if (!c.schemaVerified) return "database";
-  if (!c.pinHash || !c.ownerUserId || !c.ownerPassword) return "pin";
+  if (!c.passcodeHash || !c.ownerUserId || !c.ownerPassword) return "passcode";
   return "complete";
 }
 
@@ -156,7 +177,7 @@ export interface ReadyConfig extends EffectiveConfig {
   supabaseServiceRoleKey: string;
   ownerUserId: string;
   ownerPassword: string;
-  pinHash: string;
+  passcodeHash: string;
 }
 
 export class NotConfiguredError extends Error {
@@ -172,19 +193,19 @@ export function requireConfig(): ReadyConfig {
   return c as ReadyConfig;
 }
 
-export function resetPinRequested(): boolean {
-  return /^(1|true|yes)$/i.test(process.env.RESET_PIN ?? "");
+export function resetPasscodeRequested(): boolean {
+  return /^(1|true|yes)$/i.test(process.env.RESET_PASSCODE ?? "");
 }
 
 /**
- * RESET_PIN=true recovery: on boot, clear the pin so the app returns to the
- * "Choose a pin" step. Returns true when a pin was cleared.
+ * RESET_PASSCODE=true recovery: on boot, clear the passcode so the app returns to the
+ * "Choose a passcode" step. Returns true when a passcode was cleared.
  */
-export function applyPinReset(): boolean {
-  if (!resetPinRequested()) return false;
+export function applyPasscodeReset(): boolean {
+  if (!resetPasscodeRequested()) return false;
   const stored = readStoredConfig();
-  if (!stored?.pinHash) return false;
-  writeStoredConfig({ ...stored, pinHash: null, pinShape: null });
+  if (!stored?.passcodeHash) return false;
+  writeStoredConfig({ ...stored, passcodeHash: null, passcodeShape: null });
   return true;
 }
 

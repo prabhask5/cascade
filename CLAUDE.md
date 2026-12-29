@@ -1,4 +1,4 @@
-# Cascade Reader
+# Cascade
 
 Read [ARCHITECTURE.md](ARCHITECTURE.md) first, then [docs/development.md](docs/development.md) for commands.
 

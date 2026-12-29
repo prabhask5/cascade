@@ -1,6 +1,6 @@
 // The API as another program meets it: the iPhone app, a Shortcut, a script.
 import type { Changes, ClientSession, Item } from "@cascade/shared/api";
-import { expect, PIN, setUp, test } from "./support/app.ts";
+import { expect, passcode, setUp, test } from "./support/app.ts";
 
 test.skip(
   ({ isMobile, browserName }) => isMobile || browserName !== "chromium",
@@ -11,8 +11,8 @@ test.beforeAll(async ({ request }) => {
   test.setTimeout(150_000);
   await setUp(request);
   session = await (
-    await request.post("/api/v1/auth/pin", {
-      data: { pin: PIN, device: { name: "iPhone app", kind: "client" } },
+    await request.post("/api/v1/auth/passcode", {
+      data: { passcode: passcode, device: { name: "iPhone app", kind: "client" } },
     })
   ).json();
 });
@@ -23,10 +23,10 @@ test("finds the server, and signs in once more with a token that is used once", 
 }) => {
   const instance = await (await request.get("/api/v1/instance")).json();
   expect(instance).toMatchObject({
-    name: "Cascade Reader",
+    name: "Cascade",
     api_version: 1,
     configured: true,
-    pin: { kind: "digits", length: 6 },
+    passcode: { kind: "digits", length: 6 },
   });
   const next = (await (
     await request.post("/api/v1/auth/refresh", { data: { refresh_token: session.refresh_token } })
@@ -134,7 +134,7 @@ test("an API token opens it until it is revoked, and everything can be taken out
   expect((await request.get("/api/v1/table", { headers: mine })).status()).toBe(401);
 });
 
-test("a wrong PIN locks the door for a while, and a page of another site cannot act", async ({
+test("a wrong passcode locks the door for a while, and a page of another site cannot act", async ({
   request,
 }) => {
   const other = await request.post("/api/v1/auth/logout-everywhere", {
@@ -144,8 +144,8 @@ test("a wrong PIN locks the door for a while, and a page of another site cannot 
   let status = 0;
   let after = 0;
   for (let i = 0; i < 7 && status !== 423; i++) {
-    const answer = await request.post("/api/v1/auth/pin", {
-      data: { pin: "000000", device: { name: "x", kind: "client" } },
+    const answer = await request.post("/api/v1/auth/passcode", {
+      data: { passcode: "000000", device: { name: "x", kind: "client" } },
     });
     status = answer.status();
     after = (await answer.json()).error.retry_after_seconds ?? 0;

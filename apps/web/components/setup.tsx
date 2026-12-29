@@ -1,5 +1,5 @@
 "use client";
-// Setup: connect Supabase, choose a PIN, choose what you like. The work is shown as sheets of
+// Setup: connect Supabase, choose a passcode, choose what you like. The work is shown as sheets of
 // paper laid one on another, and the boat climbs with them.
 import type {
   ApiErrorBody,
@@ -14,12 +14,12 @@ import { hop } from "@/lib/client/hop";
 import { ask, call, forgetSession } from "@/lib/client/api";
 import { deviceName, home, installed } from "@/lib/client/device";
 import { forgetDevice } from "@/lib/client/app";
-import { keepPin } from "@/lib/client/keep-pin";
+import { keepPasscode } from "@/lib/client/keep-passcode";
 import { EASE, move, still } from "@/lib/motion";
 import { type Layer, Layers } from "./layers";
 import { Manual } from "./manual";
 import { Edge, Icon, Round } from "./paper";
-import { PinPad, PinSays } from "./pin-pad";
+import { PasscodePad, PasscodeSays } from "./pad";
 import { Ashore } from "./sea";
 
 type Fields = {
@@ -120,9 +120,9 @@ export function Setup() {
   if (!state)
     return (
       <Ashore aria-busy={!trouble}>
-        <PinSays trouble={trouble && `Setup can’t start. ${trouble}`}>
+        <PasscodeSays trouble={trouble && `Setup can’t start. ${trouble}`}>
           Looking for the server
-        </PinSays>
+        </PasscodeSays>
         {trouble && <Go onClick={() => void look()}>Try again</Go>}
       </Ashore>
     );
@@ -166,12 +166,12 @@ export function Setup() {
         </Go>
       </Page>
     );
-  if (state.stage === "pin")
+  if (state.stage === "passcode")
     return (
-      <ChoosePin
-        reset={state.pin_reset}
-        back={state.pin_reset ? null : () => setAt("connect")}
-        done={() => (state.pin_reset ? finish() : void look())}
+      <ChoosePasscode
+        reset={state.passcode_reset}
+        back={state.passcode_reset ? null : () => setAt("connect")}
+        done={() => (state.passcode_reset ? finish() : void look())}
       />
     );
   if (at === "done") return <Done state={state} asks={asks} />;
@@ -229,7 +229,7 @@ function Welcome({ state, go }: { state: SetupState; go: () => void }) {
         <h2>Good things to read and hear, all here before you go underground.</h2>
         <p>
           Setup takes about two minutes. You need the address of your Supabase and its two keys;
-          then you choose a PIN, and what you like.
+          then you choose a passcode, and what you like.
         </p>
         <SecretNote state={state} />
         <Go onClick={go}>Get started</Go>
@@ -251,15 +251,15 @@ function Done({ state, asks }: { state: SetupState; asks: boolean }) {
     <Page
       art="f-feed1"
       colour="pis"
-      step={state.reset_pin_env ? "Your new PIN is set" : "That is all"}
-      title={state.reset_pin_env ? "One thing is left" : "The table is set"}
+      step={state.reset_passcode_env ? "Your new passcode is set" : "That is all"}
+      title={state.reset_passcode_env ? "One thing is left" : "The table is set"}
       sheet={140}
     >
       <ul className="notes">
-        {state.reset_pin_env && (
+        {state.reset_passcode_env && (
           <li data-first>
-            <strong>Take RESET_PIN away</strong>
-            It is still set on your server. The next start would take your PIN away again.
+            <strong>Take RESET_PASSCODE away</strong>
+            It is still set on your server. The next start would take your passcode away again.
           </li>
         )}
         <li>
@@ -349,7 +349,7 @@ function Go({
   ...rest
 }: { back?: (() => void) | null; busy?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <div className="setup-go pin-go">
+    <div className="setup-go passcode-go">
       {back && (
         <Round label="Back" size={56} bg="var(--sheet)" disabled={busy} onClick={back}>
           <Icon name="back" />
@@ -522,7 +522,7 @@ function Connect({
   );
 }
 
-function ChoosePin({
+function ChoosePasscode({
   reset,
   back,
   done,
@@ -532,14 +532,14 @@ function ChoosePin({
   done: () => void;
 }) {
   const [first, setFirst] = useState<string | null>(null);
-  const [pin, setPin] = useState("");
+  const [passcode, setPasscode] = useState("");
   const [trouble, setTrouble] = useState<string | null>(null);
   const [wrong, setWrong] = useState(0);
   const [busy, setBusy] = useState(false);
   const again = first !== null;
   const start = (said: string | null) => {
     setFirst(null);
-    setPin("");
+    setPasscode("");
     setTrouble(said);
     if (said) setWrong((n) => n + 1);
   };
@@ -547,22 +547,22 @@ function ChoosePin({
     if (busy) return;
     if (!again) {
       setFirst(value);
-      setPin("");
+      setPasscode("");
       return setTrouble(null);
     }
     if (value !== first) return start("Those didn’t match. Start again.");
     setBusy(true);
     try {
-      await ask("POST", "/setup/pin", { pin: value, confirm: value });
-      await ask("POST", "/auth/pin", {
-        pin: value,
+      await ask("POST", "/setup/passcode", { passcode: value, confirm: value });
+      await ask("POST", "/auth/passcode", {
+        passcode: value,
         device: { name: deviceName(), kind: installed() ? "pwa" : "web" },
       });
       forgetSession();
       // Another server may have been here before. After a reset it is the same one, and what was
       // read on this device and not sent yet is still wanted.
       if (!reset) await forgetDevice();
-      await keepPin(value);
+      await keepPasscode(value);
       done();
     } catch (error) {
       start((error as Error).message);
@@ -573,18 +573,18 @@ function ChoosePin({
     <Page
       art="b-scp"
       colour="aqua"
-      step={reset ? "Your PIN was taken away" : "Step 2 of 3"}
-      title={again ? "Enter it again" : reset ? "Choose a new PIN" : "Choose a PIN"}
+      step={reset ? "Your passcode was taken away" : "Step 2 of 3"}
+      title={again ? "Enter it again" : reset ? "Choose a new passcode" : "Choose a passcode"}
       sheet={130}
     >
-      <PinSays trouble={trouble}>
+      <PasscodeSays trouble={trouble}>
         {again ? "Just to be sure." : "6 to 12 digits. It opens Cascade on every device."}
-      </PinSays>
-      <PinPad
-        label={again ? "The same PIN again" : "New PIN"}
-        value={pin}
+      </PasscodeSays>
+      <PasscodePad
+        label={again ? "The same passcode again" : "New passcode"}
+        value={passcode}
         change={(value) => {
-          setPin(value);
+          setPasscode(value);
           setTrouble(null);
         }}
         send={(value) => void send(value)}
@@ -594,10 +594,10 @@ function ChoosePin({
       <Go
         back={again ? () => start(null) : back}
         busy={busy}
-        disabled={pin.length < 6}
-        onClick={() => void send(pin)}
+        disabled={passcode.length < 6}
+        onClick={() => void send(passcode)}
       >
-        {again ? "Set the PIN" : "Continue"}
+        {again ? "Set the passcode" : "Continue"}
       </Go>
     </Page>
   );
@@ -709,7 +709,7 @@ function Choose({ done }: { done: () => void }) {
     <Page
       art="f-feed1"
       colour="pis"
-      step="Step 3 of 3, after your PIN"
+      step="Step 3 of 3, after your passcode"
       title="What do you like?"
       sheet={140}
     >

@@ -1,4 +1,4 @@
-// The PIN: large keys in reach of the thumb, and with a keyboard you just type (digits, Backspace,
+// The passcode: large keys in reach of the thumb, and with a keyboard you just type (digits, Backspace,
 // Enter). There is no field at all: a browser would fill one with a password it knows, and offer
 // to keep what is typed in it.
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -7,7 +7,7 @@ import { move } from "@/lib/motion";
 const LEAST = 6;
 const MOST = 12;
 
-export function PinPad({
+export function PasscodePad({
   label,
   value,
   change,
@@ -87,7 +87,7 @@ export function PinPad({
 
   const count = Math.max(length ?? LEAST, value.length);
   return (
-    <div className="pin" data-ready={ready || undefined} ref={box}>
+    <div className="passcode" data-ready={ready || undefined} ref={box}>
       <div
         className="dots"
         ref={dots}
@@ -122,13 +122,19 @@ export function PinPad({
   );
 }
 
-/** How long until another PIN is taken. */
+/** How long until another passcode is taken. */
 export const waitWords = (seconds: number): string =>
   `Too many tries. Again in ${seconds > 90 ? `${Math.ceil(seconds / 60)} minutes` : `${seconds} ${seconds === 1 ? "second" : "seconds"}`}.`;
 
 /** The line above the pad: what is asked for, or what was wrong with the last one. */
-export const PinSays = ({ trouble, children }: { trouble: string | null; children: ReactNode }) => (
-  <p className="pin-says" role="alert" data-trouble={trouble ? "" : undefined}>
+export const PasscodeSays = ({
+  trouble,
+  children,
+}: {
+  trouble: string | null;
+  children: ReactNode;
+}) => (
+  <p className="passcode-says" role="alert" data-trouble={trouble ? "" : undefined}>
     {trouble ?? children}
   </p>
 );
