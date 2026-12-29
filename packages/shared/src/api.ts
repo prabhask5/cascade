@@ -265,8 +265,6 @@ export const instanceSchema = z.object({
   configured: z.boolean(),
   stage: setupStateSchema.shape.stage,
   passcode: passcodeShape.nullable(),
-  supabase_url: z.string().nullable(),
-  anon_key: z.string().nullable(),
   limits: z.object({
     notes_per_request: z.number().int(),
     rows_per_pull: z.number().int(),

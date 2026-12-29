@@ -40,9 +40,6 @@ export const world = {
   /** So many times as fast: a journey that is gone through only to get somewhere. */
   hurry: 1,
 };
-const asNew = { ...world };
-export const reset = (): void =>
-  void Object.assign(world, asNew, { setup: {}, connection: {}, arrives: {} });
 
 const setupState = (): SetupState => ({
   stage: "complete",

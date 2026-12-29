@@ -37,19 +37,27 @@ Tables are updated when the container starts, if you gave it a way in. If you di
 
 - `config.json` and `secret` in `/data`: your keys, encrypted, and what opens them. Without `sessions.json` every browser signs in once more; the rest of `/data` can be fetched again.
 - Your Supabase's database, as you already do.
-- **Sources → In and out** gives one file with everything you have read, kept and heard, which can be imported into another Cascade.
+- **Settings → Bring in and take out** gives one file with everything you have read, kept and heard, which can be imported into another Cascade.
 
 ## A forgotten passcode
 
-Set `RESET_PASSCODE=true`, restart, open the app and choose another. Then take the variable away and restart. Nothing you have read is touched.
+Start the container once with `RESET_PASSCODE=1`, open the app and choose another. Then take the variable away and restart. Nothing you have read is touched. A passkey, if you have one, goes on working all the while.
+
+## Wrong passcodes
+
+After five wrong ones the server waits 30 seconds, then twice as long each time, up to an hour, and a restart does not forget it. Everybody's tries count together, because the page can be reached by anybody. A passkey, and a device that is signed in, go on working meanwhile.
+
+## Passkeys
+
+Settings, Passcode adds one: Face ID, Touch ID or a security key then opens Cascade too. A passkey belongs to one address, so it is offered only where it was made. The passcode always works as well.
 
 ## The lock
 
-Sources, Lock asks for the passcode again when Cascade was out of sight for as long as you choose. It is off until you switch it on, and then it is on for every device. The device checks the passcode itself, so it opens with no signal. It keeps other people's eyes off the app; what is kept on the device is not encrypted by it.
+Settings, Lock asks for the passcode again when Cascade was out of sight for as long as you choose under Passcode: at once, or after 1 minute, 5 minutes or 1 hour. It is off until you switch it on, and then it is on for every device. The device checks the passcode itself, so it opens with no signal, and a passkey opens it too. It keeps other people's eyes off the app; what is kept on the device is not encrypted by it.
 
 ## The connection
 
-Sources, Connection shows what goes over the connection as it happens: between your device and the server, and between the server and Supabase. How long answers take, what failed and whether it was well again, whether changes are told live, what still waits to be sent, and whether every device knows of the last change. It says where everything is kept and whether the tables are the newest, and tries the connection when you ask. "Copy a report" puts all of it on the clipboard, with no keys in it, for whoever helps you. If your Supabase has no way in for Cascade to update its tables, the SQL to paste is there after an update.
+Settings, Connection says in one sentence whether all is well, or what is not. Under it is what goes over the connection as it happens, between your device and the server, and between the server and Supabase: how long answers take, whether changes are told live, what waits to be sent, and a tape of what went over. _Test it_ goes through all that setup looked at, _Update the tables_ does so, and _Copy a report_ puts all of it on the clipboard, with no keys in it, for whoever helps you. If Cascade has no way in to update its tables by itself, the SQL to paste is there after an update.
 
 ## Taking it away
 

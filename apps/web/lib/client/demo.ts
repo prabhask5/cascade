@@ -276,7 +276,7 @@ export interface Begin {
   sources?: Source[];
 }
 /** What the pretend server says to the app itself. A scene of the guide changes it. */
-export const table = {
+const table = {
   deals: "well" as "well" | "nothing" | "no answer",
   /** How a text that is not on the device comes. */
   text: "slowly" as "slowly" | "never" | "not here",
@@ -285,7 +285,6 @@ export const table = {
   /** What the app begins with comes now. */
   come: () => {},
 };
-export const DEMO_SOURCES = (): Source[] => SOURCES;
 
 export function demoApp(begin: Begin = {}): App {
   Object.assign(table, {

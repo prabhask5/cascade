@@ -19,7 +19,7 @@ One rule decides most of the rest: **the screen never waits for the network.** W
 |                          |                                                                                     |
 | ------------------------ | ----------------------------------------------------------------------------------- |
 | `apps/web/app/api/v1`    | The routes. Thin: they check the request and call `lib/server`.                     |
-| `apps/web/lib/server`    | Setup, passcode, sources, the library, episodes, pictures, the clock of jobs.            |
+| `apps/web/lib/server`    | Setup, passcode, sources, the library, episodes, pictures, the clock of jobs.       |
 | `apps/web/lib/client`    | The app's controller, downloads, the player, history, movements.                    |
 | `apps/web/components`    | The screens.                                                                        |
 | `apps/web/sw`, `workers` | The service worker, and the worker that saves episodes.                             |
@@ -37,13 +37,15 @@ A story is in one state: `table`, `open`, `later`, `finished` or `removed`. The 
 
 Every synced row takes its `seq` from one sequence on each write. Writers take a lock until they commit, so a row can never appear with a number lower than one already given out; a device pulls "everything after my last number" and misses nothing.
 
-What the owner does becomes a **note**: an id, a time, a kind. The device applies it to its own copy at once and keeps it in an outbox. The server applies each id once, and the time in it settles what two devices did apart. The device keeps the server's last word and its own notes separately, so a pull never undoes, even for a moment, something it has not sent yet.
+What the owner does becomes a **note**: an id, a time, a kind. The device applies it to its own copy at once and keeps it in an outbox. The server applies each id once, and the time in it settles what two devices did apart. The device keeps the server's last word and its own notes separately, so a pull never undoes, even for a moment, something it has not sent yet. A note that the server refuses is kept as well, until its owner has tried it again or let it go.
+
+What fails is tried again after 1 second, then 2, 4 and so on up to 30, and at once when the signal is back or the app is opened. What another device did is shown in its place with a line of light around it (`lib/client/news.ts`, `packages/local/src/elsewhere.ts`): nothing that is being read is moved for it.
 
 The rules exist twice, in SQL (`cr_apply_note`) and in TypeScript (`rules.ts`). `tests/db/rules.test.ts` runs both over the same random notes and compares every row.
 
 ## No signal
 
-- **The app** is kept by the service worker: its page, scripts, fonts and icons. It never answers for the API and never touches audio. A new edition is fetched beside the one in use and waits. An app that is just being opened, and that nobody has touched, takes it by itself; one in use says so at the bottom, with _Reload_ (`lib/client/edition.ts`).
+- **The app** is kept by the service worker: its page, scripts, fonts and icons. It never answers for the API and never touches audio. A new version is fetched beside the one in use and waits. It is said at the bottom, with _Reload_, and never comes in by itself (`lib/client/edition.ts`). Every answer of the server names its build, so an app that is open the whole time hears of a new one with the next answer.
 - **Stories** are in IndexedDB: rows, texts and notes. Pictures and art are in a cache of their own.
 - **Episodes** are written in 1 MB pieces to the origin private file system by a worker, then joined, and played from an address in memory. That is what lets iOS play them from the lock screen with no connection. A download that is cut off goes on where it stopped.
 
@@ -53,9 +55,11 @@ One clock (`jobs.ts`) checks feeds every twenty minutes, keeps the reserve full 
 
 ## Getting in
 
-There is one owner and one passcode of 6 to 12 digits, hashed with argon2id, with waits that grow after wrong ones. Behind it is one Supabase user whose password only the server knows. A browser has a key in an HttpOnly cookie that stays the same while it is signed in, and the page holds an access token in memory; a client is given both tokens. The refresh token behind a browser's key stays on the server, in `/data/sessions.json`: the auth server (GoTrue v2.198.0) ends a whole session when it is shown a token that is two behind, which a phone that lost two answers would do. Only the auth server's own word that a session is over signs anybody out; a limit it has reached, or a gateway that answers for it, does not. Row level security is on for every table, and the API acts as the owner, not as the service role, wherever it can. Keys are in `/data/config.json`; it and the sessions are encrypted with AES-GCM.
+There is one owner and one passcode of 6 to 12 digits, hashed with argon2id. After five wrong ones everybody waits, 30 seconds and then twice as long each time, up to an hour; the count is kept in `/data`, so a restart does not forget it (`lib/server/passcode.ts`). Passkeys are optional and open the same session. They are checked on the server with SimpleWebAuthn (`lib/server/passkeys.ts`), each for the address it was made at. Behind it is one Supabase user whose password only the server knows. A browser has a key in an HttpOnly cookie that stays the same while it is signed in, and the page holds an access token in memory; a client is given both tokens. The refresh token behind a browser's key stays on the server, in `/data/sessions.json`: the auth server (GoTrue v2.198.0) ends a whole session when it is shown a token that is two behind, which a phone that lost two answers would do. Only the auth server's own word that a session is over signs anybody out; a limit it has reached, or a gateway that answers for it, does not. Row level security is on for every table, and the API acts as the owner, not as the service role, wherever it can. Keys are in `/data/config.json`; it and the sessions are encrypted with AES-GCM.
 
-The lock (`lib/client/lock.ts`, `components/lock.tsx`) is each device's own. When a passcode is right the device makes an argon2id verifier of it, in a worker, and keeps that; a script before the first paint decides whether the page may be seen. `passcode_version` tells a device that the passcode was changed elsewhere: with signal the server is asked and a new verifier is made, and without it the old passcode still opens the device.
+The lock (`lib/client/lock.ts`, `components/lock.tsx`) is each device's own. When a passcode is right the device makes an argon2id verifier of it, in a worker, and keeps that; a script before the first paint decides whether the page may be seen. `passcode_version` tells a device that the passcode was changed elsewhere: with signal the server is asked and a new verifier is made, and without it the old passcode still opens the device. A passkey opens the lock too, checked by the device alone.
+
+Signing out with no signal empties the device at once. What is left is a mark that nobody is signed in here, which the page looks at before anything else, and the server is told when there is signal (`lib/client/left.ts`).
 
 ## Hearing of changes
 
@@ -65,7 +69,7 @@ An API token never opens what would let whoever finds it get further: `authentic
 
 ## The connection
 
-Both sides count what passes, in memory and nowhere else. The device counts in the one function that asks the server (`lib/client/watch.ts`), and the server in the `fetch` its Supabase clients use (`lib/server/watch.ts`). `/connection` gives the server's side, and asks Supabase once to find out how it is now. The page asks every three seconds, only while it is on the screen.
+Both sides count what passes, in memory and nowhere else. The device counts in the one function that asks the server (`lib/client/watch.ts`), and the server in the `fetch` its Supabase clients use (`lib/server/watch.ts`). `/connection` gives the server's side, and asks Supabase once to find out how it is now. The page asks every three seconds, only while it is on the screen, and says in one sentence what all of it comes to (`components/settings/connection.tsx`).
 
 ## What unfolds
 
@@ -75,11 +79,13 @@ A card grows into the page of its story, and the bar at the bottom unfolds into 
 
 `/demo` is a switch, and the switch is a cookie. While it is there `/demo` is the app itself, and every other page leads to its like under `/demo` (`proxy.ts`). The page asks the server for nothing: `demo-server.ts` stands in for it, `demo.ts` has the stories and episodes, and what the app would remember is kept in memory. So the owner can open it in a browser that is signed in, and nothing of theirs is shown, changed or signed out.
 
-The guide at its edge (`demo-scenes.ts`) plays every screen, state and movement, those of setup and the ones nobody hopes to see included, by pressing the app's own buttons. A test plays all of them to their end. Each of them starts the app anew, which is right for looking at one thing.
-
-The journeys (`demo-journeys.ts`) are for looking at all of it: setup, a morning, the subway, the way home. Within one the app goes on as it would for its owner. `demo-tour.ts` plays them, and says what comes next before it comes. `demo-hand.ts` is the hand: it goes to a button on the screen and presses it, pulls, pushes and types, through the events a finger makes, and notes when something else lay over what it wanted. Everything runs by a clock that a touch stops, with the app's own movements. A step back goes through what came before it, quickly and behind a sheet of paper. Tests hold that every scene is in a journey, and that each comes to its end with nothing amiss.
-
 Whatever a page is made of (scripts, letters, icons, workers) is served under `/demo` too. A sign-in page of the owner's proxy can then stand in front of everything but `/demo` and `/api`. The service worker notices when that sign-in has run out, and lets the next opening go out to it; until then the app opens from the device and syncs through the API.
+
+## Opening, and what is not there
+
+The film as the app is started is drawn on a canvas by a worker (`workers/opening.worker.ts`), from the time alone. A script before the page's own begins it, so that nothing waits for it and it holds nothing up. While the whole app is not ready after that, a boat goes by (`public/demo/pictures/way.svg`); then the shape of the page that comes.
+
+Every page has a wall around it (`components/keeps.tsx`). One that breaks is replaced by a picture and a way out, and the rest of the app goes on. An address of nothing has a page of the same kind.
 
 ## Paper and movement
 

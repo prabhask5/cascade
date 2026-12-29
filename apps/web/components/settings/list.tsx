@@ -20,7 +20,7 @@ const AFTER: Record<number, string> = {
 };
 
 /** What the phone does by itself: a choice that is the same is no choice of its own. */
-export function flipNight(app: App): void {
+function flipNight(app: App): void {
   const system = matchMedia("(prefers-color-scheme: dark)").matches;
   const night = !isNight(app.store.snapshot.settings.theme);
   app.settings({ theme: night === system ? "system" : night ? "night" : "day" });

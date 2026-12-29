@@ -129,8 +129,6 @@ export function Copies({ name, children }: { name: string; children: string }) {
 // ── a list that only the server knows ──────────────────────────────────────
 type What = "devices" | "tokens" | "passkeys";
 const known = new Map<What, unknown[]>();
-/** Another owner may sign in here. */
-export const forgetLists = (): void => known.clear();
 
 /**
  * What the server has, read as the page opens. What was read a moment ago is there at once; before
