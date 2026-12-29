@@ -19,6 +19,7 @@ import { place } from "@/lib/client/place";
 import { signOutEverywhere, signOutHere } from "@/lib/client/sign-out";
 import { checkVerifier, warm } from "@/lib/client/verifier";
 import { close } from "@/lib/client/go";
+import { dayInWords, whenInWords } from "@/lib/client/words";
 import { VERSION } from "@/lib/version";
 import { Choosing, type NotNow, type Refusal } from "../choosing";
 import { NOT_THAT } from "../pad";
@@ -26,7 +27,7 @@ import { Icon } from "../paper";
 import type { Refused as Kept } from "@cascade/local";
 import { decide } from "@cascade/local/elsewhere";
 import { setLock } from "./lock-setting";
-import { Copies, dayInWords, Row, ServerList, SetPage, useServerList, whenInWords } from "./parts";
+import { Copies, Row, ServerList, SetPage, useServerList } from "./parts";
 
 const AWAY = "Your server knows them, and it can’t be reached just now.";
 /** Keeps the place of what is said, so that nothing moves when it comes. */

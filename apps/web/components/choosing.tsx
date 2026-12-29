@@ -1,9 +1,10 @@
 // Choosing a passcode, on the keys it is then asked for with: a new one, and that one once more; and
 // before them, where there is one already, the one it is now.
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { tooMany } from "@/lib/client/words";
 import { EASE, move, over } from "@/lib/motion";
 import "./code.css";
-import { Dots, FULL_MS, Keys, keysTyped, shake, tooMany, wait } from "./pad";
+import { Dots, FULL_MS, Keys, keysTyped, shake, wait } from "./pad";
 
 export type Ask = "now" | "fresh" | "again";
 /** What is not right, and what is asked again because of it. */

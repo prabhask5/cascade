@@ -1,6 +1,6 @@
 // The lock of the app: when the device is locked, and how it counts wrong passcodes.
 import vm from "node:vm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   countFailure,
   isLocked,
@@ -100,6 +100,24 @@ describe("when the app is locked", () => {
       });
       expect(dataset).toEqual({});
     }
+  });
+
+  it("a device that signed out with no signal opens nothing, whatever its cookie would", () => {
+    store.set("cr-left", "true");
+    const replace = vi.fn();
+    const run = (pathname: string) =>
+      vm.runInNewContext(LOCK_SCRIPT, {
+        localStorage,
+        document: { documentElement: { dataset: {} } },
+        location: { pathname, replace },
+        Date,
+        JSON,
+        Number,
+      });
+    run("/signin");
+    expect(replace).not.toHaveBeenCalled();
+    run("/");
+    expect(replace).toHaveBeenCalledWith("/signin?left");
   });
 
   it("the script leaves a page alone when there is nothing to read, or nothing readable", () => {

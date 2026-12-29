@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { canHavePasskeys } from "@/lib/client/passkey";
+import { tooMany } from "@/lib/client/words";
 import { move, over } from "@/lib/motion";
 import "./code.css";
 import { Icon } from "./paper";
@@ -33,14 +34,6 @@ export const shake = (el: Element | null): Promise<void> =>
       { duration: 420, easing: "linear", calm: [{ opacity: 0.4 }, { opacity: 1 }] },
     ),
   );
-
-/** How long to wait: to the second for as long as somebody would stay for it. */
-export function waitWords(ms: number): string {
-  const seconds = Math.max(1, Math.ceil(ms / 1000));
-  if (seconds < 60) return seconds === 1 ? "a second" : `${seconds} seconds`;
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} minutes`;
-}
-export const tooMany = (ms: number): string => `Too many tries. Again in ${waitWords(ms)}.`;
 
 /** What a keyboard types while a pad is on show: the digits, and what takes one back. */
 export function keysTyped(press: (key: string) => void): () => void {

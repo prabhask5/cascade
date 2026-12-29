@@ -1,6 +1,7 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { readStoredConfig, updateStoredConfig } from "@web/lib/server/config";
 import { decryptJson, DecryptError, encryptJson } from "@web/lib/server/crypto";
 import {
   BASE_LOCK_MS,
@@ -31,6 +32,30 @@ describe("the saved configuration", () => {
     expect(decryptJson(sealed, "a".repeat(32))).toEqual({ key: "service" });
     expect(() => decryptJson(sealed, "b".repeat(32))).toThrow(DecryptError);
   });
+});
+
+it("what was the PIN is the passcode, and opens the same server", async () => {
+  process.env.APP_SECRET = "s".repeat(32);
+  const pinHash = await hashPasscode("246810");
+  const before = {
+    setupCompletedAt: "2026-12-20T00:00:00Z",
+    pinHash,
+    pinShape: { kind: "digits", length: 6 },
+    pinVersion: 3,
+  };
+  writeFileSync(path.join(dir, "config.json"), JSON.stringify(encryptJson(before, "s".repeat(32))));
+  const now = readStoredConfig();
+  expect(now).toMatchObject({
+    setupCompletedAt: before.setupCompletedAt,
+    passcodeHash: pinHash,
+    passcodeShape: before.pinShape,
+    passcodeVersion: 3,
+    passkeys: [],
+  });
+  // Written once more, it is under its new names alone.
+  updateStoredConfig({ schemaVerified: true });
+  expect(Object.keys(readStoredConfig() ?? {}).filter((k) => k.startsWith("pin"))).toEqual([]);
+  expect(await verifyPasscode(readStoredConfig()?.passcodeHash ?? "", "246810")).toBe(true);
 });
 
 describe("the passcode", () => {

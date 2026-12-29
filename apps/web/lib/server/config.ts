@@ -69,7 +69,7 @@ function emptyConfig(): StoredConfig {
   };
 }
 
-/** Until 1.1 the passcode was called a PIN, in here too. It is the same six to twelve digits. */
+/** Before 1.0 the passcode was called a PIN, in here too. It is the same six to twelve digits. */
 type Before = { pinHash: string | null; pinShape: PasscodeShape | null; pinVersion: number };
 function renamed(stored: StoredConfig & Partial<Before>): StoredConfig {
   const { pinHash, pinShape, pinVersion, ...now } = stored;

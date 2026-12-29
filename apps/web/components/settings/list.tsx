@@ -1,11 +1,12 @@
 // Settings: one list, and a page of its own for what needs more than a switch.
-import type { ApiToken, Device, Source } from "@cascade/shared/api";
+import type { ApiToken, Device } from "@cascade/shared/api";
 import { useEffect, useState } from "react";
 import type { App } from "@/lib/client/app";
 import { enterDemo } from "@/lib/client/demo-switch";
 import { useApp, useStore } from "@/lib/client/go";
 import { place } from "@/lib/client/place";
 import { isNight } from "@/lib/client/theme";
+import { devicesInWords, sourcesInWords } from "@/lib/client/words";
 import { VERSION } from "@/lib/version";
 import { heldInWords, useHeld } from "./here";
 import { setLock } from "./lock-setting";
@@ -17,28 +18,6 @@ const AFTER: Record<number, string> = {
   300: "after five minutes away",
   3600: "after an hour away",
 };
-
-/** "Wikipedia, SCP, tales and 2 feeds": what is switched on. */
-export function sourcesInWords(sources: readonly Source[]): string {
-  const on = sources.filter((s) => s.enabled && !s.removed);
-  const feeds = on.filter((s) => s.kind === "feed").length;
-  const all = [
-    on.some((s) => s.kind.startsWith("wiki")) && "Wikipedia",
-    on.some((s) => s.kind === "scp-page") && "SCP",
-    on.some((s) => s.kind.startsWith("scp") && s.kind !== "scp-page") && "tales",
-    feeds && `${feeds} ${feeds === 1 ? "feed" : "feeds"}`,
-  ].filter((name): name is string => Boolean(name));
-  if (!all.length) return "Nothing is switched on";
-  const words = all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all.at(-1)}` : all[0];
-  return (words as string).replace(/^./, (c) => c.toUpperCase());
-}
-/** "This one and 2 others". */
-export function devicesInWords(devices: readonly Device[]): string {
-  const others = devices.filter((device) => !device.current).length;
-  return others
-    ? `This one and ${others === 1 ? "one other" : `${others} others`}`
-    : "Only this one";
-}
 
 /** What the phone does by itself: a choice that is the same is no choice of its own. */
 export function flipNight(app: App): void {

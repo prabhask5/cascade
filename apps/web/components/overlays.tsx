@@ -21,13 +21,11 @@ export function Messages() {
   // The box about the signal folds up into the sign. Until it does there is no sign.
   const [folding, setFolding] = useState(false);
   useEffect(() => {
-    const id = setTimeout(
-      () =>
-        void again(() => import("@/lib/client/messages")).then(
-          (m) => m.wantsHome() && app.tell((w) => w.home()),
-        ),
-      6000,
-    );
+    const id = setTimeout(() => {
+      void again(() => import("@/lib/client/messages")).then((m) => {
+        if (m.wantsHome()) void app.tell((w) => w.home());
+      });
+    }, 6000);
     return () => clearTimeout(id);
   }, [app]);
   const sign = signal ? "" : `No signal${waiting ? `, ${waiting} waiting` : ""}`;

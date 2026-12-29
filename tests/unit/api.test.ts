@@ -43,6 +43,8 @@ describe("the description of the API", () => {
       "GET /openapi.json",
       "GET /setup/state",
       "POST /auth/passcode",
+      "POST /auth/passkey",
+      "POST /auth/passkey/options",
       "POST /auth/refresh",
     ]);
   });
@@ -67,8 +69,15 @@ describe("the configuration", () => {
         [...read(`apps/web/${f}`).matchAll(/process\.env\.([A-Z_]+)/g)].map((m) => m[1] as string),
       ),
     );
-    // Next's own, and the hooks only the tests use.
-    for (const known of ["NODE_ENV", "NEXT_RUNTIME", "CASCADE_TEST_INTERNET", "CASCADE_NO_JOBS"])
+    // Next's own, what the build writes in, and the hooks only the tests use.
+    for (const known of [
+      "NODE_ENV",
+      "NEXT_RUNTIME",
+      "CASCADE_BUILD",
+      "CASCADE_VERSION",
+      "CASCADE_TEST_INTERNET",
+      "CASCADE_NO_JOBS",
+    ])
       found.delete(known);
     expect([...found].filter((n) => !names.has(n))).toEqual([]);
   });

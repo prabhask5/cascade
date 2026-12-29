@@ -2,7 +2,16 @@
 // the network does in the middle of it.
 import { listen } from "@cascade/local/realtime";
 import { IDBFactory } from "fake-indexeddb";
-import { backoff, type NewNote, Store, Sync, type Transport, TransportError } from "@cascade/local";
+import {
+  backoff,
+  type NewNote,
+  type Refused,
+  Store,
+  Sync,
+  type Transport,
+  TransportError,
+} from "@cascade/local";
+import { decide, type Elsewhere, elsewhere } from "@cascade/local/elsewhere";
 import type { Changes, Item, Note, NoteResult } from "@cascade/shared/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { item } from "../support/items.ts";
@@ -186,6 +195,52 @@ describe("on the device", () => {
     expect(server.items.get(a.id)?.state).toBe("finished");
   });
 
+  it("what was refused is kept with the reason, until it is tried again or let go", async () => {
+    const [a, b] = [item(), item()];
+    const onRefused = vi.fn();
+    const store = new Store({ factory, onRefused });
+    await store.open();
+    void store.act({ kind: "done", item: a.id });
+    void store.act({ kind: "remove", item: b.id });
+    // Where one is in a text is said again by itself: nobody has to decide about it.
+    void store.act({ kind: "place", item: b.id, place: 0.5 });
+    await sync(store).kick();
+    expect(onRefused).toHaveBeenCalledOnce();
+    expect(store.snapshot.refused.map((r) => [r.note.kind, r.why])).toEqual([
+      ["done", "There is no such item"],
+      ["remove", "There is no such item"],
+    ]);
+    await store.settled();
+    const later = await opened();
+    expect(later.snapshot.refused).toHaveLength(2);
+    server.put(a);
+    await sync(later).kick();
+    const [first, second] = later.snapshot.refused as [Refused, Refused];
+    await decide(later, first, true);
+    await decide(later, second, false);
+    await sync(later).kick();
+    expect(server.items.get(a.id)?.state).toBe("finished");
+    expect((await opened()).snapshot).toMatchObject({ refused: [], waiting: 0 });
+  });
+
+  it("tells what was done on another device from what was done here", async () => {
+    const [a, b, c] = [item(), item(), item()];
+    server.put(a, b);
+    const news: (Elsewhere | null)[] = [];
+    const store = new Store({ factory, onPage: (...all) => void news.push(elsewhere(...all)) });
+    await store.open();
+    await sync(store).kick();
+    // The first copy is no news at all.
+    expect(news).toEqual([]);
+    void store.act({ kind: "done", item: a.id });
+    await sync(store).kick();
+    server.put({ ...b, state: "later", kept: true }, c);
+    await sync(store).kick();
+    expect(news.filter(Boolean)).toEqual([
+      { items: [b.id], come: [c.id], listens: [], sources: [] },
+    ]);
+  });
+
   it("another database behind the same address is taken afresh, after what is waiting was sent", async () => {
     const [a, b] = [item(), item({ title: "New one" })];
     server.put(a);
@@ -217,7 +272,7 @@ describe("on the device", () => {
 });
 
 it("tries again later, and later still", () =>
-  expect([1, 2, 3, 30].map(backoff)).toEqual([1000, 2000, 4000, 300_000]));
+  expect([1, 2, 3, 5, 6, 30].map(backoff)).toEqual([1000, 2000, 4000, 16_000, 30_000, 30_000]));
 
 it("a session that is over is said, not tried again for ever", async () => {
   const store = await opened();
