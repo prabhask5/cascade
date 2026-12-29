@@ -1,14 +1,11 @@
 /* The passcode: the page it opens the app with, and the keys it is chosen on. */
 .code {
-  position: fixed;
+  position: absolute;
   inset: 0;
   overflow: hidden;
   background: var(--ground);
   display: flex;
   flex-direction: column;
-}
-.lock .code {
-  position: absolute;
 }
 .code-pad {
   flex: none;

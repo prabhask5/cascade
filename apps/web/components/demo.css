@@ -1,6 +1,6 @@
 /* The demo's own: what says that it is one, and leads out of it. */
 .demo-stage {
-  position: fixed;
+  position: absolute;
   inset: 0;
 }
 .demo-sign {

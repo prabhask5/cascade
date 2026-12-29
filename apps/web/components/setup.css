@@ -1,6 +1,6 @@
 /* Setting up: three pages, and the one that offers a passkey. */
 .setup {
-  position: fixed;
+  position: absolute;
   inset: 0;
   overflow: hidden auto;
   background: var(--ground);

@@ -230,6 +230,35 @@ test("a report of the connection has everything but what is secret", async ({
     expect(report).not.toContain(secret);
 });
 
+test("an iPhone finds the colours for above and below the page, by day and by night", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "only a phone's browser asks for them");
+  // It follows the page's own ground, and what is fixed at its end and 12 high. Anything fixed over
+  // the whole page would hide both from it.
+  const edges = () =>
+    page.evaluate(() => {
+      const fixed = [...document.querySelectorAll("body *")].filter(
+        (e) => getComputedStyle(e).position === "fixed",
+      );
+      const color = (at: string) =>
+        getComputedStyle(document.querySelector(at) as Element).backgroundColor;
+      return {
+        whole: fixed.filter((e) => e.clientHeight >= innerHeight).map((e) => e.className),
+        foot: (document.querySelector(".foot") as HTMLElement).offsetHeight,
+        same: color(".foot") === color(".bar > div"),
+        ground: color("body"),
+      };
+    });
+  const day = await edges();
+  expect(day).toMatchObject({ whole: [], foot: 12, same: true });
+  await page.emulateMedia({ colorScheme: "dark" });
+  const night = await edges();
+  expect(night).toMatchObject({ whole: [], foot: 12, same: true });
+  expect(night.ground).not.toBe(day.ground);
+});
+
 test("an address of nothing says so, and leads to Browse", async ({ page }) => {
   const answer = await page.goto("/no/such/page");
   expect(answer?.status()).toBe(404);

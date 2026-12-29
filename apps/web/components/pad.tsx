@@ -219,6 +219,7 @@ export function Pad({
           </button>
         )}
       </div>
+      <i className="foot" aria-hidden />
     </main>
   );
 }

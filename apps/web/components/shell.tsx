@@ -163,6 +163,7 @@ function Screen() {
         </div>
       </div>
       <div className="scrim" aria-hidden />
+      <i className="foot" aria-hidden />
       {layers.includes("reader") && (
         <Layer id="reader" on={top === "reader"}>
           <Reader />

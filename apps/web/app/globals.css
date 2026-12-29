@@ -82,8 +82,18 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: var(--ground);
+  /* An iPhone paints what is above and below the page in this colour, and goes on looking at it. (With
+     anything fixed over the whole page it takes that one's instead, and only once.) */
+  background: var(--strip, var(--ground));
   overscroll-behavior: none;
+}
+:root:has(.app[data-top="player"]),
+:root:has(.app:not([data-top]) .tab[data-on] > .listen:not([data-down])) {
+  --strip: light-dark(#fbf0c6, #898265);
+}
+/* The sky over the sea. */
+:root:has(.code) {
+  --strip: light-dark(#e4eafb, #202140);
 }
 /* On the Home Screen, under a status bar that can be seen through, iOS begins with a page that is
    shorter than the screen by that bar. A page that asks for all of it is given all of it. Where the
@@ -346,17 +356,32 @@ img {
 }
 
 /* ── the frame ── */
-/* An iPhone paints its status bar in the colour of the fixed thing that is at the top of the
-   page. That is this one: nothing of it is ever seen, everything in it lies over it. */
 .app {
-  position: fixed;
+  position: absolute;
   inset: 0;
   overflow: clip;
-  background: var(--strip, var(--ground));
+  background: var(--ground);
 }
-.app[data-top="player"],
-.app:not([data-top]):has(.tab[data-on] > .listen:not([data-down])) {
-  --strip: #fbf0c6;
+/* The last of the bar. What is fixed at the end of the page gives its colour to what is under the page:
+   an element, and not a pseudo-element, and no lower than this. */
+.foot {
+  position: fixed;
+  inset: auto 0 0;
+  height: 12px;
+  background: var(--sheet);
+  pointer-events: none;
+}
+.code > .foot {
+  background: var(--ground);
+}
+.app:is([data-top="player"], [data-top="reader"]) > .foot {
+  background: var(--deep);
+}
+@media (min-width: 900px) {
+  .app > .foot,
+  .code > .foot {
+    display: none;
+  }
 }
 .stage,
 .tab,
@@ -407,7 +432,7 @@ main {
   pointer-events: none;
 }
 #above {
-  position: fixed;
+  position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 15;
@@ -2559,7 +2584,7 @@ main {
   }
 }
 .layers {
-  position: fixed;
+  position: absolute;
   inset: 0;
   overflow: hidden auto;
   background: var(--tint, var(--ground));
