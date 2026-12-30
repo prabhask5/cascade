@@ -836,6 +836,7 @@ main {
 }
 .carry-card {
   flex: 0 0 min(86%, 358px);
+  min-width: 0;
   scroll-snap-align: start;
   height: 84px;
   border-radius: 20px;
@@ -887,7 +888,12 @@ main {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.carry-text svg {
+  flex: 0 1 auto;
+  min-width: 0;
+}
 .carry-text > span {
+  max-width: 100%;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -2325,6 +2331,15 @@ main {
 }
 .mix strong {
   font: 400 22px/24px var(--font-name);
+}
+/* An iPhone that shows everything larger is no wider than this. */
+@media (max-width: 374px) {
+  .mix > div {
+    padding: 12px 7px;
+  }
+}
+[data-source] .row-open span {
+  white-space: normal;
 }
 .mix [data-thin] {
   padding: 12px 2px;
