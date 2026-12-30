@@ -1,6 +1,7 @@
 // What the pages of Settings are made of.
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { App, Layer } from "@/lib/client/app";
+import { copy, NOT_COPIED } from "@/lib/client/copy";
 import { note, recall } from "@/lib/client/device";
 import { close, open, useApp, useView } from "@/lib/client/go";
 import { EASE, move } from "@/lib/motion";
@@ -96,7 +97,9 @@ export const SwitchRow = ({
 /** Something to take along: a line with a key that copies it. */
 export function Copies({ name, children }: { name: string; children: string }) {
   const [done, setDone] = useState(false);
+  const [refused, setRefused] = useState(false);
   const mark = useRef<HTMLButtonElement>(null);
+  const text = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!done) return;
     move(mark.current, [{ transform: "scale(0.6)" }, { transform: "none" }], { duration: 300 });
@@ -107,21 +110,24 @@ export function Copies({ name, children }: { name: string; children: string }) {
     <div className="entry">
       {name}
       <span>
-        <code>{children}</code>
+        <code ref={text}>{children}</code>
         <button
           type="button"
           ref={mark}
           aria-label={done ? "Copied" : `Copy: ${name}`}
           onClick={() =>
-            void navigator.clipboard?.writeText(children).then(
-              () => setDone(true),
-              () => {},
-            )
+            void copy(children).then((is) => {
+              setDone(is);
+              setRefused(!is);
+              // It is there to be copied by hand.
+              if (!is && text.current) getSelection()?.selectAllChildren(text.current);
+            })
           }
         >
           <Icon name={done ? "check" : "copy"} size={21} width={2} />
         </button>
       </span>
+      {refused && <small role="status">{NOT_COPIED}</small>}
     </div>
   );
 }

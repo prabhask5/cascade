@@ -1,8 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { copy, NOT_COPIED } from "@/lib/client/copy";
 
 /** No way in to make the tables: the owner pastes the SQL. */
 export function Manual({ sql }: { sql: string }) {
   const [copied, setCopied] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const text = useRef<HTMLTextAreaElement>(null);
   return (
     <div className="sql">
       <p>
@@ -14,6 +17,7 @@ export function Manual({ sql }: { sql: string }) {
         <li>Come back here.</li>
       </ol>
       <textarea
+        ref={text}
         readOnly
         value={sql}
         rows={5}
@@ -24,17 +28,17 @@ export function Manual({ sql }: { sql: string }) {
         type="button"
         className="act"
         onClick={() =>
-          void navigator.clipboard?.writeText(sql).then(
-            () => {
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2500);
-            },
-            () => {},
-          )
+          void copy(sql).then((is) => {
+            setCopied(is);
+            setRefused(!is);
+            if (is) setTimeout(() => setCopied(false), 2500);
+            else text.current?.focus();
+          })
         }
       >
         {copied ? "Copied" : "Copy the SQL"}
       </button>
+      {refused && <p role="status">{NOT_COPIED}</p>}
     </div>
   );
 }
