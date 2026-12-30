@@ -2,7 +2,7 @@
 // words, in all of the owner's apps.
 import { plural } from "@cascade/shared";
 import type { App } from "./app";
-import { installed, isDemo, note, recall } from "./device";
+import { installed, note, recall } from "./device";
 
 export interface Slip {
   /** What it is about: a newer one about the same thing takes its place without a word. */
@@ -118,7 +118,7 @@ export function wantsHome(): boolean {
   const { userAgent } = navigator;
   const safari =
     /iPhone|iPad/.test(userAgent) && /Safari\//.test(userAgent) && !/CriOS|FxiOS/.test(userAgent);
-  if (!safari || installed() || isDemo() || recall("home-hint", false)) return false;
+  if (!safari || installed() || recall("home-hint", false)) return false;
   note("home-hint", true);
   return true;
 }

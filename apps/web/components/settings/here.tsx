@@ -17,9 +17,8 @@ export function useHeld() {
   const stories = [...items.values()].filter((i) => texts.has(i.id)).length;
   const episodes = [...all.values()].filter((d) => d.step === "here");
   useEffect(() => {
-    if (app.backend.demo) return setBytes(stories * 3.2e6);
-    void navigator.storage?.estimate?.().then(
-      ({ usage }) => setBytes(Math.max(0, (usage ?? 0) - audio)),
+    void app.backend.used().then(
+      (used) => used !== null && setBytes(Math.max(0, used - audio)),
       () => {},
     );
   }, [app, audio, stories]);

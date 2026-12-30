@@ -25,7 +25,11 @@ function watchAll(): void {
         if ((up.textContent ?? "").length < 500) say("text", (up.textContent ?? "").trim());
     }
     if (node instanceof Element) {
-      if (node.closest(".demo-bar, .demo-sign, .demo-list, .demo-card, .demo-pane, script, style"))
+      if (
+        node.closest(
+          ".demo-bar, .demo-sign, .demo-dot, .demo-list, .demo-card, .demo-pane, script, style",
+        )
+      )
         return;
       for (const name of READ) say("text", node.getAttribute(name) ?? "");
       for (const child of node.childNodes) read(child);
@@ -90,7 +94,7 @@ test("everything the app can show is in a journey", async ({ page, browserName }
   test.setTimeout(1_500_000);
   const seen = await play(page);
   // After the last there is the list again, on a page to look around on.
-  await expect(page.getByRole("region", { name: "Journeys" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Journeys" })).toBeVisible();
   const read = [...seen.text];
   const moved = [...seen.movement].map((each) => JSON.parse(each) as [number, string, string]);
   await info.attach("seen", {

@@ -1,24 +1,18 @@
 "use client";
-// Demo mode: the whole app with invented things, in this page alone. A sign at the top says so and leads
-// out of it, and the journeys are all of Cascade as walks through it that go by themselves.
-import {
-  Suspense,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+// Demo mode: the whole app with invented things, in this page alone. The app is the live one to the last
+// pixel; what the demo has of its own lies over it, and folds into a dot (sign.tsx, bar.tsx). The journeys
+// are all of Cascade as walks through it that go by themselves.
+import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { again, late } from "@/lib/client/again";
 import { forgetful } from "@/lib/client/device";
 import { onHop } from "@/lib/client/hop";
-import { exitDemo, keepDemo } from "@/lib/demo/door";
-import { move, over } from "@/lib/motion";
+import { keepDemo } from "@/lib/demo/door";
 import { Keeps } from "../keeps";
 import { Shell } from "../shell";
 import type { Card, Page } from "./player";
 import type * as Playing from "./player";
+import { Sign } from "./sign";
 import "./demo.css";
 
 const Setup = late(() => import("../setup"), "Setup");
@@ -28,18 +22,22 @@ const Bar = late(() => import("./bar"), "Bar");
 /** The invented things, and what plays the journeys, come after the page. */
 const playing = () => again(() => import("./player"));
 
+const NO_BOX = { display: "contents" } as const;
+
 export function Demo() {
   const [page, setPage] = useState<{ on: Page; turn: number } | null>(null);
   const [card, setCard] = useState<(Card & { gone?: boolean }) | null>(null);
   const [m, setModule] = useState<typeof Playing | null>(null);
   useEffect(() => {
     // Before anything of the app is made: from here on it keeps nothing, and asks nobody.
-    forgetful();
+    let told: (typeof Playing)["remembers"] | undefined;
+    forgetful((key, value) => told?.(key, value));
     const open = (on: Page) =>
       flushSync(() => setPage((was) => ({ on, turn: (was?.turn ?? 0) + 1 })));
     let is = true;
     void playing().then(async (found) => {
       if (!is) return;
+      told = found.remembers;
       found.standIn();
       found.onStage({
         open,
@@ -67,9 +65,10 @@ export function Demo() {
     };
   }, []);
   return (
-    <div className="demo-root">
+    // (Neither of the two has a box: the app is where the page itself would have it.)
+    <div className="demo-root" style={NO_BOX}>
       {page && m && (
-        <div className="demo-stage" key={page.turn}>
+        <div className="demo-stage" style={NO_BOX} key={page.turn}>
           <Suspense>
             {page.on === "setup" ? (
               <Keeps>
@@ -99,42 +98,23 @@ export function Demo() {
             <strong>{card.name}</strong>
             <p>{card.about}</p>
           </div>
+          <i className="demo-foot" aria-hidden />
         </div>
       )}
     </div>
   );
 }
 
-/** What lies over the app: the sign with the list, or the bar of the journey that plays. */
+/** What lies over the app: the sign, the list, or the bar of the journey that plays. */
 function Over({ m: { player, ENDED, world } }: { m: typeof Playing }) {
   const now = useSyncExternalStore(player.listen, player.now, () => undefined);
-  const [open, setOpen] = useState(false);
-  const [asks, setAsks] = useState(false);
-  const sign = useRef<HTMLDivElement>(null);
-  const list = useRef<HTMLElement>(null);
+  const [isListed, setListed] = useState(false);
   const isPlaying = now !== undefined;
-  // Before it is painted, or it would be seen in its place for a frame first.
-  useLayoutEffect(() => {
-    if (!isPlaying)
-      move(sign.current, [{ transform: "translateY(-70px)" }, { transform: "none" }], {
-        duration: 340,
-        easing: "cubic-bezier(0.2, 0.7, 0.2, 1)",
-      });
-  }, [isPlaying]);
   useEffect(() => {
-    const show = () => setOpen(true);
+    const show = () => setListed(true);
     addEventListener(ENDED, show);
-    // Where a passcode is asked for, the sign says it.
-    const look = () => setAsks(document.querySelector(".demo-stage .code") !== null);
-    look();
-    const watching = new MutationObserver(look);
-    watching.observe(document.querySelector(".demo-root") as Element, {
-      childList: true,
-      subtree: true,
-    });
     return () => {
       removeEventListener(ENDED, show);
-      watching.disconnect();
       player.leave();
     };
   }, [ENDED, player]);
@@ -184,44 +164,20 @@ function Over({ m: { player, ENDED, world } }: { m: typeof Playing }) {
         </Suspense>
       </>
     );
-  const close = async () => {
-    await over(
-      move(list.current, [{ opacity: 1 }, { opacity: 0, transform: "translateY(-14px)" }], {
-        duration: 160,
-        easing: "ease-in",
-        fill: "forwards",
-      }),
-    );
-    setOpen(false);
-  };
   return (
     <>
-      {open && (
+      {isListed && (
         <Suspense>
           <Journeys
-            ref_={list}
             start={(...which) => {
-              setOpen(false);
+              setListed(false);
               player.start(...which);
             }}
-            close={() => void close()}
+            close={() => setListed(false)}
           />
         </Suspense>
       )}
-      <div className="demo-sign" ref={sign} role="region" aria-label="The demo">
-        <p>{asks ? `Code: ${world.passcode}` : "Demo"}</p>
-        <button
-          type="button"
-          className="show"
-          aria-expanded={open}
-          onClick={() => (open ? void close() : setOpen(true))}
-        >
-          {open ? "Close" : "Journeys"}
-        </button>
-        <button type="button" className="out" onClick={exitDemo}>
-          Exit
-        </button>
-      </div>
+      <Sign passcode={() => world.passcode} isCovered={isListed} openList={() => setListed(true)} />
     </>
   );
 }

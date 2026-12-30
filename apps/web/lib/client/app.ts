@@ -73,7 +73,10 @@ export interface View {
 
 /** What the app is given: the real server, or the demo's own. */
 export interface Backend {
-  demo: boolean;
+  /** How much room this app takes here, in bytes: `null` where the browser does not say. */
+  used: () => Promise<number | null>;
+  /** Keeps the pictures of texts, and of the table, for when there is no signal. */
+  keep: { pictures: (app: App, texts: string[]) => void; art: (app: App) => void };
   /** Reads what is on the device. */
   open?: () => Promise<void>;
   /** Hears that something has changed, in place of Supabase. */
@@ -88,8 +91,13 @@ export interface Backend {
   transport: Transport;
 }
 
+const pictures = () => again(() => import("./pictures"));
 export const REAL: Backend = {
-  demo: false,
+  used: async () => (await navigator.storage?.estimate?.())?.usage ?? null,
+  keep: {
+    pictures: (app, texts) => void pictures().then((m) => m.keepIn(app, texts)),
+    art: (app) => void pictures().then((m) => m.keepArt(app)),
+  },
   call,
   transport: {
     notes: async (notes) =>
@@ -105,7 +113,6 @@ export const REAL: Backend = {
   },
 };
 
-const pictures = () => again(() => import("./pictures"));
 /** Realtime may miss one: the open app asks besides. */
 const ASK_EVERY = 30_000;
 /** Out of sight for this long, it lets go of the stream. */
@@ -359,11 +366,11 @@ export class App {
 
   // ── pictures ─────────────────────────────────────────────────────────────
   keepPictures(texts: string[]): void {
-    if (!this.backend.demo) void pictures().then((m) => m.keepIn(this, texts));
+    this.backend.keep.pictures(this, texts);
   }
   /** The paper of everything on the table, and none of what has gone. */
   keepArt(): void {
-    if (!this.backend.demo) void pictures().then((m) => m.keepArt(this));
+    this.backend.keep.art(this);
   }
 
   // ── acting ───────────────────────────────────────────────────────────────

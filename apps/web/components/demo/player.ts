@@ -3,7 +3,9 @@
 // and under a card with the part's name; going back is the same, from the beginning.
 import { flushSync } from "react-dom";
 import { forgetSession } from "@/lib/client/api";
-import { note } from "@/lib/client/device";
+import { note, recall } from "@/lib/client/device";
+import type { App } from "@/lib/client/app";
+import { keepTheme, viewersTheme } from "@/lib/demo/door";
 import { type Begin, demoApp, prepare } from "@/lib/demo/app";
 import { hold, real, rush, watched, wind } from "@/lib/demo/clock";
 import { PASSCODE, signal, inHand, world } from "@/lib/demo/world";
@@ -204,15 +206,34 @@ async function known(): Promise<void> {
 }
 let verifying: Promise<string> | undefined;
 
+/** What is remembered in the demo. What the viewer does with the light is theirs, and what a journey does
+ *  with it is not. */
+export function remembers(key: string, value: string): void {
+  if (key === "cr-theme" && !playing) keepTheme(value);
+}
+/** As light as whoever looks at it has it, whatever a journey was about. */
+function lightAgain(): void {
+  const own = viewersTheme();
+  if (recall<typeof own>("theme", "system") === own) return;
+  const { cascade } = window as unknown as { cascade?: App };
+  if (cascade && document.querySelector(".app")) return cascade.settings({ theme: own });
+  note("theme", own);
+  if (own === "system") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = own;
+}
+
 /** A page of the demo, made anew: with its own things on the device and on the server. */
 export async function opens(
   page: Page,
-  { theme = "system", before, ...begin }: Begin & Opening = {},
+  { theme = viewersTheme(), before, ...begin }: Begin & Opening = {},
 ): Promise<void> {
   const html = document.documentElement;
   if (!begin.same) {
-    for (const name of ["left", "tab", "wants", "pinned", "lines", "device"]) note(name, null);
+    for (const name of ["left", "tab", "wants", "pinned", "lines", "device", "counts"])
+      note(name, null);
     note("dealt", Date.now());
+    // In a journey it is said where the journey says it.
+    if (playing) note("home-hint", true);
     note("theme", theme);
     if (theme === "system") delete html.dataset.theme;
     else html.dataset.theme = theme;
@@ -314,7 +335,11 @@ async function play(journey: number, to: number | undefined, isLast: () => boole
   };
   rush(true);
   try {
-    await opens(on, { ...with_, theme: night ? "night" : "day", ...(before ? { before } : {}) });
+    await opens(on, {
+      ...with_,
+      ...(night ? { theme: "night" } : {}),
+      ...(before ? { before } : {}),
+    });
     await until(isThere, "page");
   } catch (error) {
     miss("its beginning", error);
@@ -399,4 +424,5 @@ function end(): void {
     sound: "well",
   });
   flushSync(() => now(undefined));
+  lightAgain();
 }

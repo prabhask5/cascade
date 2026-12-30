@@ -1,6 +1,6 @@
 // The bar of a journey: what is happening, the keys of a music player, and the line, which is
-// how far it is. It lies over the page and takes no room of it. Collapsed there is only the line left,
-// as the outline of a circle.
+// how far it is. It lies over the page and takes no room of it. Collapsed it is the demo's dot (sign.tsx),
+// with the line as a ring in it.
 import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { still } from "@/lib/motion";
 import { real } from "@/lib/demo/clock";
@@ -18,6 +18,7 @@ import {
   type Shape,
 } from "./line";
 import { player, type Playing } from "./player";
+import { FOLD } from "./bar-keys";
 
 /** It stays as it was from one journey to the next. */
 const FOLDED = "cr-demo-folded";
@@ -72,7 +73,9 @@ export function Bar({ playing }: { playing: Playing }) {
         } = bar.querySelector(selector) as HTMLElement;
         return { x, y, w, h };
       };
-      shape.current = { bar: at(".face"), ring: at(".ring"), corner: 20 };
+      const [room, dot] = [at(".ring"), at(".ring i")];
+      const ring = { ...dot, x: room.x + dot.x, y: room.y + dot.y };
+      shape.current = { bar: at(".face"), ring, corner: 20 };
       last = 0;
     };
     let last = 0;
@@ -126,14 +129,14 @@ export function Bar({ playing }: { playing: Playing }) {
       pieces(form, e, ends, at.shown).forEach(({ all, done }, i) => {
         const [under, over] = [drawn[i * 2], drawn[i * 2 + 1]];
         if (!under || !over) return;
-        const thick = String((i === held ? 11 : 6) * (1 - e) + 4 * e);
+        const thick = String((i === held ? 11 : 6) * (1 - e) + form.ring.w * 0.13 * e);
         set(under, "d", all);
         set(over, "d", done);
         set(under, "stroke-width", thick);
         set(over, "stroke-width", thick);
       });
       const sign = bar.querySelector(".stands") as SVGPathElement;
-      set(sign, "transform", `translate(${x + w / 2} ${y + h / 2})`);
+      set(sign, "transform", `translate(${x + w / 2} ${y + h / 2}) scale(${form.ring.w / 48})`);
       sign.style.opacity = player.now()?.held && e > 0.9 ? "1" : "0";
       setEarly(player.isEarly("journey"));
     };
@@ -185,12 +188,7 @@ export function Bar({ playing }: { playing: Playing }) {
               {under === undefined ? words(moments[player.at()]?.says) : parts[under]?.name}
             </span>
           </p>
-          <Key
-            name="Collapse"
-            className="fold"
-            sign="M20 4l-6 6M14 5v5h5M4 20l6-6M10 19v-5H5"
-            does={() => setFolded(true)}
-          />
+          <Key name="Collapse" className="fold" sign={FOLD} does={() => setFolded(true)} />
           <Key
             name="Stop the journey"
             sign="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"
@@ -257,7 +255,9 @@ export function Bar({ playing }: { playing: Playing }) {
         aria-label="Open the bar"
         inert={!folded}
         onClick={() => setFolded(false)}
-      />
+      >
+        <i />
+      </button>
     </div>
   );
 }

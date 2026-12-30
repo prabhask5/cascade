@@ -32,9 +32,14 @@ const key = (page: Page, name: string) => bar(page).getByRole("button", { name, 
 const line = (page: Page) => bar(page).getByRole("slider");
 const part = (page: Page) => line(page).getAttribute("aria-valuetext", { timeout: 30_000 });
 const pane = (page: Page) => page.locator(".demo-pane").click({ position: { x: 200, y: 420 } });
+/** What the sign and the bar are folded into, by how wide it is to be seen. */
+const dot = (page: Page) => page.locator(".demo-dot");
+const DOT = { phone: 12, computer: 20 };
 const list = async (page: Page) => {
+  await expect(sign(page).or(dot(page))).toBeVisible();
+  if ((await sign(page).count()) === 0) await dot(page).click();
   await sign(page).getByRole("button", { name: "Journeys" }).click();
-  return page.getByRole("region", { name: "Journeys" });
+  return page.getByRole("dialog", { name: "Journeys" });
 };
 const start = async (page: Page, name: string, quick = 1) => {
   await page.evaluate((by) => sessionStorage.setItem("cr-demo-quick", String(by)), quick);
@@ -180,7 +185,7 @@ test("the keys go back and on as in a music player", async ({ page }) => {
   await expect(key(page, "The next part")).toBeDisabled();
 });
 
-test("the bar lies over the page, folds into a ring, and stays as it is", async ({ page }) => {
+test("the bar lies over the page, folds into the dot, and stays as it is", async ({ page }) => {
   test.setTimeout(120_000);
   // Nothing of the page is where it would not be without the demo.
   const places = () =>
@@ -207,14 +212,15 @@ test("the bar lies over the page, folds into a ring, and stays as it is", async 
   const open = await box();
   expect([open.width, open.height]).toEqual([isWide(page) ? 420 : Math.min(386, across - 16), 108]);
   await key(page, "Collapse").click();
-  await expect.poll(async () => (await box()).width).toBe(48);
-  expect((await box()).right).toBe(across - 12);
+  const small = DOT[isWide(page) ? "computer" : "phone"];
+  await expect.poll(async () => (await box()).width).toBe(small);
+  expect((await box()).right).toBe(across - 2);
   // Standing still there is a small sign in it.
   await expect(bar(page).locator(".stands")).toHaveCSS("opacity", "1");
   await pane(page);
   await expect(bar(page).locator(".stands")).toHaveCSS("opacity", "0");
   await expect(page.locator(".reader")).toBeVisible({ timeout: 30_000 });
-  expect((await box()).width).toBe(48);
+  expect((await box()).width).toBe(small);
   await key(page, "Open the bar").click();
   await expect.poll(async () => (await box()).width).toBe(open.width);
   // Drawn along the line, a finger is told the name of the part, and let go it goes there.
@@ -251,7 +257,7 @@ test("with less motion the bar changes at once, and the journey plays all the sa
           ),
         ),
     );
-  expect(width).toBe(48);
+  expect(width).toBe(DOT[isWide(page) ? "computer" : "phone"]);
   await expect(bar(page)).toContainText("Closed at once", { timeout: 30_000 });
   await expect(bar(page)).toContainText("Two steps larger", { timeout: 60_000 });
 });
@@ -262,7 +268,7 @@ test("stopped, one is where it was, with everything one's own to press", async (
   await expect(bar(page)).toContainText(FIRST[2] as string, { timeout: 30_000 });
   await expect(page.locator(".reader")).toBeVisible({ timeout: 30_000 });
   await key(page, "Stop the journey").click();
-  await expect(sign(page)).toBeVisible();
+  await expect(dot(page)).toBeVisible();
   // Its hand is gone, in the middle of what it did, and nothing goes on.
   await expect(page.locator(".demo-finger")).toHaveCount(0);
   await expect(page.locator(".reader-copy")).toHaveCount(0);
@@ -302,7 +308,7 @@ test("a field brings no keyboard up in a journey, and its own kind of it afterwa
   const seen = () => page.evaluate(() => (window as unknown as { seen: string[] }).seen);
   await expect.poll(seen, { timeout: 90_000 }).toContain(`${label}: none`);
   expect((await seen()).filter((each) => !each.endsWith(": none"))).toEqual([]);
-  await expect(sign(page)).toBeVisible();
+  await expect(dot(page)).toBeVisible();
   await expect(page.getByLabel(label)).not.toBeFocused();
   await expect(page.getByLabel(label)).toHaveAttribute("inputmode", "url");
 });
