@@ -277,6 +277,36 @@ test("stopped, one is where it was, with everything one's own to press", async (
   expect(await part(page)).toBe("A card opens");
 });
 
+test("a field brings no keyboard up in a journey, and its own kind of it afterwards", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const label = "Address of a feed or a website";
+  // The journey is stopped by the page itself, in the moment the field is gone to: that is too short
+  // to be seen from outside.
+  await page.evaluate((of) => {
+    const seen: string[] = [];
+    Object.assign(window, { seen });
+    document.addEventListener("focusin", (e) => {
+      const field = e.target;
+      if (!(field instanceof HTMLInputElement)) return;
+      const name = field.getAttribute("aria-label");
+      seen.push(`${name}: ${field.inputMode}`);
+      if (name !== of) return;
+      setTimeout(() =>
+        document.querySelector<HTMLElement>('.demo-bar [aria-label="Stop the journey"]')?.click(),
+      );
+    });
+  }, label);
+  await start(page, "Making it yours", 0.1);
+  const seen = () => page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+  await expect.poll(seen, { timeout: 90_000 }).toContain(`${label}: none`);
+  expect((await seen()).filter((each) => !each.endsWith(": none"))).toEqual([]);
+  await expect(sign(page)).toBeVisible();
+  await expect(page.getByLabel(label)).not.toBeFocused();
+  await expect(page.getByLabel(label)).toHaveAttribute("inputmode", "url");
+});
+
 test("nothing of a journey makes the page longer than the screen", async ({ page }) => {
   test.setTimeout(300_000);
   await page.evaluate(() => {

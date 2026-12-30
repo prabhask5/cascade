@@ -280,17 +280,24 @@ async function play(journey: number, to: number | undefined, isLast: () => boole
     value: { writeText: () => Promise.resolve() },
     configurable: true,
   });
-  // An iPhone would bring its own keyboard up for a field that the app goes to by itself, as in Search.
-  const fields = new MutationObserver(() => {
-    for (const each of document.querySelectorAll<HTMLElement>(
-      ".demo-stage :is(input, textarea):not([inputmode])",
-    ))
-      each.inputMode = "none";
-  });
-  fields.observe(document.body, { childList: true, subtree: true });
+  // An iPhone would bring its own keyboard up, over the one that is shown, for any field that is gone to.
+  const goTo = HTMLElement.prototype.focus;
+  const fields = new Map<HTMLElement, string>();
+  HTMLElement.prototype.focus = function (how) {
+    if (this.matches("input, textarea") && !fields.has(this)) {
+      fields.set(this, this.inputMode);
+      this.inputMode = "none";
+    }
+    goTo.call(this, how);
+  };
   unwind = () => {
     unwind = undefined;
-    fields.disconnect();
+    HTMLElement.prototype.focus = goTo;
+    // A field brings its keyboard up again, and its own kind of it.
+    (document.activeElement as HTMLElement | null)?.blur();
+    for (const [each, mode] of fields)
+      if (mode) each.inputMode = mode;
+      else each.removeAttribute("inputmode");
     unmind();
     Reflect.deleteProperty(navigator, "clipboard");
     noHand();
@@ -381,10 +388,6 @@ function end(): void {
   rush(false);
   unwind?.();
   stage?.card(null);
-  // A field brings its keyboard up again.
-  (document.activeElement as HTMLElement | null)?.blur();
-  for (const each of document.querySelectorAll("[inputmode=none]"))
-    each.removeAttribute("inputmode");
   // Whatever went wrong on the way is over, and everything there is one's own to press.
   if (!navigator.onLine) signal(true);
   if (document.hidden) inHand(true);

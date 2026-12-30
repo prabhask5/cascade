@@ -474,8 +474,6 @@ export async function write(
   const into = await field(label);
   if (document.activeElement !== into || (!board && !isWide())) {
     await press(into);
-    // (An iPhone would bring its own keyboard up, over the one that is shown.)
-    into.inputMode = "none";
     into.focus({ preventScroll: true });
     await boardUp();
     await sight(into);
