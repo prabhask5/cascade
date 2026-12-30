@@ -665,6 +665,12 @@ main {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* What came from outside may be written from the right. */
+:is(.card, .row-open, .episode, .carry, .player-sheet) :is(h1, strong, .card-title, .card-blurb),
+.reader-page h1,
+.prose :is(p, li, td, h2, h3) {
+  unicode-bidi: plaintext;
+}
 .card-title {
   font-family: var(--font-name);
   font-size: 19px;
@@ -673,6 +679,7 @@ main {
   overflow-wrap: break-word;
 }
 .card-blurb {
+  overflow-wrap: break-word;
   font-family: var(--font-read);
   font-size: 15px;
   line-height: 19px;
@@ -1782,6 +1789,7 @@ main {
   scrollbar-width: none;
 }
 .player-sheet h1 {
+  overflow-wrap: anywhere;
   font-size: 31px;
   line-height: 35px;
 }

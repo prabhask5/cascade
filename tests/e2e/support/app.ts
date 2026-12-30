@@ -221,6 +221,8 @@ export async function away(page: Page, title: string): Promise<void> {
 export const test = base.extend<{ quiet: void }>({
   quiet: [
     async ({ page }, use) => {
+      // It has been opened before: the film is not waited for in every test (opening.spec.ts has it).
+      await page.addInitScript(() => sessionStorage.setItem("cr-opened", "1"));
       const said: string[] = [];
       page.on("pageerror", (error) => said.push(error.message));
       await use();
