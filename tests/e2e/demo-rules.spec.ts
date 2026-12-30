@@ -88,6 +88,8 @@ async function goTo(page: Page, name: string): Promise<void> {
   const { at, go } = PAGES[name] as (typeof PAGES)[string];
   await ready(page, at);
   await go?.(page);
+  // (The other tabs are made a while after the first one.)
+  if (await page.locator(".app").count()) await expect(page.locator(".tab")).toHaveCount(3);
   await page.waitForTimeout(700);
 }
 /** As it is from the Home Screen, with a clock over it. No browser can be told so from outside: the page
@@ -297,8 +299,15 @@ test("nor on a shorter phone, where the rows at the head come down to it", async
   }
 });
 
+/** (Firefox counts in sixtieths of a pixel.) */
 const box = (page: Page, selector: string) =>
-  page.locator(selector).evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect);
+  page.locator(selector).evaluate((el) => {
+    const { x, y, width, height, top, right, bottom, left } = el.getBoundingClientRect();
+    const all = { x, y, width, height, top, right, bottom, left };
+    for (const side of Object.keys(all) as (keyof typeof all)[])
+      all[side] = Math.round(all[side] * 100) / 100;
+    return all;
+  });
 const middle = (page: Page) =>
   page.evaluate(() => document.documentElement.getBoundingClientRect().height * 0.42);
 test("the sign comes out of the dot, goes back at the first touch, and stays a dot", async ({
