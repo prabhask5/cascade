@@ -354,6 +354,8 @@ test("the sign comes out of the dot, goes back at the first touch, and stays a d
     await away();
     await expect(sign(page)).toHaveCount(0);
     await expect(dot(page)).toBeVisible();
+    // Safari would draw a frame around it. (With the keyboard it has it: demo.spec.ts.)
+    await expect(dot(page)).not.toBeFocused();
   }
 });
 

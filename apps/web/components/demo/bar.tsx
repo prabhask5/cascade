@@ -18,7 +18,7 @@ import {
   type Shape,
 } from "./line";
 import { player, type Playing } from "./player";
-import { FOLD } from "./bar-keys";
+import { byKeys, FOLD } from "./bar-keys";
 
 /** It stays as it was from one journey to the next. */
 const FOLDED = "cr-demo-folded";
@@ -149,13 +149,17 @@ export function Bar({ playing }: { playing: Playing }) {
     };
   }, []);
   // (Whoever uses the keyboard goes on with the bar where it is now.)
-  const isFirst = useRef(true);
+  const goesOn = useRef(false);
+  const turn = (to: boolean, detail: number) => {
+    goesOn.current = byKeys(detail);
+    setFolded(to);
+  };
   useEffect(() => {
-    if (isFirst.current) isFirst.current = false;
-    else
-      root.current
-        ?.querySelector<HTMLElement>(folded ? ".ring" : ".fold")
-        ?.focus({ preventScroll: true });
+    if (!goesOn.current) return;
+    goesOn.current = false;
+    root.current
+      ?.querySelector<HTMLElement>(folded ? ".ring" : ".fold")
+      ?.focus({ preventScroll: true });
   }, [folded]);
 
   const drag = (event: PointerEvent<HTMLElement>) => {
@@ -188,7 +192,12 @@ export function Bar({ playing }: { playing: Playing }) {
               {under === undefined ? words(moments[player.at()]?.says) : parts[under]?.name}
             </span>
           </p>
-          <Key name="Collapse" className="fold" sign={FOLD} does={() => setFolded(true)} />
+          <Key
+            name="Collapse"
+            className="fold"
+            sign={FOLD}
+            does={({ detail }) => turn(true, detail)}
+          />
           <Key
             name="Stop the journey"
             sign="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"
@@ -254,7 +263,7 @@ export function Bar({ playing }: { playing: Playing }) {
         className="ring"
         aria-label="Open the bar"
         inert={!folded}
-        onClick={() => setFolded(false)}
+        onClick={({ detail }) => turn(false, detail)}
       >
         <i />
       </button>
@@ -265,7 +274,7 @@ export function Bar({ playing }: { playing: Playing }) {
 function Key(key: {
   name: string;
   sign: string;
-  does: () => void;
+  does: (event: { detail: number }) => void;
   className?: string;
   isOff?: boolean;
 }) {
