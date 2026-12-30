@@ -1,30 +1,75 @@
-// Draws the icons: the paper boat on three layers of water. Run by hand when the drawing
-// changes; what it makes is in public/demo/icons.
-import { mkdirSync } from "node:fs";
+// Makes every file of the icon from its two drawings, assets/icon-day.svg and assets/icon-night.svg: the
+// paper boat with nothing behind it. Run by hand when a drawing changes (`pnpm --filter @cascade/web icons`);
+// what it makes is in public/demo/icons. A browser keeps these files, so a new drawing gets a new name there.
+import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { water } from "@cascade/paper";
 import sharp from "sharp";
 
-const out = resolve(import.meta.dirname, "../public/demo/icons");
+const at = (...names) => resolve(import.meta.dirname, "..", ...names);
+const out = at("public/demo/icons");
 mkdirSync(out, { recursive: true });
-const layer = (top, fill, period, shift) =>
-  `<g transform="translate(${-shift} ${top})" filter="url(#s)"><path d="${water(1200, period, 22, 400)}" fill="${fill}"/></g>`;
-const drawing = (
-  inset,
-) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><filter id="s" x="-10%" y="-20%" width="120%" height="140%"><feDropShadow dx="0" dy="-6" stdDeviation="8" flood-color="#25243F" flood-opacity=".2"/></filter></defs>
-<rect width="512" height="512" fill="#E4EAFB"/><circle cx="366" cy="${128 + inset}" r="58" fill="#F5E8B2"/>
-${layer(236, "#D3C4EC", 420, 90)}${layer(300, "#B9C8F1", 340, 210)}
-<g transform="translate(${116 + inset * 0.6} ${132 + inset * 0.7}) scale(${4.4 - inset / 60}) rotate(-4 32 23)"><path d="M32 3 L46 27 H18Z" fill="#FBFBFD"/><path d="M32 3 L46 27 H32Z" fill="#D9DBEA"/><path d="M3 24 L32 28 L61 24 L49 42 Q48 44 46 44 H18 Q16 44 15 42Z" fill="#F1C4CC"/><path d="M32 28 L61 24 L49 42 Q48 44 46 44 H32Z" fill="#DD9BAA"/></g>
-${layer(338, "#8FA8E6", 380, 60)}${layer(410, "#3D3A72", 300, 150)}</svg>`;
-const make = (name, size, inset = 0) =>
-  sharp(Buffer.from(drawing(inset)), { density: 144 })
+const drawing = Object.fromEntries(
+  ["day", "night"].map((name) => [name, readFileSync(at("assets", `icon-${name}.svg`))]),
+);
+/** A drawing is a square of 512, with room around what is drawn. */
+const drawn = (name, size) =>
+  sharp(drawing[name], { density: (72 * size) / 512 })
     .resize(size, size)
     .png()
-    .toFile(resolve(out, name));
+    .toBuffer();
+
+/** On plain black, which iOS puts behind what is transparent anyway. `share`: how much of it the drawing has. */
+async function onBlack(file, size, share) {
+  const inner = Math.round(size * share);
+  // (Drawn larger and made smaller, or thin edges break.)
+  const mark = await sharp(await drawn("night", inner * 4))
+    .resize(inner, inner)
+    .png()
+    .toBuffer();
+  const before = Math.round((size - inner) / 2);
+  await sharp({ create: { width: size, height: size, channels: 3, background: "#000000" } })
+    .composite([{ input: mark, left: before, top: before }])
+    .removeAlpha()
+    .png()
+    .toFile(resolve(out, file));
+}
+
+/** Transparent, and as large as a tab lets it be: cut to the mark, made square again, with a little room. */
+async function forTab(file, name, size) {
+  const large = 2048;
+  const { data } = await sharp(await drawn(name, large))
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  let [left, top, right, foot] = [large, large, 0, 0];
+  for (let y = 0; y < large; y++)
+    for (let x = 0; x < large; x++)
+      // (Its shadow is not what one sees of it.)
+      if (data[(y * large + x) * 4 + 3] > 96) {
+        [left, right] = [Math.min(left, x), Math.max(right, x)];
+        [top, foot] = [Math.min(top, y), Math.max(foot, y)];
+      }
+  const [wide, tall] = [right - left + 1, foot - top + 1];
+  const side = Math.round(Math.max(wide, tall) / 0.92);
+  const mark = await sharp(await drawn(name, large))
+    .extract({ left, top, width: wide, height: tall })
+    .png()
+    .toBuffer();
+  const square = await sharp({
+    create: { width: side, height: side, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+  })
+    .composite([
+      { input: mark, left: Math.round((side - wide) / 2), top: Math.round((side - tall) / 2) },
+    ])
+    .png()
+    .toBuffer();
+  await sharp(square).resize(size, size).png().toFile(resolve(out, file));
+}
+
 await Promise.all([
-  make("icon-192.png", 192),
-  make("icon-512.png", 512),
-  make("maskable-512.png", 512, 24),
-  make("apple-touch-icon.png", 180),
-  make("favicon-32.png", 32),
+  onBlack("boat-180.png", 180, 0.84),
+  onBlack("boat-192.png", 192, 0.84),
+  onBlack("boat-512.png", 512, 0.84),
+  onBlack("boat-maskable-512.png", 512, 0.66),
+  forTab("boat-tab-day.png", "day", 64),
+  forTab("boat-tab-night.png", "night", 64),
 ]);
