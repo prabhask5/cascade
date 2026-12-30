@@ -14,6 +14,7 @@ import { type Begin, itemOf, type Sample } from "@/lib/demo/app";
 import { forward } from "@/lib/demo/clock";
 import { MORE } from "@/lib/demo/more";
 import type { Sound } from "@/lib/demo/sound";
+import { viewersTheme } from "@/lib/demo/door";
 import {
   dealtElsewhere,
   elsewhere,
@@ -1266,7 +1267,7 @@ const YOURS: Journey = {
     },
     {
       part: "Night",
-      says: "Night rises over the page. And day again.",
+      says: "Night is one switch. It goes over the page, and back again.",
       passed: nothing,
       does: async () => {
         await named("Night", ".panel");
@@ -1284,7 +1285,11 @@ const YOURS: Journey = {
           await named(step, ".size-keys");
           await rest(500);
         }
-        for (const which of ["Night", "Day", /^As the/]) {
+        // The last one is what the viewer has.
+        const own = { night: "Night", day: "Day", system: /^As the/ }[viewersTheme()];
+        for (const which of ["Night", "Day", /^As the/, own].filter(
+          (each, i) => i === 3 || String(each) !== String(own),
+        )) {
           await key(which, ".segments");
           await rest(1500);
         }
@@ -2056,7 +2061,7 @@ const ASHORE: Journey = {
     {
       says: "It came. My list is empty, and so is this phone.",
       does: async () => {
-        await opens("app", { listed: false, here: [], theme: "day" });
+        await opens("app", { listed: false, here: [] });
         await see(".card", 20);
         await tab("Listen");
         await key(/^My list/, ".listen");
@@ -2073,7 +2078,6 @@ const ASHORE: Journey = {
         await opens("app", {
           stories: [],
           sources: [],
-          theme: "day",
           before: () => {
             world.deals = "nothing";
           },
@@ -2086,7 +2090,7 @@ const ASHORE: Journey = {
       part: "A wrong address",
       says: "An old link leads to nothing. There is a way back.",
       does: async () => {
-        await opens("lost", { theme: "day" });
+        await opens("lost");
         await see(".trouble-page", 20);
         await rest(3800);
         await key("To Browse", ".trouble-page");

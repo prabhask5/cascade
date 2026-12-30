@@ -162,7 +162,7 @@ export function Choosing({
   };
 
   return (
-    <div className="choosing" data-ready={ready || undefined}>
+    <div className="choosing" data-ask={ask} data-ready={ready || undefined}>
       <div ref={words_}>
         <h1>{words[ask][0]}</h1>
         <p className="say">{words[ask][1]}</p>

@@ -1,70 +1,170 @@
-/* Demo mode: its sign, the list of the journeys, and the bar of the one that plays. All of it lies over
-   the page, which keeps no room for it. */
-.demo-stage {
-  position: absolute;
-  inset: 0;
+/* What the demo has of its own: its sign, the list of the journeys, and the bar of the one that plays. All
+   of it lies over the page, which keeps no room for it, and folds into one dot in the page's margin.
+   Nothing here is about anything of the app: tests/e2e/demo-rules.spec.ts. */
+.demo-sign,
+.demo-dot,
+.demo-bar {
+  /* The margin of a page, which has nothing in it; and where the dot is in it. */
+  --rim: 16px;
+  --down: 0.42;
+  --at: calc(100% * var(--down));
+  --right: env(safe-area-inset-right, 0px);
+  /* Free of the clock, and of the strip that iOS blurs on the Home Screen. */
+  --clear: calc(var(--top) + 9px);
 }
+@media (min-width: 900px) {
+  .demo-sign,
+  .demo-dot,
+  .demo-bar {
+    --rim: 24px;
+    --clear: calc(var(--top) + 12px);
+  }
+}
+@media (max-width: 899px) and (max-height: 600px) {
+  .demo-sign,
+  .demo-dot,
+  .demo-bar {
+    --down: 0.5;
+  }
+}
+@media (display-mode: standalone) {
+  .demo-sign,
+  .demo-dot,
+  .demo-bar {
+    --clear: max(38px, var(--top) + 9px);
+  }
+  .demo-list {
+    --head: max(38px, var(--top) + 9px);
+  }
+}
+/* On a very short screen the rows at the head of a page come down to where a finger's room would be. */
+.demo-dot,
+.demo-bar .ring {
+  --room: 72px;
+}
+@media (max-width: 899px) and (max-height: 700px) {
+  .demo-dot,
+  .demo-bar .ring {
+    --room: 44px;
+  }
+}
+/* ── the dot ── as wide as the margin and tall enough for a finger, with less of it to be seen */
+.demo-dot,
+.demo-bar .ring {
+  position: absolute;
+  top: calc(var(--at) - var(--room) / 2);
+  right: var(--right);
+  width: var(--rim);
+  height: var(--room);
+  cursor: pointer;
+}
+.demo-dot {
+  z-index: 170;
+}
+.demo-dot i,
+.demo-bar .ring i {
+  position: absolute;
+  top: calc(50% + 2px - var(--rim) / 2);
+  right: 2px;
+  width: calc(var(--rim) - 4px);
+  height: calc(var(--rim) - 4px);
+  border-radius: 50%;
+}
+.demo-dot i {
+  background: #f5e8b2;
+  box-shadow:
+    inset 0 0 0 1px rgba(37, 36, 63, 0.4),
+    0 1px 3px rgba(37, 36, 63, 0.3);
+}
+.demo-dot:focus-visible,
+.demo-bar .ring:focus-visible {
+  outline-offset: -2px;
+}
+/* ── the sign ── */
 .demo-sign {
   position: absolute;
   z-index: 170;
-  /* As far to the left as leaves the buttons at the right free. */
-  --at: min(50vw - 10px, 100vw - 214px);
-  left: var(--at);
-  top: calc(var(--top) + 9px);
-  translate: -50%;
-  transition: translate var(--ms-settle) var(--lively);
-  height: 44px;
+  right: calc(var(--right) + 8px);
+  top: calc(var(--at) - 22px);
+  filter: drop-shadow(0 2px 2px rgba(37, 36, 63, 0.14))
+    drop-shadow(0 8px 12px rgba(37, 36, 63, 0.18));
+}
+.demo-sign[data-at="top"] {
+  top: var(--clear);
+}
+.demo-sign > div {
   display: flex;
   align-items: center;
-  padding: 0 6px 0 14px;
-  border-radius: 16px;
+  height: 44px;
+  padding: 0 4px 0 16px;
+  border-radius: 22px;
   background: #f5e8b2;
   color: #25243f;
   font: 600 15px/1 var(--font-ui);
   white-space: nowrap;
-  box-shadow:
-    0 2px 3px rgba(37, 36, 63, 0.1),
-    0 10px 22px rgba(37, 36, 63, 0.13);
 }
-/* In Settings the way back has a name, and nothing is at the right. */
-@media (max-width: 899px) {
-  :root:has(.set-back) .demo-sign {
-    translate: calc(-50% + max(0px, 222px - var(--at)));
-  }
-  /* The player has a wider button at the right. */
-  :root:has(.player) .demo-sign {
-    translate: calc(-50% - max(0px, var(--at) - 162px));
-  }
+.demo-sign[data-at="top"] > div {
+  padding-right: 8px;
 }
-.demo-sign .show {
+.demo-sign .demo-show {
   height: 44px;
-  width: 84px;
+  padding: 0 11px;
   font-weight: 600;
   text-decoration: underline 1.5px;
   text-underline-offset: 4px;
 }
-.demo-sign .out {
+.demo-sign .demo-out {
+  position: relative;
   height: 32px;
-  padding: 0 11px;
-  border-radius: 11px;
+  padding: 0 12px;
+  border-radius: 16px;
   background: #25243f;
   color: #f5e8b2;
   font-weight: 600;
+}
+/* A finger is larger than it looks. */
+.demo-sign .demo-out::after {
+  position: absolute;
+  inset: -6px 0;
+  content: "";
+}
+.demo-sign .demo-fold {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+}
+.demo-sign svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.3;
 }
 
 /* What lies over the whole page ends above its last pixels, where Safari looks for the colour of the
    strip under it (`.foot`, components/shell.tsx). The played keyboard goes down to the end. */
 .demo-bar,
 .demo-pane,
-.demo-list,
-.demo-card,
 .demo-hand:not(:has(.demo-board)) {
   --free: 13px;
+}
+/* And what is a page of its own has a foot of its own. */
+.demo-foot {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 9;
+  height: 12px;
+  background: var(--ground);
+  pointer-events: none;
 }
 /* ── the bar ── its box and the line are drawn (bar.tsx), and its keys stand on them ── */
 .demo-bar {
   position: absolute;
   inset: 0 0 var(--free);
+  --at: calc((100% + var(--free)) * var(--down));
   z-index: 190;
   overflow: hidden;
   color: #25243f;
@@ -94,7 +194,7 @@
 }
 .demo-bar .face {
   position: absolute;
-  top: calc(var(--top) + 9px);
+  top: var(--clear);
   right: 8px;
   left: 8px;
   height: 108px;
@@ -106,12 +206,6 @@
   pointer-events: auto;
 }
 .demo-bar .ring {
-  position: absolute;
-  top: calc(var(--top) + 113px);
-  right: 12px;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
   pointer-events: auto;
 }
 .demo-bar [inert] {
@@ -185,7 +279,7 @@
 /* ── the card a jump is made under ── */
 .demo-card {
   position: absolute;
-  inset: 0 0 var(--free);
+  inset: 0;
   z-index: 180;
   padding: 0 28px;
   display: grid;
@@ -263,10 +357,6 @@
 }
 
 /* ── the hand ── */
-.demo-stage .card[data-hovered] .card-x {
-  opacity: 1;
-  pointer-events: auto;
-}
 .demo-hand {
   position: absolute;
   inset: 0 0 var(--free, 0);
@@ -356,31 +446,36 @@
   flex: 1;
 }
 
-/* ── the list ── */
+/* ── the list ── a page of the app's kind, so it is made of the same parts */
 .demo-list {
   position: absolute;
-  inset: 0 0 var(--free);
+  inset: 0;
   z-index: 165;
-  padding: calc(var(--top) + 66px) 20px calc(var(--bottom) + 20px);
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-  background: var(--ground);
+  overflow: clip;
+  pointer-events: none;
+}
+.demo-list > div {
+  pointer-events: auto;
   outline: none;
 }
-.demo-list h1 {
-  font: 400 36px/42px var(--font-name);
+.demo-list .head {
+  justify-content: space-between;
 }
-.demo-list > p {
+.demo-list header button {
+  margin-right: -8px;
+}
+.demo-list p {
   margin: 8px 0 14px;
   color: var(--soft);
   line-height: 20px;
 }
-.demo-list > .key {
-  width: 100%;
+.demo-list [data-main] {
   margin-bottom: 8px;
+  background: var(--deep);
+  color: var(--on-deep);
 }
 .demo-list ol {
-  margin: 8px 0 0;
+  margin: 16px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -414,31 +509,18 @@
   color: var(--soft);
 }
 @media (min-width: 900px) {
-  .demo-sign,
-  .demo-bar .face {
-    top: 12px;
-  }
-  .demo-sign {
-    left: 50%;
+  .demo-list header,
+  .demo-list p,
+  .demo-list ol,
+  .demo-list [data-main],
+  .demo-list [data-main] + button {
+    max-width: 640px;
+    margin-inline: auto;
   }
   .demo-bar .face {
     max-width: 420px;
   }
-  .demo-bar .ring {
-    top: 5px;
+  .demo-foot {
+    display: none;
   }
-  .demo-list {
-    inset: 64px auto auto calc(50% - 230px);
-    width: 460px;
-    max-height: calc(100dvh - 90px);
-    padding: 16px 20px 18px;
-    border-radius: 20px;
-    box-shadow:
-      0 16px 50px rgba(0, 0, 0, 0.27),
-      0 0 0 1px var(--line);
-  }
-}
-/* Safari paints what lies under the page in the colour of its foot (components/shell.tsx). */
-:root:has(.demo-list, .demo-card:not([data-gone])) .foot {
-  background: var(--ground);
 }

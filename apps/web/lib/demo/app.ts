@@ -325,9 +325,15 @@ export async function prepare(begin: Begin): Promise<void> {
 
 export function demoApp(): App {
   const begin = begun;
-  const app = new App({
+  const app: App = new App({
     ...REAL,
-    demo: true,
+    // As if every story had its pictures here, beside the episodes.
+    used: () => {
+      const { items, texts } = app.store.snapshot;
+      const stories = [...items.values()].filter(({ id }) => texts.has(id)).length;
+      return Promise.resolve(app.shelf.bytes() + stories * 3.2e6);
+    },
+    keep: { pictures: () => {}, art: () => {} },
     hear: (changed) => {
       watch.live = { ...watch.live, on: world.live };
       return onChange((path) => {

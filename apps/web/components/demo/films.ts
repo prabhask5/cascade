@@ -1,5 +1,7 @@
 // How Cascade opens, and the boat that goes by while it loads, in a journey: both are before the app, so a
 // journey puts them over it, and holds them with everything else.
+import { recall } from "@/lib/client/device";
+import { isNight } from "@/lib/client/theme";
 import { still } from "@/lib/motion";
 import { isRushed, whenHeld } from "@/lib/demo/clock";
 import { isWide, lift, rest, until } from "./hand";
@@ -39,7 +41,7 @@ export async function film(): Promise<void> {
       width: innerWidth,
       height: innerHeight,
       dense: Math.min(2, devicePixelRatio || 1),
-      night: document.documentElement.dataset.theme === "night",
+      night: isNight(recall("theme", "system")),
     },
     [drawn],
   );

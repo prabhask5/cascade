@@ -131,12 +131,13 @@ function takeFinger(): HTMLElement {
   return finger;
 }
 const down = (is: boolean) => void takeFinger().toggleAttribute("data-down", is);
+let hovered: HTMLElement | null | undefined;
 /** What a card has only under a mouse is there for this one, too. */
 function hover(el: Element | null): void {
-  const card = isWide() ? el?.closest(".card") : null;
-  for (const each of document.querySelectorAll("[data-hovered]"))
-    if (each !== card) each.removeAttribute("data-hovered");
-  card?.setAttribute("data-hovered", "");
+  const cross = isWide() ? el?.closest(".card")?.querySelector<HTMLElement>(".card-x") : null;
+  if (hovered && hovered !== cross) hovered.removeAttribute("style");
+  hovered = cross;
+  if (cross) Object.assign(cross.style, { opacity: "1", pointerEvents: "auto" });
 }
 /** The hand is taken away, so that what it did can be looked at. */
 export function lift(): void {
