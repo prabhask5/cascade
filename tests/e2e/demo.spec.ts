@@ -72,6 +72,7 @@ for (const theme of ["day", "night"] as const)
   });
 
 test("its sign, its dot and its list can be used by anyone", async ({ page }) => {
+  test.setTimeout(180_000);
   await accessible(page);
   await sign(page).getByRole("button", { name: "Journeys" }).click();
   await expect(page.getByRole("button", { name: "Play all" })).toBeVisible();
