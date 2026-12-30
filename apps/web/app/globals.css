@@ -21,7 +21,11 @@
   /* A test, or a frame around the page, can say how much the phone takes at each end. */
   --top: max(env(safe-area-inset-top, 0px), var(--inset-top, 0px));
   --bottom: max(env(safe-area-inset-bottom, 0px), var(--inset-bottom, 0px));
-  --head: calc(max(var(--top), 9px) + 9px);
+  /* Where a page may begin: below the clock, with a little air. */
+  --clock: max(var(--top), var(--least, 9px));
+  /* Where what sticks stays. */
+  --stuck: max(var(--top), var(--clock) - 9px);
+  --head: calc(var(--clock) + 9px);
   --bar: calc(82px + max(var(--bottom) - 8px, 0px));
   --reading: 19px;
   --card-shadow: 0 2px 3px rgba(37, 36, 63, 0.1), 0 10px 22px rgba(37, 36, 63, 0.13);
@@ -101,6 +105,12 @@ body {
 @media (display-mode: standalone) {
   html {
     min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px)));
+  }
+}
+/* And there iOS 27 lays a blur over the first 34 px of the page, where nothing of ours is then. */
+@media (display-mode: standalone) and (hover: none) {
+  :root {
+    --least: 31px;
   }
 }
 body {
@@ -494,7 +504,7 @@ main {
 }
 /* Under the clock as well, once it sticks. */
 .page > .stick {
-  top: var(--top);
+  top: var(--stuck);
 }
 .page > .stick::before {
   content: "";
@@ -503,7 +513,7 @@ main {
   right: 0;
   /* (Into it by a pixel, or a line could be seen between the two.) */
   bottom: calc(100% - 1px);
-  height: calc(var(--top) + 1px);
+  height: calc(var(--stuck) + 1px);
   background: var(--ground);
 }
 /* A page with nothing that sticks has only this. */
@@ -1037,7 +1047,7 @@ main {
 .ribbon {
   position: absolute;
   right: 26px;
-  top: calc(max(var(--top), 9px) + 51px);
+  top: calc(var(--clock) + 51px);
   width: 24px;
   height: 104px;
   overflow: hidden;
@@ -1106,7 +1116,7 @@ main {
   position: absolute;
   left: 16px;
   right: 16px;
-  top: calc(max(var(--top), 9px) + 7px);
+  top: calc(var(--clock) + 7px);
   display: flex;
   justify-content: space-between;
   pointer-events: none;
@@ -1432,14 +1442,14 @@ main {
 .listen-name {
   position: absolute;
   left: 20px;
-  top: calc(max(var(--top), 9px) + 7px);
+  top: calc(var(--clock) + 7px);
   font-size: 32px;
   line-height: 36px;
   color: light-dark(#25243f, var(--ink));
 }
 .listen-sheet {
   position: relative;
-  margin-top: calc(max(var(--top), 9px) + 81px);
+  margin-top: calc(var(--clock) + 81px);
   min-height: calc(100% - 128px);
   filter: drop-shadow(0 -4px 8px var(--shade));
 }
@@ -1672,7 +1682,7 @@ main {
   overflow: hidden;
   z-index: 2;
   will-change: transform;
-  --sheet-top: calc(max(var(--top), 9px) + 169px);
+  --sheet-top: calc(var(--clock) + 169px);
 }
 .player-shade {
   display: none;
@@ -1744,7 +1754,7 @@ main {
   position: absolute;
   left: 16px;
   right: 16px;
-  top: calc(max(var(--top), 9px) + 7px);
+  top: calc(var(--clock) + 7px);
   display: flex;
   justify-content: space-between;
   z-index: 2;
@@ -2528,7 +2538,7 @@ main {
 .cascade h1 {
   position: absolute;
   left: 28px;
-  top: calc(max(var(--top), 9px) + 45px);
+  top: calc(var(--clock) + 45px);
   font-size: 62px;
   line-height: 64px;
   color: var(--ink);
@@ -2536,7 +2546,7 @@ main {
 .cascade p {
   position: absolute;
   left: 30px;
-  top: calc(max(var(--top), 9px) + 117px);
+  top: calc(var(--clock) + 117px);
   font-size: 18px;
   font-weight: 600;
   color: var(--soft);
@@ -2545,7 +2555,7 @@ main {
 .cascade strong {
   position: absolute;
   left: 30px;
-  top: calc(max(var(--top), 9px) + 148px);
+  top: calc(var(--clock) + 148px);
   font: 400 25px/30px var(--font-name);
   font-variant-numeric: tabular-nums;
 }
@@ -2714,7 +2724,7 @@ main {
   width: 100%;
 }
 .layers h1 {
-  padding: calc(max(var(--top), 9px) + 37px) 24px 0;
+  padding: calc(var(--clock) + 37px) 24px 0;
   font-size: 36px;
   line-height: 40px;
 }
@@ -2736,7 +2746,7 @@ main {
   right: 0;
   bottom: 0;
   /* How much of each sheet is seen: less on a short phone, so that the words above stay clear. */
-  --step: clamp(60px, (100dvh - var(--top) - 322px) / (var(--count) - 1), 92px);
+  --step: clamp(60px, (100dvh - var(--clock) - 313px) / (var(--count) - 1), 92px);
   height: calc(var(--count) * var(--step) + 52px);
 }
 .layer-sheet {
@@ -3363,7 +3373,7 @@ main {
 }
 @media (max-height: 720px) and (max-width: 899px) {
   .player {
-    --sheet-top: calc(max(var(--top), 9px) + 80px);
+    --sheet-top: calc(var(--clock) + 80px);
   }
 }
 

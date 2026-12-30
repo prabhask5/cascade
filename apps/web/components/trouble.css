@@ -4,7 +4,7 @@
   inset: 0;
   overflow: hidden auto;
   background: var(--ground);
-  padding: calc(max(var(--top), 9px) + 10px) 16px calc(var(--bar) + 20px);
+  padding: calc(var(--clock) + 10px) 16px calc(var(--bar) + 20px);
 }
 /* Over the tabs, where the page was that it stands for. */
 .trouble-page[data-over] {
