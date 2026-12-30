@@ -8,6 +8,7 @@ import type {
   Traffic,
 } from "@cascade/shared/api";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { copy, NOT_COPIED } from "@/lib/client/copy";
 import { useApp, useStore, useView } from "@/lib/client/go";
 import { useLive } from "@/lib/client/live";
 import { place } from "@/lib/client/place";
@@ -679,10 +680,7 @@ function Supabase({
         className="key"
         style={{ marginTop: 8 }}
         onClick={() =>
-          void navigator.clipboard?.writeText(report()).then(
-            () => setSaid("The report is copied."),
-            () => setSaid("This browser does not let it be copied."),
-          )
+          void copy(report()).then((is) => setSaid(is ? "The report is copied." : NOT_COPIED))
         }
       >
         <Icon name="copy" size={20} width={2} />

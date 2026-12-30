@@ -27,6 +27,8 @@ export const metadata: Metadata = {
   },
   // Written out, and not as `appleWebApp`: that adds a style for the status bar, and with any of them
   // iOS lays a blur over the top of the page. With none it paints the bar in the page's own colour.
+  // (And no picture for the launch: iOS keeps the one of the light in which the app was added, for good,
+  // and by night would start with a bright one.)
   other: { "mobile-web-app-capable": "yes", "apple-mobile-web-app-title": "Cascade" },
 };
 

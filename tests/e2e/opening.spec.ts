@@ -40,6 +40,35 @@ test("it opens with a film when it is started, which holds nothing up and is ove
   await expect(calm.locator(".card").first()).toBeVisible();
 });
 
+test("signed out and in the demo it opens so too, over the whole window and from its middle", async ({
+  browser,
+}) => {
+  for (const [at, there] of [
+    ["/", ".code[data-ready]"],
+    ["/demo", ".app .card"],
+    ["/demo/signin", ".code[data-ready]"],
+  ] as const) {
+    const fresh = await browser.newContext();
+    const page = await fresh.newPage();
+    await page.goto(at);
+    const film = page.locator("body > .opening[data-drawn]");
+    await expect(film, at).toBeVisible();
+    const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+    expect(await film.boundingBox(), at).toEqual({ x: 0, y: 0, width, height });
+    // The demo's own sign comes after it.
+    await expect(page.locator(there).first()).toBeAttached();
+    await expect(page.locator(".demo-sign, .demo-dot")).toHaveCount(0);
+    await expect(page.locator(".opening")).toHaveCount(0, { timeout: 8000 });
+    await expect(page.locator(there).first()).toBeVisible();
+    await expect(page.locator(".demo-sign")).toHaveCount(at === "/" ? 0 : 1);
+    // Loaded again it was open before.
+    await page.reload();
+    await expect(page.locator(there).first()).toBeVisible();
+    await expect(page.locator(".opening")).toHaveCount(0);
+    await fresh.close();
+  }
+});
+
 test.describe("on a slow line", () => {
   test.use({ serviceWorkers: "block" });
   test("a boat goes by until the app is there, and no film is waited for", async ({ page }) => {

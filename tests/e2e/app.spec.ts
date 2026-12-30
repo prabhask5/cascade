@@ -479,6 +479,23 @@ test("a token is shown once beside the address, and stopped only when that is su
   const sync = () =>
     page.request.get("/api/v1/sync?after=0", { headers: { Authorization: `Bearer ${token}` } });
   expect((await sync()).status()).toBe(200);
+  // Copied in a browser that does not let a page do so: the old way, and with that shut as well it says
+  // so, and has it selected.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+    const { execCommand } = document;
+    document.execCommand = (...all) => {
+      return execCommand.apply(document, all) || true;
+    };
+  });
+  await made.getByRole("button", { name: "Copy: Token" }).click();
+  await expect(made.getByRole("button", { name: "Copied" })).toBeVisible();
+  await page.evaluate(() => {
+    document.execCommand = () => false;
+  });
+  await made.getByRole("button", { name: "Copy: Token" }).click();
+  await expect(made.getByRole("status")).toHaveText("This browser does not let it be copied.");
+  expect(await page.evaluate(() => String(getSelection()))).toBe(token);
   const row = page.locator(".row").filter({ hasText: "Morning script" });
   await expect(row).toContainText(`${token.slice(0, 7)}…`);
   await row.getByRole("button", { name: /^Stop it/ }).click();

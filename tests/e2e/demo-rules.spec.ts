@@ -94,7 +94,7 @@ async function goTo(page: Page, name: string): Promise<void> {
 }
 /** As it is from the Home Screen, with a clock over it. No browser can be told so from outside: the page
  *  is, and its styles for it are switched on as they come. */
-async function fromHomeScreen(page: Page): Promise<void> {
+async function fromHomeScreen(page: Page, clock = 62): Promise<void> {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
     const HOME = /\(display-mode:\s*standalone\)/;
@@ -111,7 +111,7 @@ async function fromHomeScreen(page: Page): Promise<void> {
     addEventListener("load", put, true);
   });
   await page.setViewportSize({ width: 402, height: 874 });
-  await insets(page, 62, 34);
+  await insets(page, clock, 34);
 }
 /** What the phone takes at each end. */
 const insets = (page: Page, top: number, bottom: number) =>
@@ -594,4 +594,49 @@ test("after a journey by night it is as light as before", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
   // And nothing of the app's own is changed by it.
   expect(await page.evaluate(() => localStorage.getItem("cr-theme"))).toBeNull();
+});
+
+// ── from the Home Screen, the app and the demo ─────────────────────────────
+// iOS begins such a page below the clock, and since 27 lays a blur over its first 34 px.
+test("from the Home Screen nothing of the app is in the strip that iOS blurs", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "a phone's");
+  test.slow();
+  await fromHomeScreen(page, 0);
+  /** What there is to read or press that is cut by that strip. */
+  const blurred = () =>
+    page.evaluate(() =>
+      [
+        ...document.querySelectorAll(
+          ".app :is(button, a, input, h1, h2, svg), .code button, .setup h1",
+        ),
+      ]
+        .filter((el) => {
+          const { top, bottom, left, width, height } = el.getBoundingClientRect();
+          const seen = document.elementFromPoint(left + width / 2, Math.max(1, top + height / 2));
+          return top < 34 && bottom > 0 && seen && (el.contains(seen) || seen.contains(el));
+        })
+        .map((el) => `${el.tagName} ${el.getAttribute("class")} ${el.textContent?.slice(0, 20)}`),
+    );
+  for (const name of Object.keys(PAGES)) {
+    await goTo(page, name);
+    expect(await blurred(), name).toEqual([]);
+  }
+  // And the rows of Browse, which stay while the cards go by below them.
+  await goTo(page, "Browse");
+  await page
+    .locator(".tab[data-here] .page, .page")
+    .first()
+    .evaluate((el) => {
+      const goes = (at: Element | null): Element =>
+        !at || at.scrollHeight > at.clientHeight + 4
+          ? (at ?? document.body)
+          : goes(at.parentElement);
+      goes(el).scrollTop = 500;
+    });
+  const chip = page.getByRole("button", { name: "All", exact: true });
+  await expect.poll(async () => Math.round((await chip.boundingBox())?.y ?? 0)).toBeLessThan(60);
+  expect((await chip.boundingBox())?.y).toBeGreaterThanOrEqual(34);
 });

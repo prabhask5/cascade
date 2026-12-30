@@ -27,6 +27,15 @@ export function Sign({
 }) {
   const [open, setOpen] = useState(() => sessionStorage.getItem(DOT) === null);
   const [asks, setAsks] = useState(false);
+  /** How the app opens is over everything (lib/client/opening.ts): it comes after that. */
+  const [waits, setWaits] = useState(() => document.querySelector("body > .opening") !== null);
+  useEffect(() => {
+    if (!waits) return;
+    const over = () => setWaits(false);
+    if (!document.querySelector("body > .opening")) return over();
+    addEventListener("cr-open", over);
+    return () => removeEventListener("cr-open", over);
+  }, [waits]);
   const pill = useRef<HTMLDivElement>(null);
   const dot = useRef<HTMLButtonElement>(null);
   const isOpen = useRef(open);
@@ -35,6 +44,8 @@ export function Sign({
   const goesOn = useRef(false);
 
   const fold = (how: "touched" | "by its key") => {
+    // (A touch that ends the film is none on the page.)
+    if (waits) return;
     sessionStorage.setItem(DOT, "");
     if (!isOpen.current) return;
     isOpen.current = false;
@@ -98,7 +109,7 @@ export function Sign({
     };
   }, []);
 
-  const isThere = (asks || open) && !isCovered;
+  const isThere = (asks || open) && !isCovered && !waits;
   const place = asks ? "top" : "side";
   // Before it is painted, or it would be seen whole for a frame first.
   useLayoutEffect(() => {
@@ -117,7 +128,7 @@ export function Sign({
     dot.current.focus({ preventScroll: true });
   });
 
-  if (isCovered) return null;
+  if (isCovered || waits) return null;
   if (!isThere)
     return (
       <button

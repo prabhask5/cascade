@@ -2,6 +2,15 @@
 
 What changed for whoever uses Cascade or builds on it. The newest is on top. Cascade is deployed from `main`; Settings, About and `GET /api/v1/instance` say which version runs.
 
+## 1.1.0, 30 December 2026
+
+- A new icon: the paper boat alone. To have it on an iPhone, remove Cascade from the Home Screen and add it again.
+- The demo is the live app to the last pixel. What it has of its own is one sign, which folds into a small dot at the edge with your first tap. A journey's bar folds into the same dot. Day and night stay as you have them.
+- Cascade opens with its film also when you are signed out, and in the demo. It fills the whole window.
+- From the Home Screen nothing is behind the strip at the top that iOS 27 blurs.
+- Nothing is cut off on a narrow iPhone. A word without an end breaks, and what is written from the right begins there.
+- A token, the SQL and the report can be copied without https too. Where a browser does not let it, it says so and has the text selected.
+
 ## 1.0.0, 29 December 2026
 
 ### The same as in the other apps
