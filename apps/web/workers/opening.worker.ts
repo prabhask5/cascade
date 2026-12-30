@@ -12,16 +12,20 @@ interface Colours {
   sky: string;
   sun: string;
   waters: readonly string[];
+  /** The boat's, as the icon has them by day and by night: its sail and its hull, each in light and in shade. */
+  boat: readonly [string, string, string, string];
 }
 const DAY: Colours = {
   sky: "#e4eafb",
   sun: "#f5e8b2",
   waters: ["#d3c4ec", "#b9c8f1", "#8fa8e6", "#3d3a72"],
+  boat: ["#d3c4ec", "#a78fd6", "#f1b4c0", "#d98496"],
 };
 const NIGHT: Colours = {
   sky: "#202140",
   sun: "#d8cc9a",
   waters: ["#746883", "#626c88", "#495a83", "#26254c"],
+  boat: ["#fbfbfd", "#d3c4ec", "#f1b4c0", "#d98496"],
 };
 type Ctx = OffscreenCanvasRenderingContext2D;
 
@@ -35,10 +39,10 @@ const back = (t: number) => 1 + 2.9 * (cl(t) - 1) ** 3 + 1.9 * (cl(t) - 1) ** 2;
 const RAD = Math.PI / 180;
 
 const BOAT = [
-  ["M32 3 46 27H18z", "#fbfbfd"],
-  ["M32 3 46 27H32z", "#d9dbea"],
-  ["M3 24l29 4 29-4-12 18q-1 2-3 2H18q-2 0-3-2z", "#f1c4cc"],
-  ["M32 28l29-4-12 18q-1 2-3 2H32z", "#dd9baa"],
+  "M32 3 46 27H18z",
+  "M32 3 46 27H32z",
+  "M3 24l29 4 29-4-12 18q-1 2-3 2H18q-2 0-3-2z",
+  "M32 28l29-4-12 18q-1 2-3 2H32z",
 ] as const;
 /** How far down each sheet of water is, how long its waves, when it comes and how fast it goes by. */
 const SEA = [
@@ -151,7 +155,8 @@ self.addEventListener("message", ({ data }: MessageEvent<Begin | "stand" | "go">
   canvas.width = Math.round(width * dense);
   canvas.height = Math.round(height * dense);
   const x = canvas.getContext("2d") as Ctx;
-  const boat = BOAT.map(([path, colour]) => [new Path2D(path), colour] as const);
+  const colours = night ? NIGHT : DAY;
+  const boat = BOAT.map((path, i) => [new Path2D(path), colours.boat[i] as string] as const);
   let ms = 0;
   let was: number | undefined;
   const frame = (now: number) => {
@@ -161,7 +166,7 @@ self.addEventListener("message", ({ data }: MessageEvent<Begin | "stand" | "go">
     if (ms >= END) return self.postMessage("over");
     x.setTransform(dense, 0, 0, dense, 0, 0);
     x.clearRect(0, 0, width, height);
-    draw(x, ms, width, height, night ? NIGHT : DAY, boat);
+    draw(x, ms, width, height, colours, boat);
     if (ms === 0) self.postMessage("drawn");
     requestAnimationFrame(frame);
   };

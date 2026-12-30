@@ -15,10 +15,10 @@ export function manifest(demo: boolean): MetadataRoute.Manifest {
     background_color: tokens.color.ground.day,
     theme_color: tokens.color.ground.day,
     icons: [
-      { src: "/demo/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/demo/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/demo/icons/boat-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/demo/icons/boat-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       {
-        src: "/demo/icons/maskable-512.png",
+        src: "/demo/icons/boat-maskable-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",

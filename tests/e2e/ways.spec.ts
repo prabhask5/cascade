@@ -34,7 +34,24 @@ test("everything a page loads is under /demo or /api, and the app is found on th
   expect(files.filter((f) => !/^\/(demo|api)\//.test(f))).toEqual([]);
   const app = await (await request.get("/demo/app.webmanifest")).json();
   expect(app).toMatchObject({ id: "/", start_url: "/", scope: "/" });
+  expect(app.icons.map(({ purpose }: { purpose: string }) => purpose)).toEqual([
+    "any",
+    "any",
+    "maskable",
+  ]);
   for (const { src } of app.icons) expect((await request.get(src)).status(), src).toBe(200);
+  // The tab has the boat by day or by night, as the device is; the Home Screen has the one on black.
+  const links = [...html.matchAll(/<link rel="(icon|apple-touch-icon)"[^>]*>/g)].map(
+    ([tag]) => tag,
+  );
+  expect(links).toHaveLength(3);
+  for (const [name, scheme] of [
+    ["day", "light"],
+    ["night", "dark"],
+  ])
+    expect(links.find((tag) => tag.includes(`boat-tab-${name}.png`))).toContain(
+      `media="(prefers-color-scheme: ${scheme})"`,
+    );
   const demo = await (await request.get("/demo/demo.webmanifest")).json();
   expect(demo).toMatchObject({ id: "/demo", start_url: "/demo", scope: "/demo" });
 });

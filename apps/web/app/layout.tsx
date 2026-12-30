@@ -16,8 +16,14 @@ export const metadata: Metadata = {
   manifest: "/demo/app.webmanifest",
   robots: { index: false, follow: false },
   icons: {
-    icon: [{ url: "/demo/icons/favicon-32.png", sizes: "32x32", type: "image/png" }],
-    apple: [{ url: "/demo/icons/apple-touch-icon.png", sizes: "180x180" }],
+    // (Made by scripts/make-icons.mjs. A tab is light or dark as the device is.)
+    icon: (["day", "night"] as const).map((name) => ({
+      url: `/demo/icons/boat-tab-${name}.png`,
+      sizes: "64x64",
+      type: "image/png",
+      media: `(prefers-color-scheme: ${name === "day" ? "light" : "dark"})`,
+    })),
+    apple: [{ url: "/demo/icons/boat-180.png", sizes: "180x180" }],
   },
   // Written out, and not as `appleWebApp`: that adds a style for the status bar, and with any of them
   // iOS lays a blur over the top of the page. With none it paints the bar in the page's own colour.
