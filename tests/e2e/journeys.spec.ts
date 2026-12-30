@@ -281,23 +281,30 @@ test("a field brings no keyboard up in a journey, and its own kind of it afterwa
   page,
 }) => {
   test.setTimeout(120_000);
-  await page.evaluate(() => {
+  const label = "Address of a feed or a website";
+  // The journey is stopped by the page itself, in the moment the field is gone to: that is too short
+  // to be seen from outside.
+  await page.evaluate((of) => {
     const seen: string[] = [];
     Object.assign(window, { seen });
     document.addEventListener("focusin", (e) => {
-      if (e.target instanceof HTMLInputElement) seen.push(e.target.inputMode);
+      const field = e.target;
+      if (!(field instanceof HTMLInputElement)) return;
+      const name = field.getAttribute("aria-label");
+      seen.push(`${name}: ${field.inputMode}`);
+      if (name !== of) return;
+      setTimeout(() =>
+        document.querySelector<HTMLElement>('.demo-bar [aria-label="Stop the journey"]')?.click(),
+      );
     });
-  });
+  }, label);
   await start(page, "Making it yours", 0.1);
-  const address = page.getByLabel("Address of a feed or a website");
-  await expect(address).toBeFocused({ timeout: 90_000 });
-  await expect(address).toHaveAttribute("inputmode", "none");
-  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
-  expect(new Set(seen)).toEqual(new Set(["none"]));
-  await key(page, "Stop the journey").click();
+  const seen = () => page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+  await expect.poll(seen, { timeout: 90_000 }).toContain(`${label}: none`);
+  expect((await seen()).filter((each) => !each.endsWith(": none"))).toEqual([]);
   await expect(sign(page)).toBeVisible();
-  await expect(address).not.toBeFocused();
-  await expect(address).toHaveAttribute("inputmode", "url");
+  await expect(page.getByLabel(label)).not.toBeFocused();
+  await expect(page.getByLabel(label)).toHaveAttribute("inputmode", "url");
 });
 
 test("nothing of a journey makes the page longer than the screen", async ({ page }) => {
