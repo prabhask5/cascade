@@ -78,7 +78,7 @@ function useCounts(): CatalogueCounts | null {
     app.backend.call<{ counts: CatalogueCounts }>("GET", "/catalogue/counts").then(
       ({ counts }) => {
         setCounts(counts);
-        if (!app.backend.demo) note("counts", counts);
+        note("counts", counts);
       },
       () => {},
     );

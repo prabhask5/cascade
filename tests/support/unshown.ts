@@ -73,9 +73,6 @@ export const UNSEEN: Record<string, string> = {
   Edge: DEVICE,
   Chrome: DEVICE,
 
-  "Demo mode": REAL,
-  "Invented things, to show somebody.": REAL,
-  "Open the demo": REAL,
   "This browser keeps nothing here. Use Safari or Chrome, not a private window.": REAL,
   "This browser may clear what is kept here when it runs out of room. …": REAL,
   "On the Home Screen, Cascade is asked to keep it.": REAL,

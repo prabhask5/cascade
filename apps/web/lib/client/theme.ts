@@ -6,7 +6,8 @@ import { again } from "./again";
 import { note, recall } from "./device";
 
 type Choice = Settings["theme"];
-export const THEME_SCRIPT = `try{var t=JSON.parse(localStorage.getItem("cr-theme"));if(t==="day"||t==="night")document.documentElement.dataset.theme=t}catch(e){}`;
+/** (The demo begins as the app is, and keeps for its tab what is changed there: lib/demo/door.ts.) */
+export const THEME_SCRIPT = `try{var t=JSON.parse(/^\\/demo(\\/|$)/.test(location.pathname)&&sessionStorage.getItem("cr-demo-theme")||localStorage.getItem("cr-theme"));if(t==="day"||t==="night")document.documentElement.dataset.theme=t}catch(e){}`;
 
 export const isNight = (choice: Choice): boolean =>
   choice === "night" || (choice === "system" && matchMedia("(prefers-color-scheme: dark)").matches);

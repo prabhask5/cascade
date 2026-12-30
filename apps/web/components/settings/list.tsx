@@ -86,18 +86,16 @@ export function Settings() {
         about="Feeds as OPML, and everything as one file"
         to="files"
       />
-      {!backend.demo && (
-        <Row name="Demo mode" about="Invented things, to show somebody.">
-          <button
-            type="button"
-            className="small-key"
-            aria-label="Open the demo"
-            onClick={() => void enterDemo()}
-          >
-            Open
-          </button>
-        </Row>
-      )}
+      <Row name="Demo mode" about="Invented things, to show somebody.">
+        <button
+          type="button"
+          className="small-key"
+          aria-label="Open the demo"
+          onClick={() => void enterDemo()}
+        >
+          Open
+        </button>
+      </Row>
       <Row name="About" about={`Version ${VERSION}, API`} to="about" />
     </SetPage>
   );

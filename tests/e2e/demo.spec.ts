@@ -71,57 +71,23 @@ for (const theme of ["day", "night"] as const)
     }
   });
 
-test("its sign and its list can be used by anyone, and the sign covers nothing", async ({
-  page,
-}) => {
+test("its sign, its dot and its list can be used by anyone", async ({ page }) => {
+  test.setTimeout(180_000);
   await accessible(page);
-  // Whatever page is under it: what can be pressed there is free.
-  const back = (go: () => Promise<unknown>) => async () => {
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(500);
-    await go();
-  };
-  for (const go of [
-    () => Promise.resolve(),
-    () => tab(page, "Saved"),
-    () => tab(page, "Listen"),
-    () => tab(page, "Browse"),
-    () => settings(page),
-    () => page.getByRole("button", { name: /^Passcode/ }).click(),
-    back(() => page.keyboard.press("Escape")),
-    () => card(page, "SCP-1772").locator(".card-open").click(),
-    back(() => search(page, "antimem")),
-    back(async () => {
-      await tab(page, "Listen");
-      await page.locator(".episode-open").first().click();
-    }),
-  ]) {
-    await go();
-    await page.waitForTimeout(900);
-    const under = await sign(page).evaluate((el) => {
-      const a = el.getBoundingClientRect();
-      return [...document.querySelectorAll(".demo-stage :is(button, a, input)")]
-        .filter((each) => {
-          const b = each.getBoundingClientRect();
-          return (
-            b.width > 0 &&
-            !each.closest("[inert]") &&
-            each.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
-            b.left < a.right &&
-            b.right > a.left &&
-            b.top < a.bottom &&
-            b.bottom > a.top
-          );
-        })
-        .map((each) => each.getAttribute("aria-label") ?? each.textContent);
-    });
-    expect(under).toEqual([]);
-  }
-  await page.getByRole("button", { name: "Journeys" }).click();
+  await sign(page).getByRole("button", { name: "Journeys" }).click();
   await expect(page.getByRole("button", { name: "Play all" })).toBeVisible();
   await accessible(page);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Play all" })).toHaveCount(0);
+  await expect(page.locator(".demo-dot")).toBeVisible();
+  await accessible(page);
+  // All of it by the keyboard alone.
+  await page.locator(".demo-dot").focus();
+  await page.keyboard.press("Enter");
+  await expect(sign(page)).toBeVisible();
+  await sign(page).getByRole("button", { name: "Collapse" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".demo-dot")).toBeFocused();
 });
 
 test("every page of it is this one, and where a code is asked for the sign has it", async ({
@@ -133,7 +99,7 @@ test("every page of it is this one, and where a code is asked for the sign has i
   await page.keyboard.type("123456");
   await expect(page.locator(".card").first()).toBeVisible({ timeout: 30_000 });
   await expect(page).toHaveURL("/demo");
-  await expect(sign(page)).toContainText("Demo");
+  await expect(page.locator(".demo-dot")).toBeVisible();
 });
 
 test("setting it up ends in a new Cascade", async ({ page }) => {

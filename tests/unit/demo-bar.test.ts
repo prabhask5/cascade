@@ -89,7 +89,7 @@ describe("the journeys as they are", () => {
 describe("the line", () => {
   const shape: Shape = {
     bar: { x: 8, y: 56, w: 386, h: 108 },
-    ring: { x: 342, y: 116, w: 48, h: 48 },
+    ring: { x: 388, y: 361, w: 12, h: 12 },
     corner: 20,
   };
   const ends = [0.25, 0.5, 1];
@@ -108,9 +108,18 @@ describe("the line", () => {
     expect((second?.[0]?.[0] as number) - to[0]).toBeCloseTo(3.2, 1);
   });
 
-  it("is a circle around the middle of the ring when it is collapsed", () => {
-    for (const { all } of pieces(shape, 1, ends, 0))
-      for (const [x, y] of points(all)) expect(Math.hypot(x - 366, y - 140)).toBeCloseTo(19, 0);
+  it("is one ring inside the dot when it is collapsed", () => {
+    for (const w of [12, 20]) {
+      const dot = { ...shape, ring: { x: 388, y: 361, w, h: w } };
+      const drawn = pieces(dot, 1, ends, 0).map(({ all }) => points(all));
+      for (const [x, y] of drawn.flat())
+        expect(Math.hypot(x - 388 - w / 2, y - 361 - w / 2)).toBeCloseTo(w * 0.35, 1);
+      // With no cut in it.
+      drawn.forEach((each, i) => {
+        const [last, next] = [each.at(-1), drawn[(i + 1) % drawn.length]?.[0]];
+        expect(Math.hypot(last![0] - next![0], last![1] - next![1])).toBeLessThan(0.1);
+      });
+    }
   });
 
   it("never leaves its box on the way", () => {

@@ -125,11 +125,7 @@ export function Connection() {
   const isKnown = useRef(false);
   isKnown.current = facts !== null;
   useEffect(() => {
-    if (backend.demo) return setRoom(171e6);
-    void navigator.storage?.estimate?.().then(
-      ({ usage }) => setRoom(usage ?? null),
-      () => {},
-    );
+    void backend.used().then(setRoom, () => {});
   }, [backend]);
   useEffect(() => {
     let asking = false;

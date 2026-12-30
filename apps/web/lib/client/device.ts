@@ -1,11 +1,14 @@
 // Small things this device remembers about itself, and what it is.
 let kept: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null = null;
 /** The demo's: whatever is remembered goes with the page, and nothing of the owner's is read. */
-export function forgetful(): void {
+export function forgetful(told: (key: string, value: string) => void): void {
   const all = new Map<string, string>();
   kept = {
     getItem: (key) => all.get(key) ?? null,
-    setItem: (key, value) => void all.set(key, value),
+    setItem: (key, value) => {
+      all.set(key, value);
+      told(key, value);
+    },
     removeItem: (key) => void all.delete(key),
   };
 }
