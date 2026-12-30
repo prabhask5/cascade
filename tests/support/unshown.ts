@@ -7,6 +7,7 @@ const REPORT = "Only in the report that Connection copies: it is never on the pa
 const DEVICE = "What the device it is played on is called: another one has another name.";
 const REAL = "Only the app itself has it, and not its demo.";
 const SOON = "Only until the first answer is there, a moment after the app was opened.";
+const REFUSED = "Only where a browser lets no page copy anything, which the demo cannot make it do.";
 
 /** Texts, as they are in the source. */
 export const UNSEEN: Record<string, string> = {
@@ -47,6 +48,8 @@ export const UNSEEN: Record<string, string> = {
   "Your server can’t be reached. No token was made.": SERVER,
   "Your server can’t be reached. It goes on.": SERVER,
   "Your server gave no reason.": SERVER,
+
+  "This browser does not let it be copied.": REFUSED,
 
   "none heard yet": SOON,
   "nothing sent yet": SOON,
