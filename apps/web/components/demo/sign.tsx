@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { exitDemo, SIGN } from "@/lib/demo/door";
 import { move, over, still } from "@/lib/motion";
-import { FOLD } from "./bar-keys";
+import { byKeys, FOLD } from "./bar-keys";
 
 /** Folded once, it is a dot on every page of this tab until the dot is touched. */
 const DOT = "cr-demo-dot";
@@ -153,7 +153,7 @@ export function Sign({
             className="demo-fold"
             aria-label="Collapse"
             title="Collapse"
-            onClick={() => fold("by its key")}
+            onClick={({ detail }) => fold(byKeys(detail) ? "by its key" : "touched")}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d={FOLD} />
