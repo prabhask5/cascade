@@ -163,6 +163,15 @@ function open(
   });
 }
 
+/** What went wrong while an answer came in, in words. */
+function brokeOff(error: unknown, url: string): Error {
+  if (error instanceof RemoteError) return error;
+  const late = /Timeout|Abort/.test((error as Error).name);
+  return new RemoteError(
+    `${new URL(url).hostname} ${late ? "took too long to answer" : "stopped in the middle of its answer"}.`,
+  );
+}
+
 /** Asks for a page or a file. Any status but 200 (and 304, when asked for) is an error. */
 export function get(url: string, options: Options = {}): Promise<Answer> {
   let host = url;
@@ -200,11 +209,7 @@ export function get(url: string, options: Options = {}): Promise<Answer> {
       }
     } catch (error) {
       response.destroy();
-      if (error instanceof RemoteError) throw error;
-      const late = /Timeout|Abort/.test((error as Error).name);
-      throw new RemoteError(
-        `${new URL(from).hostname} ${late ? "took too long to answer" : "stopped in the middle of its answer"}.`,
-      );
+      throw brokeOff(error, from);
     }
     const body = Buffer.concat(chunks);
     return {
@@ -261,7 +266,10 @@ export function download(
       if (have > most) response.destroy(new RemoteError("The file is too large."));
       options.onProgress?.(have, size);
     });
-    await pipeline(response, createWriteStream(file));
+    await pipeline(response, createWriteStream(file)).catch((error: unknown) => {
+      // The disk's own trouble (it is full) is not the site's.
+      throw (error as NodeJS.ErrnoException).syscall === "write" ? error : brokeOff(error, from);
+    });
     if (size !== null && have !== size) throw new RemoteError("The download was cut off.");
     return { size: have, type: String(response.headers["content-type"] ?? "").split(";")[0] ?? "" };
   });
