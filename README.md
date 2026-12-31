@@ -76,4 +76,4 @@ Cascade fetches from the sources for you, for your own reading, and shows where 
 
 ## Licence
 
-[MIT](LICENSE), © 2026 Prabhas Kurapati.
+[MIT](LICENSE).

@@ -5,11 +5,11 @@ const here = import.meta.dirname;
 export const PORT = Number(process.env.E2E_PORT ?? 3100);
 const INTERNET = Number(process.env.INTERNET_PORT ?? 3190);
 const URL_ = `http://127.0.0.1:${PORT}`;
-/** The production build, against the local stack and a pretend internet (support/internet.ts). */
+/** The production build, against the local stack and a pretend internet (support/stand-in/internet.ts). */
 export const servers = (port: number, data: string) => [
   {
-    command: `node ${path.join(here, "support/internet.ts")} ${INTERNET}`,
-    url: `http://127.0.0.1:${INTERNET}/control/up?host=none`,
+    command: `node ${path.join(here, "support/stand-in/internet.ts")} ${INTERNET}`,
+    url: `http://127.0.0.1:${INTERNET}/control`,
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,
   },

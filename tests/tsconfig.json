@@ -7,6 +7,6 @@
       "@/*": ["../apps/web/*"]
     }
   },
-  "include": ["**/*.ts"],
+  "include": ["**/*.ts", "../dev/*.ts"],
   "exclude": ["test-results", "playwright-report", "**/.tmp"]
 }

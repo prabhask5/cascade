@@ -1,5 +1,5 @@
 # A small Supabase-compatible stack for tests and local development (dev/README.md).
-# Postgres + GoTrue + PostgREST + Realtime + pg-meta behind one gateway on :54321.
+# Postgres + GoTrue + PostgREST + Realtime + pg-meta behind one gateway on :24521.
 name: cascade-dev
 services:
   db:

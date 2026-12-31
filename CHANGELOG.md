@@ -6,8 +6,10 @@ What changed for whoever uses Cascade or builds on it. The newest is on top. Cas
 
 - The boat on an episode that is coming goes up and down evenly again. Since 1.2.0 it rose slowly and dropped back in one frame. How much of the episode is here grows without a stutter, in the strip and in the ring.
 - In the drawings of a storm and of the way a request takes, the boat no longer halts four times on each wave, and the rain falls on without a jump.
+- With night chosen in the app on a device that is light, a slow start no longer begins with one light frame.
+- A site that stops in the middle of its answer is said to have done so, in words.
 - Setup calls the two keys of Supabase what Supabase calls them now, _publishable_ and _secret_, with the older names (anon, service role) beside them. Keys of either kind are taken, as before.
-- For whoever finds this repository: where the Supabase keys are, how to contribute, and a form for bugs.
+- For whoever finds this repository: where the Supabase keys are, how to contribute, a form for bugs, and `pnpm dev:seed`, which fills the local stack with invented stories.
 
 ## 1.2.3, 31 December 2026
 

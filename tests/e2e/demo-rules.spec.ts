@@ -128,8 +128,10 @@ const insets = (page: Page, top: number, bottom: number) =>
 // ── 1: it is the live app ──────────────────────────────────────────────────
 /** Where everything of the app is, how large, in which letters, and what it says. */
 const places = (page: Page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll(".app, .app *, .setup, .setup *, .code, .code *")]
+  page.evaluate(() => {
+    // A colour on its way is another one a moment later.
+    for (const each of document.getAnimations()) if (each instanceof CSSTransition) each.finish();
+    return [...document.querySelectorAll(".app, .app *, .setup, .setup *, .code, .code *")]
       .filter((el) => !el.closest(".demo-sign, .demo-list, .demo-dot"))
       .map((el) => {
         const { x, y, width, height } = el.getBoundingClientRect();
@@ -145,8 +147,8 @@ const places = (page: Page) =>
           backgroundColor,
           text,
         ].join(" | ");
-      }),
-  );
+      });
+  });
 /** Takes away whatever is there because it is the demo: elements, attributes and styles. */
 const undemo = (page: Page) =>
   page.evaluate(() => {
@@ -560,6 +562,14 @@ for (const why of ["the device is dark", "night was chosen in the app"] as const
     expect(seen.frames).toBeGreaterThan(100);
     expect(seen.dark).toBeGreaterThan(0);
   });
+
+// Behind a stylesheet and in the body it came one frame late on a slow device.
+test("what decides on day or night is in the head of every page", async ({ request }) => {
+  for (const at of ["/demo", "/demo/signin", "/demo/setup"]) {
+    const [head = ""] = (await (await request.get(at)).text()).split("</head>");
+    expect(head, at).toContain('localStorage.getItem("cr-theme")');
+  }
+});
 
 test("a journey that opens page after page stays dark, and one about the light comes back to it", async ({
   page,

@@ -8,6 +8,8 @@ pnpm stack:up     # a small Supabase on http://127.0.0.1:24521 (see dev/README.m
 pnpm dev          # http://localhost:3000, paste the keys of dev/supabase/dev.env in setup
 ```
 
+`pnpm dev:seed` puts invented stories and episodes into the local stack while Cascade runs, the same each time, and sets it up first if nobody has (the passcode is then 246810). `--stories 500` makes more.
+
 `http://localhost:3000/demo` needs neither Docker nor a setup.
 
 ## Tests
@@ -29,7 +31,7 @@ The journeys of the demo show all that the app can show, and `tests/e2e/shown.sp
 
 The tests in a browser need its browsers once: `pnpm exec playwright install --with-deps`.
 
-No other test touches the internet: `tests/support/internet.ts` pretends to be it.
+No other test touches the internet: `tests/support/stand-in/internet.ts` pretends to be it. Any of its sites can go wrong in six ways, from `503` to an answer that stops in the middle: `/control?host=slow.example&how=half`, and `how=well` for as before.
 
 Each end-to-end test stands on its own: it makes what it needs and leans on no test before it. CI runs one that failed once more, by itself, and one that needs another can only fail again. To see it: `pnpm test:e2e tests/e2e/lock.spec.ts:174 --project=chromium-desktop`.
 

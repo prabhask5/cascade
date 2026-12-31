@@ -51,12 +51,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     });
   return (
     <html lang="en" suppressHydrationWarning>
-      <body>
-        {/* Before anything is painted: whether this tab is the demo's; the owner's day or night, if it is not the system's; and
-            whether this device is locked. */}
+      <head>
+        {/* Before anything can be painted, which is why it is up here: whether this tab is the demo's; the owner's day or
+            night, if it is not the system's; and whether this device is locked. */}
         <script
           dangerouslySetInnerHTML={{ __html: `${DEMO_SCRIPT};${THEME_SCRIPT};${LOCK_SCRIPT}` }}
         />
+      </head>
+      <body>
         {children}
         <script dangerouslySetInnerHTML={{ __html: `${OPENING_SCRIPT};${WAITING_SCRIPT}` }} />
         <Pwa />

@@ -189,15 +189,22 @@ export function get(url: string, options: Options = {}): Promise<Answer> {
     const most = options.most ?? 15_000_000;
     const chunks: Buffer[] = [];
     let size = 0;
-    for await (const chunk of stream as AsyncIterable<Buffer>) {
-      size += chunk.length;
-      if (size > most) {
-        response.destroy();
-        throw new RemoteError(
-          `${new URL(from).hostname} sent more than ${Math.round(most / 1e6)} MB.`,
-        );
+    try {
+      for await (const chunk of stream as AsyncIterable<Buffer>) {
+        size += chunk.length;
+        if (size > most)
+          throw new RemoteError(
+            `${new URL(from).hostname} sent more than ${Math.round(most / 1e6)} MB.`,
+          );
+        chunks.push(chunk);
       }
-      chunks.push(chunk);
+    } catch (error) {
+      response.destroy();
+      if (error instanceof RemoteError) throw error;
+      const late = /Timeout|Abort/.test((error as Error).name);
+      throw new RemoteError(
+        `${new URL(from).hostname} ${late ? "took too long to answer" : "stopped in the middle of its answer"}.`,
+      );
     }
     const body = Buffer.concat(chunks);
     return {

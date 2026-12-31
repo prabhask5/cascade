@@ -17,9 +17,10 @@
   },
   "scripts": {
     "dev": "turbo run dev --filter=@cascade/web",
+    "dev:seed": "node dev/seed.ts",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck && tsc --noEmit -p tests",
-    "lint": "turbo run lint && eslint tests",
+    "lint": "turbo run lint && eslint tests dev",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "knip": "knip",
@@ -68,6 +69,7 @@
       ".": {
         "entry": [
           "scripts/*.{mjs,ts}",
+          "dev/*.ts",
           "tests/**/*.{test,spec}.ts",
           "tests/support/*.ts",
           "tests/*.config.ts",
@@ -78,6 +80,7 @@
         ],
         "project": [
           "scripts/**",
+          "dev/**",
           "tests/**"
         ]
       },

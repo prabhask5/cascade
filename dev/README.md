@@ -4,6 +4,7 @@
 
 ```bash
 pnpm stack:up      # http://127.0.0.1:24521, Postgres on 24522
+pnpm dev:seed      # invented stories and episodes, with Cascade running (pnpm dev)
 pnpm stack:down    # stops it and deletes its data
 ```
 
