@@ -65,7 +65,7 @@ Signing out with no signal empties the device at once. What is left is a mark th
 
 The web app listens to Supabase itself. A phone has only this server's address and a token, so it listens at `/live` (`lib/server/live.ts`), a stream of server-sent events that say "something changed, up to this number" and never what. However many listen, the server has one subscription to Supabase, from the first to the last of them. What a request to this server changes is told at once. Realtime tells of the rest, and `cr_newest` is read every three seconds for what it missed or has no word for. All three only lead to one question, whether there is a newer number, so nothing is told twice.
 
-An API token never opens what would let whoever finds it get further: `authenticateOwner` guards the passcode, the Supabase connection and the tokens.
+An API token alone never opens what would let whoever finds it get further: devices, passkeys, the passcode, the tables' updates and the tokens themselves take it only with the passcode in the body of the same request (`proven`), and a passkey is made, and another Supabase connected, by a browser alone (`authenticateOwner`). The passcode is taken out of the body before a route reads it, is kept nowhere, and counts with everybody's wrong tries; a stopped token is refused before it is looked at. Its refusals are never a 401, which tells an app that its token is dead. Changing the passcode touches nothing at Supabase.
 
 ## The connection
 

@@ -16,11 +16,14 @@ declare global {
 export class ApiError extends Error {
   readonly code: ErrorCode;
   readonly retryAfterSeconds?: number;
-  constructor(code: ErrorCode, message: string, retryAfterSeconds?: number) {
+  /** With `wait`: whether this passcode was looked at and was wrong. */
+  readonly wrong?: boolean;
+  constructor(code: ErrorCode, message: string, retryAfterSeconds?: number, wrong?: boolean) {
     super(message);
     this.name = "ApiError";
     this.code = code;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.wrong = wrong;
   }
 }
 
@@ -35,6 +38,7 @@ function errorResponse(
   code: ErrorCode,
   message: string,
   retryAfterSeconds = LATER_S[code],
+  wrong?: boolean,
 ): NextResponse {
   const headers: Record<string, string> = { "Cache-Control": "no-store" };
   if (retryAfterSeconds) headers["Retry-After"] = String(retryAfterSeconds);
@@ -44,6 +48,7 @@ function errorResponse(
         code,
         message: sentence(message),
         ...(retryAfterSeconds ? { retry_after_seconds: retryAfterSeconds } : {}),
+        ...(wrong === undefined ? {} : { wrong }),
       },
     },
     { status: ERROR_STATUS[code], headers },
@@ -67,7 +72,7 @@ function toErrorResponse(err: unknown, req: NextRequest): NextResponse {
     // Whoever keeps the server finds it in the log too.
     if (err.code === "upstream_error")
       console.error(`[api] ${req.method} ${req.nextUrl.pathname}: ${err.message}`);
-    return errorResponse(err.code, err.message, err.retryAfterSeconds);
+    return errorResponse(err.code, err.message, err.retryAfterSeconds, err.wrong);
   }
   if (err instanceof ZodError) return errorResponse("bad_request", whatIsWrong(err));
   if (err instanceof NotConfiguredError) return errorResponse("not_configured", err.message);
@@ -166,7 +171,9 @@ export function api<P = Record<string, never>>(handler: Handler<P>) {
       }
       const response = await handler(req, ctx?.params ? await ctx.params : ({} as P));
       // Whoever listens hears of it at once, whether or not Supabase tells of it.
-      if (req.method !== "GET" && response.ok) globalThis.__cascadeLive?.changed();
+      // (`…/read` is a GET that needs a body.)
+      if (req.method !== "GET" && !req.nextUrl.pathname.endsWith("/read") && response.ok)
+        globalThis.__cascadeLive?.changed();
       return response;
     } catch (err) {
       return toErrorResponse(err, req);
@@ -177,18 +184,23 @@ export function api<P = Record<string, never>>(handler: Handler<P>) {
 /** The largest JSON body a route accepts. */
 const MAX_BODY_BYTES = 1_000_000;
 
+/** The request's JSON body as it was sent. */
+export async function unchecked(req: NextRequest, largest = MAX_BODY_BYTES): Promise<unknown> {
+  if (Number(req.headers.get("content-length") ?? 0) > largest) {
+    throw new ApiError("bad_request", "The request is too large.");
+  }
+  const text = await req.text();
+  if (text.length > largest) throw new ApiError("bad_request", "The request is too large.");
+  return text ? JSON.parse(text) : {};
+}
+
 /** The request's JSON body, checked against a schema. */
 export async function body<S extends z.ZodType>(
   req: NextRequest,
   schema: S,
   largest = MAX_BODY_BYTES,
 ): Promise<z.infer<S>> {
-  if (Number(req.headers.get("content-length") ?? 0) > largest) {
-    throw new ApiError("bad_request", "The request is too large.");
-  }
-  const text = await req.text();
-  if (text.length > largest) throw new ApiError("bad_request", "The request is too large.");
-  return schema.parse(text ? JSON.parse(text) : {});
+  return schema.parse(await unchecked(req, largest));
 }
 
 /** Cookies are `Secure` when the request came over HTTPS, directly or through a proxy. */

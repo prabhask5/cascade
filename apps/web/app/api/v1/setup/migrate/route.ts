@@ -17,7 +17,7 @@ const answer = (result: MigrateOutcome): MigrateResponse => ({
 
 /** One answer when it is done; or, asked for as lines, each step as it happens and then the answer. */
 export const POST = api(async (req) => {
-  await guardSetup(req);
+  await guardSetup(req, { proof: true });
   if (!req.headers.get("accept")?.includes("application/x-ndjson"))
     return json(answer(await migrate()));
   const encoder = new TextEncoder();

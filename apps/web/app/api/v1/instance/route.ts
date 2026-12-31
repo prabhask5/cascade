@@ -16,6 +16,7 @@ export const GET = api(() => {
     configured: done,
     stage: state.stage,
     passcode: done ? state.passcode : null,
+    proof: ["passcode"],
     limits: { notes_per_request: 100, rows_per_pull: 2000, audio_piece_bytes: 4_194_304 },
   } satisfies Instance);
 });
