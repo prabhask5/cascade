@@ -510,14 +510,14 @@ const LONG_MS = 1e5;
  * transition begins anew with each word, and stands still for a frame each time: with several of them a
  * second that is a stutter.)
  */
-function useFlow(part: number, from: Keyframe, to: Keyframe) {
-  const el = useRef<HTMLElement & SVGCircleElement>(null);
+function useFlow(part: number, frames: Keyframe[]) {
+  const el = useRef<HTMLElement & SVGGElement>(null);
   const flow = useRef<{ is: Animation; heard: number; every: number } | null>(null);
-  const first = useRef({ part, from, to });
+  const first = useRef({ part, frames });
   useLayoutEffect(() => {
-    const { part, from, to } = first.current;
+    const { part, frames } = first.current;
     if (still() || !el.current) return;
-    const is = el.current.animate([from, to], { duration: LONG_MS, fill: "both" });
+    const is = el.current.animate(frames, { duration: LONG_MS, fill: "both" });
     is.pause();
     is.currentTime = part * LONG_MS;
     flow.current = { is, heard: performance.now(), every: 700 };
@@ -543,31 +543,57 @@ function useFlow(part: number, from: Keyframe, to: Keyframe) {
 const Coming = ({ part, boat }: { part: number; boat: boolean }) => (
   <span
     className="tide"
-    ref={useFlow(part, { transform: "translateX(-100%)" }, { transform: "translateX(0%)" })}
+    ref={useFlow(part, [{ transform: "translateX(-100%)" }, { transform: "translateX(0%)" }])}
     style={{ transform: `translateX(${(part * 100 - 100).toFixed(2)}%)` }}
   >
     <Tide boat={boat} />
   </span>
 );
 
+/** How far round the end of the line already lies in the second half, being round itself. */
+const OVER = 0.477;
+/**
+ * One half of the ring: half a circle that turns, seen only on its own side. Nothing but a turn moves, where
+ * a line that grows would be painted anew for each frame.
+ */
+const Half = ({ part, second = false }: { part: number; second?: boolean }) => {
+  const turn = (to: number): Keyframe => ({ transform: `rotate(${to}deg)` });
+  const el = useFlow(
+    part,
+    second
+      ? [
+          { ...turn(0), opacity: 0 },
+          { ...turn(360 * OVER), opacity: 0, offset: OVER },
+          { ...turn(360 * OVER), opacity: 1, offset: OVER },
+          { ...turn(360), opacity: 1 },
+        ]
+      : [turn(0), { ...turn(180), offset: 0.5 }, turn(180)],
+  );
+  const at = Math.max(0.01, part);
+  return (
+    <svg x={second ? 0 : 24} width="24" height="48" viewBox={`${second ? 0 : 24} 0 24 48`}>
+      <g
+        ref={el}
+        style={{
+          transformOrigin: "24px 24px",
+          transform: `rotate(${360 * (second ? at : Math.min(0.5, at))}deg)`,
+          opacity: second && at < OVER ? 0 : 1,
+        }}
+      >
+        <path d="M24 41A17 17 0 0 1 24 7" stroke="var(--ink)" strokeWidth="5" />
+        <circle cx="24" cy="7" r="2.5" fill="var(--ink)" />
+      </g>
+    </svg>
+  );
+};
+
 const Ring = ({ part, stop }: { part: number; stop: () => void }) => (
   <Round label={`${Math.round(part * 100)} percent. Stop?`} size={48} onClick={stop}>
     <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden>
       <circle cx="24" cy="24" r="17" stroke="var(--ink)" strokeOpacity=".16" strokeWidth="5" />
-      <circle
-        className="ring"
-        ref={useFlow(part, { strokeDashoffset: 99 }, { strokeDashoffset: 0 })}
-        cx="24"
-        cy="24"
-        r="17"
-        stroke="var(--ink)"
-        strokeWidth="5"
-        strokeLinecap="round"
-        pathLength="100"
-        strokeDasharray="100"
-        strokeDashoffset={100 - Math.max(1, part * 100)}
-        transform="rotate(-90 24 24)"
-      />
+      <circle cx="24" cy="7" r="2.5" fill="var(--ink)" />
+      <Half part={part} />
+      <Half part={part} second />
     </svg>
   </Round>
 );
