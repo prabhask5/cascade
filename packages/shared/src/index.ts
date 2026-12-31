@@ -9,4 +9,4 @@ export {
   shares,
   type Widths,
 } from "./mix.ts";
-export { clip, clock, megabytes, minutesOf, plural, squash } from "./text.ts";
+export { clip, clock, folded, megabytes, minutesOf, plural, squash } from "./text.ts";

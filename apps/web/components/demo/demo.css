@@ -89,6 +89,13 @@
 .demo-sign[data-at="top"] {
   top: var(--clear);
 }
+/* On its side the keys are at the right, and the sea is free. */
+@media (orientation: landscape) and (max-height: 530px) {
+  .demo-sign[data-at="top"] {
+    right: auto;
+    left: calc(env(safe-area-inset-left, 0px) + 12px);
+  }
+}
 .demo-sign > div {
   display: flex;
   align-items: center;
@@ -458,6 +465,10 @@
   position: absolute;
   inset: 0;
   background: rgba(23, 23, 42, 0.42);
+}
+/* An iPhone paints the strip at the clock in the colour of the body. */
+:root:has(.demo-list) body {
+  background: color-mix(in srgb, #17172a 42%, var(--strip, var(--ground)));
 }
 .demo-list .panel {
   --head: 6px;

@@ -31,3 +31,10 @@ export const megabytes = (bytes: number): string =>
 
 export const plural = (n: number, one: string, many = `${one}s`): string =>
   `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+
+/** As it is compared in a search: an iPhone types curly quotation marks, and titles have both. */
+export const folded = (text: string | null | undefined): string =>
+  (text ?? "")
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u02bc]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"');

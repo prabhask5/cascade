@@ -2,6 +2,14 @@
 
 What changed for whoever uses Cascade or builds on it. The newest is on top. Cascade is deployed from `main`; Settings, About and `GET /api/v1/instance` say which version runs.
 
+## 1.2.1, 30 December 2026
+
+- A wait looks and behaves as in the other apps: what was pressed keeps its words and its width, and only the wave goes along its foot. What is there at once shows nothing. A device, a token, a passkey or a source that is being taken away is struck through until the server has done it.
+- _Try now_ stays, with its message, for as long as the server does not answer. Before, the message went and nothing was said.
+- With the phone on its side the passcode has all its keys. The last row, with 0, was below the edge.
+- On an iPhone the strip behind the clock is as dark as the page under a question.
+- A search for _There’s_ also finds _There's_: an iPhone types curly quotation marks.
+
 ## 1.2.0, 30 December 2026
 
 - Nothing waits in silence. Whatever asks the server for something says what it is doing, and a wave goes along its key until the server has answered: stopping a token, signing a device out, checking a source, adding one, _Fetch more now_, play on an episode that is not here yet, and the rest. The dots bob while a passcode is checked, the search field waves while the server is asked, and a picture that is still coming breathes.

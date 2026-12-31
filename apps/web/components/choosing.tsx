@@ -3,8 +3,7 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { tooMany } from "@/lib/client/words";
 import { EASE, move, over } from "@/lib/motion";
-import "./code.css";
-import { Dots, FULL_MS, Keys, keysTyped, shake, wait } from "./pad";
+import { Dots, FULL_MS, Keys, keysTyped, shake, wait } from "./keys";
 
 export type Ask = "now" | "fresh" | "again";
 /** What is not right, and what is asked again because of it. */

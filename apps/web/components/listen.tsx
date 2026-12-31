@@ -1,5 +1,6 @@
 // Listen: the whole archive of This American Life, as strips. A strip fills with water while
 // its episode comes, and with a shade as far as it is heard.
+import { folded } from "@cascade/shared";
 import type { Episode, Listen as Heard } from "@cascade/shared/api";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Download } from "@/lib/client/downloads";
@@ -33,7 +34,7 @@ export function Listen() {
   const view: Which = which ?? (mine || !episodes.size ? "mine" : "unheard");
 
   const rows = useMemo<Row[]>(() => {
-    const words = q.trim().toLowerCase();
+    const words = folded(q.trim());
     let list = [...episodes.values()];
     if (words) {
       const number = /^\d+$/.test(words) ? Number(words) : null;
@@ -41,12 +42,12 @@ export function Listen() {
         .filter((e) =>
           number
             ? String(e.number).startsWith(words)
-            : `${e.title} ${e.summary}`.toLowerCase().includes(words),
+            : folded(`${e.title} ${e.summary}`).includes(words),
         )
         .sort(
           (a, b) =>
-            Number(b.title.toLowerCase().includes(words)) -
-              Number(a.title.toLowerCase().includes(words)) || b.number - a.number,
+            Number(folded(b.title).includes(words)) - Number(folded(a.title).includes(words)) ||
+            b.number - a.number,
         );
       if (number)
         list.sort(

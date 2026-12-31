@@ -10,7 +10,8 @@ import { countFailure, isLocked, readLock, stampSeen, updateLock } from "@/lib/c
 import { hasPasskey } from "@/lib/client/passkey";
 import { checkVerifier, warm } from "@/lib/client/verifier";
 import { move, over } from "@/lib/motion";
-import { NOT_THAT, Pad, type PadHands, wait } from "./pad";
+import { NOT_THAT, wait } from "./keys";
+import { Pad, type PadHands } from "./pad";
 
 const html = () => document.documentElement;
 /** `locked` asks for the passcode. `cover` only hides the app from the list of open apps. */

@@ -22,7 +22,7 @@ import { close } from "@/lib/client/go";
 import { dayInWords, whenInWords } from "@/lib/client/words";
 import { VERSION } from "@/lib/version";
 import { Choosing, type NotNow, type Refusal } from "../choosing";
-import { NOT_THAT } from "../pad";
+import { NOT_THAT } from "../keys";
 import { Icon } from "../paper";
 import type { Refused as Kept } from "@cascade/local";
 import { decide } from "@cascade/local/elsewhere";

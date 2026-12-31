@@ -177,9 +177,10 @@ export function Browse() {
                 type="button"
                 className="act"
                 data-waits={dealing || undefined}
+                aria-busy={dealing || undefined}
                 onClick={() => void (dealing || app.deal({ count: 12, below: true }))}
               >
-                {dealing ? "Fetching" : "Fetch more now"}
+                Fetch more now
               </button>
             </p>
           )}

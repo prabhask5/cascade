@@ -16,7 +16,7 @@
     repeat-x;
   animation:
     waits 0.9s linear infinite,
-    waits-rise 0.25s ease-out;
+    waits-rise 0.25s ease-out 0.12s backwards;
 }
 @keyframes waits {
   to {

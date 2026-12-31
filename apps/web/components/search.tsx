@@ -1,5 +1,6 @@
 // Search: the whole library and every episode when there is signal, and this device when
 // there is none.
+import { folded } from "@cascade/shared";
 import type { CatalogueEntry, Item, Titles } from "@cascade/shared/api";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { open, useApp, useStore, useView } from "@/lib/client/go";
@@ -91,8 +92,7 @@ export function Search() {
 
   const found = useMemo<Found[]>(() => {
     if (words.length < 2) return [];
-    const has = (text: string | null | undefined) =>
-      text?.toLowerCase().includes(words.toLowerCase()) ?? false;
+    const has = (text: string | null | undefined) => folded(text).includes(folded(words));
     const out: Found[] = [];
     const seen = new Set<string>();
     const add = (f: Found, id: string) => {

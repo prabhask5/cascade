@@ -9,6 +9,7 @@ import type { Slip } from "@/lib/client/messages";
 import { EASE, move, over } from "@/lib/motion";
 import { Block } from "./block";
 import { Boat, Icon } from "./paper";
+import { useWaits } from "./waits";
 
 export { Mini } from "./mini";
 
@@ -114,6 +115,7 @@ function Box({
     const timer = setTimeout(() => void leave(true), slip.stays);
     return () => clearTimeout(timer);
   }, [slip]);
+  const [waits, wait] = useWaits();
   const more = typeof slip.more === "function" ? slip.more(waiting) : slip.more;
   return (
     <div className="message" ref={box} role="status" data-dot={slip.dot}>
@@ -124,9 +126,16 @@ function Box({
       {slip.action && (
         <button
           type="button"
+          data-waits={waits !== null || undefined}
+          aria-busy={waits !== null || undefined}
           onClick={() => {
-            void leave();
-            slip.action?.run();
+            if (waits) return;
+            if (!slip.action?.waits) {
+              void leave();
+              return void slip.action?.run();
+            }
+            const { run } = slip.action;
+            void wait("it", async () => run()).then((well) => well && leave());
           }}
         >
           {slip.action.name}
