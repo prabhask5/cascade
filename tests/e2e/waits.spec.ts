@@ -1,9 +1,17 @@
 // Nothing waits in silence: whatever asks the server for something says so where it was pressed, until
 // it has been answered. And two quick presses are one.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, settings, setUp, signIn, test } from "./support/app.ts";
 
 test.use({ serviceWorkers: "block" });
+
+/** As a finger does it on a phone, and a mouse on a computer. */
+const press = (page: Page, [x, y]: readonly [number, number], touch: boolean | undefined) =>
+  touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+const middle = async (of: Locator): Promise<[number, number]> => {
+  const { x, y, width, height } = (await of.boundingBox())!;
+  return [x + width / 2, y + height / 2];
+};
 test.beforeEach(async ({ request }) => {
   await setUp(request);
 });
@@ -153,4 +161,71 @@ test("a second quick press does not hit what has come to the place of the first"
   await page.mouse.click(...at);
   await page.waitForTimeout(700);
   await expect(page.locator(".reader")).toHaveCount(0);
+});
+
+test("a file can be chosen, and again at once, and a menu is under the finger", async ({
+  page,
+  hasTouch,
+}) => {
+  await page.goto("/demo");
+  await expect(page.locator(".card").first()).toBeVisible();
+  // The guard comes a moment after the page.
+  await page.waitForTimeout(1200);
+  await settings(page, "Bring in and take out");
+  const files = page.locator("label.file");
+  await expect(files).toHaveCount(2);
+  for (const label of await files.all()) {
+    await label.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(700);
+    const at = await middle(label);
+    // On the word itself, and once more before a double press is over.
+    for (const _ of [1, 2]) {
+      const chooser = page.waitForEvent("filechooser", { timeout: 5000 });
+      await press(page, at, hasTouch);
+      await chooser;
+    }
+  }
+  await page.goto("/demo");
+  await expect(page.locator(".card").first()).toBeVisible();
+  await settings(page, "Passcode");
+  const menu = page.locator("label:has(select)");
+  await expect(menu).toBeVisible();
+  await page.waitForTimeout(700);
+  // One that is only focused by its label does not open.
+  expect(
+    await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, await middle(menu)),
+  ).toBe("SELECT");
+});
+
+test("a label's own second click reaches its field, and a stranger's does not", async ({
+  page,
+  hasTouch,
+}) => {
+  await page.goto("/demo");
+  await expect(page.locator(".card").first()).toBeVisible();
+  await page.waitForTimeout(1200);
+  // A choice in a label, as a browser makes it; and a key that comes to its place once it is chosen.
+  await page.evaluate(() => {
+    const label = document.createElement("label");
+    label.id = "choice";
+    label.style.cssText = "position:fixed;left:40px;top:40px;width:160px;height:60px;z-index:9999";
+    label.innerHTML =
+      "<b>Choose this</b><input type='checkbox' style='position:absolute;left:-999px'>";
+    document.body.append(label);
+    const key = document.createElement("button");
+    key.id = "stranger";
+    key.style.cssText = label.style.cssText + ";z-index:10000;display:none";
+    key.onclick = () => (key.dataset.hit = "yes");
+    document.body.append(key);
+    label.querySelector("input")!.onchange = () => (key.style.display = "block");
+  });
+  await press(page, [70, 50], hasTouch);
+  await expect(page.locator("#choice input")).toBeChecked();
+  await page.waitForTimeout(150);
+  await press(page, [70, 50], hasTouch);
+  await page.waitForTimeout(100);
+  await expect(page.locator("#stranger")).not.toHaveAttribute("data-hit");
+  await page.waitForTimeout(500);
+  await press(page, [70, 50], hasTouch);
+  await expect(page.locator("#stranger")).toHaveAttribute("data-hit", "yes");
 });

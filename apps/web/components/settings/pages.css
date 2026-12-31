@@ -30,8 +30,8 @@
   font: 600 14px/1 var(--font-ui);
   position: relative;
 }
-/* A finger is larger than it looks. */
-.small-key::after {
+/* A finger is larger than it looks. (Not over a field in it, which is to be pressed itself.) */
+button.small-key::after {
   content: "";
   position: absolute;
   inset: -4px 0;

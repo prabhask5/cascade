@@ -2,6 +2,11 @@
 
 What changed for whoever uses Cascade or builds on it. The newest is on top. Cascade is deployed from `main`; Settings, About and `GET /api/v1/instance` say which version runs.
 
+## 1.2.2, 30 December 2026
+
+- _Choose_ under Bring in and take out opens the file picker again. Since 1.2.0 a press on it did nothing.
+- The menu under Passcode, _Ask for it_, opens wherever it is pressed. Before, a press could mark it and not open it.
+
 ## 1.2.1, 30 December 2026
 
 - A wait looks and behaves as in the other apps: what was pressed keeps its words and its width, and only the wave goes along its foot. What is there at once shows nothing. A device, a token, a passkey or a source that is being taken away is struck through until the server has done it.
