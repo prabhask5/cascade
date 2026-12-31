@@ -47,6 +47,15 @@
   background: var(--deep);
   animation: dot 0.28s;
 }
+/* Asked of the server: a small sea, each a little after the one before it. */
+.dots[aria-busy] i {
+  animation: bob 0.9s ease-in-out 0.25s infinite alternate;
+}
+@keyframes bob {
+  to {
+    transform: translateY(-7px);
+  }
+}
 @keyframes dot {
   40% {
     transform: scale(1.35);
@@ -214,5 +223,15 @@
   }
   .choosing .keys {
     margin-top: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dots[aria-busy] {
+    animation: checked 0.9s ease-in-out infinite alternate !important;
+  }
+}
+@keyframes checked {
+  to {
+    opacity: 0.45;
   }
 }

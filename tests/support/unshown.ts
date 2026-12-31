@@ -7,6 +7,7 @@ const REPORT = "Only in the report that Connection copies: it is never on the pa
 const DEVICE = "What the device it is played on is called: another one has another name.";
 const REAL = "Only the app itself has it, and not its demo.";
 const SOON = "Only until the first answer is there, a moment after the app was opened.";
+const CALM = "Only for whoever asked their device for less movement, in place of another.";
 const REFUSED =
   "Only where a browser lets no page copy anything, which the demo cannot make it do.";
 
@@ -93,4 +94,8 @@ export const PHONE: Record<string, string> = {
 /** What only a computer shows. */
 export const WIDE: Record<string, string> = {};
 /** Movements, by what makes them, and movements a style names. */
-export const ELSEWHERE: Record<string, string> = {};
+export const ELSEWHERE: Record<string, string> = {
+  "waits-calm": CALM,
+  checked: CALM,
+  pale: "Only while a picture is still coming over a slow line: those of the demo are in the app.",
+};

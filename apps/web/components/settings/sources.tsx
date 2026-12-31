@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp, useStore, useView } from "@/lib/client/go";
 import { Icon } from "../paper";
 import { Switch } from "../switch";
+import { useWaits, WaitKey } from "../waits";
 import { SetPage } from "./parts";
 
 const NAMES = { wiki: "Wikipedia", scp: "SCP", tale: "Tales", feed: "Feeds" } as const;
@@ -22,14 +23,16 @@ export function Sources() {
   const app = useApp();
   const sources = useStore((s) => s.sources);
   const signal = useView((v) => v.signal);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, wait] = useWaits();
   const run = useCallback(
     async <T,>(name: string, act: () => Promise<T>, said?: (got: T) => string | null) => {
-      setBusy(name);
       app.mine++;
       try {
-        const got = await act();
-        await app.sync.kick();
+        const got = await wait(name, async () => {
+          const answer = await act();
+          await app.sync.kick();
+          return answer;
+        });
         const text = said?.(got);
         if (text) app.say(text);
         return true;
@@ -38,10 +41,9 @@ export function Sources() {
         return false;
       } finally {
         app.mine--;
-        setBusy(null);
       }
     },
-    [app],
+    [app, wait],
   );
   return (
     <SetPage layer="sources" title="Sources">
@@ -55,7 +57,7 @@ export function Sources() {
           ))}
       </ul>
       <AddFeed busy={busy === "add"} run={run} />
-      <MyList busy={busy !== null} run={run} />
+      <MyList busy={busy === "list"} run={run} />
     </SetPage>
   );
 }
@@ -199,10 +201,11 @@ function SourceRow({
             {s.address ? <>. {s.address}</> : null}
           </p>
           <div>
-            <button
-              type="button"
+            <WaitKey
               className="act"
-              disabled={busy !== null}
+              waits={busy === `check-${s.id}`}
+              doing="Checking"
+              disabled={busy !== null && busy !== `check-${s.id}`}
               onClick={() =>
                 void run(
                   `check-${s.id}`,
@@ -211,23 +214,25 @@ function SourceRow({
                 )
               }
             >
-              {busy === `check-${s.id}` ? "Checking" : "Check now"}
-            </button>
+              Check now
+            </WaitKey>
             {feed && (
-              <button
-                type="button"
+              <WaitKey
                 className="act warn"
+                waits={busy === `gone-${s.id}`}
+                doing="Taking it away"
                 onClick={async () => {
                   const isSure = await app.ask({
                     question: `Take away ${s.title}?`,
                     about: "No new stories come from it. What came stays.",
                     verb: "Take it away",
                   });
-                  if (isSure) void run(s.id, () => app.backend.call("DELETE", `/sources/${s.id}`));
+                  if (isSure)
+                    void run(`gone-${s.id}`, () => app.backend.call("DELETE", `/sources/${s.id}`));
                 }}
               >
                 Take it away
-              </button>
+              </WaitKey>
             )}
           </div>
         </div>
@@ -283,9 +288,9 @@ function AddFeed({ busy, run }: { busy: boolean; run: Run }) {
           setAsking(false);
         }}
       />
-      <button type="submit" className="act" disabled={busy}>
-        {busy ? "Looking" : "Add"}
-      </button>
+      <WaitKey type="submit" className="act" waits={busy} doing="Looking">
+        Add
+      </WaitKey>
     </form>
   );
 }
@@ -331,9 +336,9 @@ function MyList({ busy, run }: { busy: boolean; run: Run }) {
           />
         </span>
       </label>
-      <button type="submit" className="key" disabled={busy}>
+      <WaitKey type="submit" className="key" waits={busy} doing="Looking them up">
         Put them on My list
-      </button>
+      </WaitKey>
     </form>
   );
 }

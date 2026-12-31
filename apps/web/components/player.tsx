@@ -15,6 +15,7 @@ import { Edge, Icon, Pause, Play, Round, Water } from "./paper";
 import { ACT_COLOURS, LargeRiver, Skip } from "./river";
 import { isWide } from "./table";
 import { fold, type Folding, settled } from "./unfold";
+import "./waits-late.css";
 
 const SPEEDS = [1, 1.2, 1.5, 1.7, 2, 0.8];
 const WAVES = [
@@ -31,7 +32,7 @@ export function PlayerSheet() {
   const speed = useStore((s) => s.settings.speed);
   const all = useLive(shelf.live, (s) => s.all);
   const signal = useView((v) => v.signal);
-  const { episode, playing, waiting, second, duration, sleep, ask, trouble } = state;
+  const { episode, playing, waiting, wished, second, duration, sleep, ask, trouble } = state;
   const page = useRef<HTMLDivElement>(null);
   const art = useRef<HTMLDivElement>(null);
   const [sleeping, setSleeping] = useState(false);
@@ -283,6 +284,7 @@ export function PlayerSheet() {
                 className="play"
                 aria-label={playing || waiting ? "Pause" : "Play"}
                 data-playing={playing || waiting || undefined}
+                data-waits={(waiting && !trouble) || wished === episode.number || undefined}
                 onClick={() =>
                   playing || waiting ? player.pause() : void app.listenTo(episode.number)
                 }
@@ -393,7 +395,7 @@ function AboutIt({
               `Coming to this ${here}`,
               step === "server"
                 ? "The server is getting it. A minute or two"
-                : (message ?? "Waiting for signal"),
+                : (message ?? (signal ? "Asking your server" : "Waiting for signal")),
               drop,
               "Stop",
             ]
@@ -437,7 +439,10 @@ function AboutIt({
 /** On a wide window what is playing stays in reach along the bottom. */
 export function DeskPlayer({ openPlayer }: { openPlayer: () => void }) {
   const app = useApp();
-  const { episode, playing, waiting, second, duration } = useLive(app.player.live, (p) => p);
+  const { episode, playing, waiting, wished, second, duration } = useLive(
+    app.player.live,
+    (p) => p,
+  );
   const parts = useMemo(() => partsOf(episode, duration), [episode, duration]);
   const [scrub, setScrub] = useState<number | null>(null);
   if (!episode) return null;
@@ -448,6 +453,7 @@ export function DeskPlayer({ openPlayer }: { openPlayer: () => void }) {
       <Round
         label={playing || waiting ? "Pause" : "Play"}
         size={54}
+        data-waits={waiting || wished === episode.number || undefined}
         bg="var(--desk-play)"
         fg="#25243F"
         onClick={() =>

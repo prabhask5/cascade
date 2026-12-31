@@ -658,6 +658,17 @@ main {
   object-fit: cover;
   background: color-mix(in srgb, var(--colour, var(--peri)) 45%, var(--sheet));
 }
+.card .art:not([data-here]) {
+  animation: pale 0.9s ease-in-out 0.2s infinite alternate;
+}
+.card .art[data-here="late"] {
+  animation: pale 0.45s ease-out reverse;
+}
+@keyframes pale {
+  to {
+    opacity: 0.5;
+  }
+}
 .card-text {
   display: block;
   padding: 10px 13px 17px;

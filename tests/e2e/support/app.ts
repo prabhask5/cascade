@@ -234,7 +234,7 @@ export const test = base.extend<{ quiet: void }>({
 export { expect };
 
 /** Settings, and one of the pages behind it. */
-export async function settings(page: Page, name?: string): Promise<void> {
+export async function settings(page: Page, name?: string | RegExp): Promise<void> {
   await page
     .locator(".side button, .head-buttons button")
     .filter({ visible: true })
@@ -245,7 +245,11 @@ export async function settings(page: Page, name?: string): Promise<void> {
     await page
       .getByRole("dialog", { name: "Settings" })
       .locator(".row")
-      .filter({ has: page.locator("strong", { hasText: new RegExp(`^${name}$`) }) })
+      .filter({
+        has: page.locator("strong", {
+          hasText: typeof name === "string" ? new RegExp(`^${name}$`) : name,
+        }),
+      })
       .click();
 }
 

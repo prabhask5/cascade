@@ -459,17 +459,15 @@ export class App {
       return known;
     }
   }
-  /** Play was pressed before any of it was to be had. */
-  private wished: number | null = null;
   /** It is played as soon as there is something of it, if it is still what the player shows. */
   private grant = (): void => {
-    const { episode, playing } = this.player.live.value;
-    const step =
-      this.wished === null ? undefined : this.shelf.live.value.all.get(this.wished)?.step;
-    if (step !== "coming" && step !== "here") return;
-    const isStill = episode?.number === this.wished && !playing;
-    this.wished = null;
-    if (isStill) void this.player.play(episode);
+    const { episode, playing, wished } = this.player.live.value;
+    if (wished === null) return;
+    const step = this.shelf.live.value.all.get(wished)?.step;
+    if (step === "wanted" || step === "server") return;
+    this.player.live.set({ wished: null });
+    if (step && step !== "failed" && episode?.number === wished && !playing)
+      void this.player.play(episode);
   };
   /** Puts an episode in the player and opens it, playing if its sound can be had. */
   async listenTo(number: number, play = true): Promise<void> {
@@ -480,7 +478,7 @@ export class App {
     if (play && step !== "here" && !(step === "coming" && this.view.value.signal)) {
       this.shelf.get(number);
       play = false;
-      this.wished = number;
+      this.player.live.set({ wished: number });
       if (this.view.value.signal)
         this.say("The server is getting it. It plays as soon as it comes.");
     }

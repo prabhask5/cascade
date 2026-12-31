@@ -1,10 +1,11 @@
 // What this device holds, for where there is no signal; and what the server does.
 import { megabytes, plural } from "@cascade/shared";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { installed } from "@/lib/client/device";
-import { useApp, useStore } from "@/lib/client/go";
+import { useApp, useStore, useView } from "@/lib/client/go";
 import { useLive } from "@/lib/client/live";
 import { place } from "@/lib/client/place";
+import { Soon, useWaits, WaitKey } from "../waits";
 import { SetPage } from "./parts";
 
 export function useHeld() {
@@ -39,6 +40,7 @@ export function Here() {
   const { stories, episodes, audio, bytes, lasting } = held;
   const heard = episodes.filter((d) => listens.get(d.number)?.heard);
   const whole = (bytes ?? 0) + audio;
+  const [waits, wait] = useWaits();
   return (
     <SetPage layer="here" title={`On this ${place()}`}>
       <section className="holds">
@@ -55,12 +57,13 @@ export function Here() {
           <span>{plural(episodes.length, "episode")}</span>
         </div>
       </section>
-      <button
-        type="button"
+      <WaitKey
         className="key main"
+        waits={waits !== null}
+        doing="Fetching"
         onClick={() => {
           app.shelf.carryOn();
-          void app.sync.kick().then((ok) => {
+          void wait("ride", () => app.sync.kick()).then((ok) => {
             app.keepArt();
             app.say(
               ok
@@ -71,7 +74,7 @@ export function Here() {
         }}
       >
         Fetch now for a ride
-      </button>
+      </WaitKey>
       {heard.length > 0 && (
         <button
           type="button"
@@ -110,9 +113,12 @@ function Server() {
     () => void backend.call<Held>("GET", "/storage").then(setHeld, () => {}),
     [backend],
   );
-  useEffect(look, [look]);
+  // Not reached, it is asked again once there is a signal.
+  const signal = useView((view) => view.signal);
+  useEffect(() => void (signal && look()), [look, signal]);
+  const [waits, wait] = useWaits();
   const bytes = held?.episodes.reduce((sum, e) => sum + e.bytes, 0) ?? 0;
-  const fact = (value: string) => (held ? value : "…");
+  const fact = (value: string): ReactNode => (held ? value : <Soon />);
   return (
     <>
       <h2>On your server</h2>
@@ -131,10 +137,11 @@ function Server() {
         </div>
       </dl>
       {bytes > 0 && (
-        <button
-          type="button"
+        <WaitKey
           className="key"
           style={{ marginTop: 14 }}
+          waits={waits !== null}
+          doing="Clearing them"
           onClick={async () => {
             const isSure = await app.ask({
               question: "Clear its episodes?",
@@ -142,7 +149,7 @@ function Server() {
               verb: "Clear them",
             });
             if (!isSure) return;
-            await backend.call("DELETE", "/storage").then(
+            await wait("clear", () => backend.call("DELETE", "/storage")).then(
               () => app.say("Your server’s episodes are cleared."),
               (error: Error) => app.say(error.message),
             );
@@ -150,7 +157,7 @@ function Server() {
           }}
         >
           Clear its episodes
-        </button>
+        </WaitKey>
       )}
       <p className="note">An episode goes two weeks after your server fetched it.</p>
     </>

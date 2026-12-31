@@ -67,7 +67,7 @@ export class Store {
     settings: DEFAULTS,
   };
   private outbox: { n: number; note: Note }[] = [];
-  private nextN = 1;
+  private n = 0;
   private cursor = 0;
   private listeners = new Set<() => void>();
   private last = 0;
@@ -140,7 +140,7 @@ export class Store {
       },
       this.factory,
     );
-    const [items, bodies, sources, episodes, listens, outbox, settings, cursor, refused] =
+    const [items, bodies, sources, episodes, listens, outbox, settings, cursor, refused, filling] =
       await transact(this.db, [...TABLES], "readonly", (s) =>
         Promise.all([
           request(s.items!.getAll()) as Promise<Item[]>,
@@ -152,10 +152,11 @@ export class Store {
           request(s.meta!.get("settings")) as Promise<Settings | undefined>,
           request(s.meta!.get("cursor")) as Promise<number | undefined>,
           request(s.meta!.get("refused")) as Promise<Refused[] | undefined>,
+          request(s.meta!.get("filling")) as Promise<true | undefined>,
         ]),
       );
     this.outbox = outbox;
-    this.nextN = (outbox.at(-1)?.n ?? 0) + 1;
+    this.n = outbox.at(-1)?.n ?? 0;
     this.cursor = cursor ?? 0;
     this.said = {
       items: new Map(items.map((i) => [i.id, i])),
@@ -164,7 +165,8 @@ export class Store {
     };
     this.show({
       loaded: true,
-      filled: cursor !== undefined,
+      // Closed half way through the first fill, the rest is still to come.
+      filled: cursor !== undefined && !filling,
       sources,
       episodes: new Map(episodes.map((e) => [e.number, e])),
       texts: new Set(bodies),
@@ -227,7 +229,10 @@ export class Store {
         return !same;
       });
     }
-    const entry = { n: this.nextN++, note };
+    // In the order of the clock, and never a number that another tab gives too: both keep what they
+    // have to send in the one queue of this browser.
+    this.n = Math.max(this.n + 1, this.last * 1000 + Math.floor(Math.random() * 1000));
+    const entry = { n: this.n, note };
     this.outbox.push(entry);
     const { items, listens, settings } = this.snapshot;
     if ("item" in note) {
@@ -358,6 +363,8 @@ export class Store {
       for (const x of page.listens ?? []) s.listens!.put(x);
       if (page.settings) s.meta!.put(page.settings, "settings");
       s.meta!.put(page.seq, "cursor");
+      if (this.snapshot.filled) s.meta!.delete("filling");
+      else s.meta!.put(true, "filling");
     });
   }
 

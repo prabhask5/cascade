@@ -3,7 +3,7 @@
 import type { Episode, Listen as Heard } from "@cascade/shared/api";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Download } from "@/lib/client/downloads";
-import { open, useApp, useStore } from "@/lib/client/go";
+import { open, useApp, useStore, useView } from "@/lib/client/go";
 import { useLive } from "@/lib/client/live";
 import { place } from "@/lib/client/place";
 import { EASE, move, ms, over } from "@/lib/motion";
@@ -293,6 +293,7 @@ const Strip = memo(function Strip({
   const { number, title, minutes } = episode;
   const playing = useLive(app.player.live, (p) => p.playing && p.episode?.number === number);
   const step = download?.step;
+  const signal = useView((v) => v.signal);
   const heard = listen?.heard ?? false;
   const begun = !heard && (listen?.second ?? 0) > 20;
   const coming = step === "wanted" || step === "server" || step === "coming";
@@ -338,7 +339,9 @@ const Strip = memo(function Strip({
       : step === "failed"
         ? (download?.message ?? "It could not be fetched")
         : step === "wanted"
-          ? "Waiting for signal"
+          ? signal
+            ? "Asking your server"
+            : "Waiting for signal"
           : step === "server"
             ? "The server is getting it"
             : step === "coming"

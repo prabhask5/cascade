@@ -171,14 +171,15 @@ export function Browse() {
             </Suspense>
           )}
           <div ref={end} className="end" />
-          {cards.length > 0 && !dealing && filter !== "scp" && signal && (
+          {cards.length > 0 && filter !== "scp" && signal && (
             <p className="end-more">
               <button
                 type="button"
                 className="act"
-                onClick={() => void app.deal({ count: 12, below: true })}
+                data-waits={dealing || undefined}
+                onClick={() => void (dealing || app.deal({ count: 12, below: true }))}
               >
-                Fetch more now
+                {dealing ? "Fetching" : "Fetch more now"}
               </button>
             </p>
           )}

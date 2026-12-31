@@ -2,6 +2,18 @@
 
 What changed for whoever uses Cascade or builds on it. The newest is on top. Cascade is deployed from `main`; Settings, About and `GET /api/v1/instance` say which version runs.
 
+## 1.2.0, 30 December 2026
+
+- Nothing waits in silence. Whatever asks the server for something says what it is doing, and a wave goes along its key until the server has answered: stopping a token, signing a device out, checking a source, adding one, _Fetch more now_, play on an episode that is not here yet, and the rest. The dots bob while a passcode is checked, the search field waves while the server is asked, and a picture that is still coming breathes.
+- Devices, API tokens, passkeys and what the server holds come by themselves once there is a signal again. Before, the page had to be opened again.
+- Two quick presses are one: the second no longer hits what has just come to the place of the first.
+- Two tabs of one browser with no signal each keep what was done in them. Before, one could overwrite the other's.
+- Closed in the middle of the very first fetching, Cascade goes on with it, and no longer says that nothing is switched on.
+- An episode that was only opened no longer says that it could not be played.
+- A story of another year says which year it was read in.
+- The first window that ever opened Cascade on a device also hears of a new version that another window took.
+- Where Supabase refuses live updates, it is asked again less and less often, and not every second.
+
 ## 1.1.0, 30 December 2026
 
 - A new icon: the paper boat alone. To have it on an iPhone, remove Cascade from the Home Screen and add it again.

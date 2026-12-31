@@ -133,6 +133,25 @@ test("and its button takes it at once", async ({ page, context }) => {
   await expect(page.locator(".card").first()).toBeVisible();
 });
 
+test("the first window there ever was hears of one that another window took", async ({ page }) => {
+  released = false;
+  await page.goto(`${at}/signin`);
+  await page.locator(".code[data-ready]").waitFor();
+  await page.keyboard.type(passcode);
+  await expect(page.locator(".card").first()).toBeVisible();
+  await opensOffline(page);
+  const other = await page.context().newPage();
+  await other.goto(`${at}/`);
+  await expect(other.locator(".card").first()).toBeVisible();
+  await release(other);
+  await other.getByRole("button", { name: "Reload" }).click({ timeout: 30_000 });
+  await isNew(other);
+  // It has been taken, so only the change itself can tell this one.
+  await expect(word(page)).toBeVisible();
+  await page.getByRole("button", { name: "Reload" }).click();
+  await expect(page.locator(".card").first()).toBeVisible();
+});
+
 test("the demo is the newest at once: it is opened to see what is new", async ({ page }) => {
   released = false;
   await page.goto(`${at}/demo`);

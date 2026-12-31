@@ -9,6 +9,7 @@ import { Icon } from "../paper";
 import { Panel } from "../panel";
 import { Switch } from "../switch";
 import "./set.css";
+import "./pages.css";
 
 const TABS = { browse: "Browse", listen: "Listen", saved: "Saved" } as const;
 
@@ -168,6 +169,13 @@ export function useServerList<T>(what: What, get: () => Promise<T[]>) {
     void read();
     return () => void readers.delete(tell);
   }, [read, app, what]);
+  // Not reached, it is asked for again as soon as there is a signal.
+  const signal = useView((view) => view.signal);
+  const missed = useRef(false);
+  missed.current = away;
+  useEffect(() => {
+    if (signal && missed.current) void read();
+  }, [signal, read]);
   return { lines, read, away };
 }
 

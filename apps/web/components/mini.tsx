@@ -2,12 +2,14 @@ import { useRef } from "react";
 import { open, useApp, useView } from "@/lib/client/go";
 import { useLive } from "@/lib/client/live";
 import { MiniRiver, Pause, Play, Round } from "./paper";
+import "./waits-late.css";
 
 /** What is playing, small, above the bar. */
 export function Mini() {
   const app = useApp();
   const episode = useLive(app.player.live, (p) => p.episode);
   const playing = useLive(app.player.live, (p) => p.playing || p.waiting);
+  const waits = useLive(app.player.live, (p) => p.waiting || p.wished === p.episode?.number);
   const tab = useView((v) => v.tab);
   const part = useLive(app.player.live, (p) =>
     p.duration ? Math.round((p.second / p.duration) * 500) / 500 : 0,
@@ -30,6 +32,7 @@ export function Mini() {
       <Round
         label={playing ? "Pause" : "Play"}
         size={48}
+        data-waits={waits || undefined}
         fg="var(--on-deep)"
         onClick={app.player.toggle}
       >
