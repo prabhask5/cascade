@@ -138,3 +138,8 @@
     animation: blank 0.8s ease-in-out infinite alternate !important;
   }
 }
+@media (min-width: 900px) {
+  .set-back {
+    margin-top: 34px;
+  }
+}

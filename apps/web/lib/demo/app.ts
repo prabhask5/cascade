@@ -201,9 +201,11 @@ export const source = (
 });
 const SOURCES = [
   source(1, "wiki-unusual", "Unusual Wikipedia", "The strange ones"),
-  source(2, "wiki-best", "Best of Wikipedia", "7,046 featured, 45,633 good"),
-  source(3, "feed", "Slow Signals", "Checked 12 min ago"),
-  source(4, "feed", "Field Notes", "Checked 12 min ago"),
+  source(2, "wiki-best", "Best of Wikipedia", "Featured and good articles"),
+  source(3, "scp-page", "SCP pages", "By series and class"),
+  source(4, "scp-tale", "SCP tales", "Stories, by their authors"),
+  source(5, "feed", "Slow Signals", "Checked 12 min ago"),
+  source(6, "feed", "Field Notes", "Checked 12 min ago"),
 ];
 export const COUNTS: CatalogueCounts = {
   scp: { all: 9990, classes: { Safe: 3100, Euclid: 3600, Keter: 2100, Thaumiel: 90 } },

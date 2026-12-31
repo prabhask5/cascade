@@ -225,9 +225,6 @@
   .set h1 {
     font-size: 36px;
   }
-  .set-back {
-    margin-top: 34px;
-  }
 }
 @media (hover: hover) {
   .set button.row:hover,
