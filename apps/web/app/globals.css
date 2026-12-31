@@ -91,6 +91,10 @@ body {
   background: var(--strip, var(--ground));
   overscroll-behavior: none;
 }
+/* Under what dims the page, that is as dark. */
+:root:has([data-dims]) body {
+  background: color-mix(in srgb, #0b0a1a, var(--strip, var(--ground)));
+}
 :root:has(.app[data-top="player"]),
 :root:has(.app:not([data-top]) .tab[data-on] > .listen:not([data-down])) {
   --strip: light-dark(#fbf0c6, #898265);

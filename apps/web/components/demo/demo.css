@@ -466,10 +466,6 @@
   inset: 0;
   background: rgba(23, 23, 42, 0.42);
 }
-/* An iPhone paints the strip at the clock in the colour of the body. */
-:root:has(.demo-list) body {
-  background: color-mix(in srgb, #17172a 42%, var(--strip, var(--ground)));
-}
 .demo-list .panel {
   --head: 6px;
   top: calc(max(38px, var(--top)) + 44px);

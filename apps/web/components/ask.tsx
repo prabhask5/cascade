@@ -54,7 +54,7 @@ function Window({ question, about, verb, answer }: Asked) {
     answer(is);
   };
   return (
-    <div className="asking">
+    <div className="asking" data-dims>
       <div className="asking-shade" ref={shade} onClick={() => void leave(false)}>
         {/* What is under the page is as dark. */}
         <i className="foot" aria-hidden />
