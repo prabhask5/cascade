@@ -2,6 +2,10 @@
 
 What changed for whoever uses Cascade or builds on it. The newest is on top. Cascade is deployed from `main`; Settings, About and `GET /api/v1/instance` say which version runs.
 
+## 1.2.3, 31 December 2026
+
+- The opening is smooth on a large screen. It is the same film to the eye and to a measure of each point, drawn by the graphics chip: it had worked out four blurred shadows as large as the whole window for each frame, of which a thin strip was ever seen.
+
 ## 1.2.2, 30 December 2026
 
 - _Choose_ under Bring in and take out opens the file picker again. Since 1.2.0 a press on it did nothing.
