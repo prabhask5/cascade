@@ -1,6 +1,9 @@
 // What a site can do wrong, and what is said of it: everything goes through `net.ts`.
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { get, RemoteError } from "@web/lib/server/net";
+import { download, get, RemoteError } from "@web/lib/server/net";
 import { FAILURES, type Internet, startInternet } from "../support/stand-in/internet";
 
 let net: Internet;
@@ -32,5 +35,20 @@ describe("a site that goes wrong", () => {
     expect((error as Error).message).toBe(SAID[how]);
     net.wrong.clear();
     expect((await get(FEED)).text()).toContain("Slow Signals");
+  });
+
+  it("an episode that breaks off is said to have done so, and is whole the next time", async () => {
+    const folder = mkdtempSync(path.join(tmpdir(), "cascade-"));
+    const to = path.join(folder, "904.mp3");
+    const sound = "https://www.thisamericanlife.org/sites/default/files/audio/904/x/904.mp3";
+    net.wrong.set("www.thisamericanlife.org", "half");
+    const error = await download(sound, to).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RemoteError);
+    expect((error as Error).message).toBe(
+      "www.thisamericanlife.org stopped in the middle of its answer.",
+    );
+    net.wrong.clear();
+    expect((await download(sound, to)).size).toBe(2_400_044);
+    rmSync(folder, { recursive: true });
   });
 });
