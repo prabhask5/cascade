@@ -13,6 +13,9 @@ export function pressedOnce(): void {
     (event) => {
       // One without a count is from a keyboard, and one that is not trusted from the demo's hand.
       if (!event.detail || !event.isTrusted) return;
+      // A label passes its press on to its own field, in a second click at the same place. That is no
+      // second press, and what comes after it is measured from the label.
+      if (last.key instanceof HTMLLabelElement && last.key.control === event.target) return;
       const { clientX: x, clientY: y, timeStamp: at } = event;
       const key = keyOf(event.target as Element | null);
       const again = at - last.at < QUICK_MS && Math.hypot(x - last.x, y - last.y) < NEAR;
