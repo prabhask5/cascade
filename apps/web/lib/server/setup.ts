@@ -94,7 +94,7 @@ export function setupState(req?: NextRequest): SetupState {
 }
 
 // ── one field of the first page ────────────────────────────────────────────
-const NAMES: Record<string, string> = { anon: "anon", service_role: "service role" };
+const NAMES: Record<string, string> = { anon: "publishable", service_role: "secret" };
 /** Looks at one field as it is left. What takes another one that is not there yet is not told. */
 export async function checkField(asked: CheckFieldRequest): Promise<FieldCheck> {
   const now = getConfig();
@@ -118,7 +118,7 @@ export async function checkField(asked: CheckFieldRequest): Promise<FieldCheck> 
       `That is the ${NAMES[other as string]} key${key === (isAnon ? asked.service_role_key : asked.anon_key) ? " again" : ""}. The ${NAMES[wanted as string]} key is the other one.`,
     );
   if (role !== wanted)
-    return wrong(`That does not look like ${isAnon ? "an anon" : "a service role"} key.`);
+    return wrong(`That does not look like ${isAnon ? "a publishable" : "a secret"} key.`);
   if (!url) return { ok: null, message: "" };
   const answer = await get(
     isAnon ? `${url}/auth/v1/health` : `${url}/auth/v1/admin/users?per_page=1`,

@@ -85,7 +85,7 @@ describe("trying a Supabase", () => {
       SERVICE,
       { ...good, admin: [401, ""] },
       "service",
-      /Copy SERVICE_ROLE_KEY again/,
+      /SERVICE_ROLE_KEY, signed with/,
     ],
   ])("%s", async (_, url, anon, service, answers, id, says) => {
     supabase(answers);

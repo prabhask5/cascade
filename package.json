@@ -1,7 +1,15 @@
 {
   "name": "cascade",
   "private": true,
-  "version": "1.2.3",
+  "version": "1.2.4",
+  "description": "A self-hosted reader and podcast player that works with no signal",
+  "license": "MIT",
+  "homepage": "https://github.com/prabhask5/cascade#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/prabhask5/cascade.git"
+  },
+  "bugs": "https://github.com/prabhask5/cascade/issues",
   "type": "module",
   "packageManager": "pnpm@12.30.1",
   "engines": {
@@ -9,9 +17,10 @@
   },
   "scripts": {
     "dev": "turbo run dev --filter=@cascade/web",
+    "dev:seed": "node dev/seed.ts",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck && tsc --noEmit -p tests",
-    "lint": "turbo run lint && eslint tests",
+    "lint": "turbo run lint && eslint tests dev",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "knip": "knip",
@@ -60,6 +69,7 @@
       ".": {
         "entry": [
           "scripts/*.{mjs,ts}",
+          "dev/*.ts",
           "tests/**/*.{test,spec}.ts",
           "tests/support/*.ts",
           "tests/*.config.ts",
@@ -70,6 +80,7 @@
         ],
         "project": [
           "scripts/**",
+          "dev/**",
           "tests/**"
         ]
       },

@@ -215,15 +215,15 @@ const SETUP: Journey = {
       says: "That was no address. This is one, and the first of its keys.",
       does: async () => {
         await write("Supabase address", "https://supabase.example.com", { instead: true });
-        await write("Anon key", "eyJhbGciOi.anon");
+        await write("Publishable key (anon)", "eyJhbGciOi.anon");
       },
       hold: 700,
     },
     {
       says: "Each is looked at as you leave it. This one is the same key again.",
       does: async () => {
-        await write("Service role key", "eyJhbGciOi.anon", { leave: true });
-        await see([".entry em", /anon key again/]);
+        await write("Secret key (service role)", "eyJhbGciOi.anon", { leave: true });
+        await see([".entry em", /publishable key again/]);
       },
       hold: 2600,
     },
@@ -231,9 +231,12 @@ const SETUP: Journey = {
       part: "A wrong key",
       says: "Then it tries all of it. One of the keys is refused, and it says which.",
       does: async () => {
-        await write("Service role key", "eyJhbGciOi.wrong", { instead: true, leave: true });
+        await write("Secret key (service role)", "eyJhbGciOi.wrong", {
+          instead: true,
+          leave: true,
+        });
         await key("Connect", ".setup");
-        await see([".setup-said", /did not accept the service role key/]);
+        await see([".setup-said", /did not accept the secret key/]);
       },
       hold: 2800,
     },
@@ -251,7 +254,10 @@ const SETUP: Journey = {
       part: "Making the tables",
       says: "The right key. It ticks off what works, and a table goes wrong.",
       does: async () => {
-        await write("Service role key", "eyJhbGciOi.right", { instead: true, leave: true });
+        await write("Secret key (service role)", "eyJhbGciOi.right", {
+          instead: true,
+          leave: true,
+        });
         await key("Connect", ".setup");
         await see([".setup-said", /permission denied/], 20);
       },

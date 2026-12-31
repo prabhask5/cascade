@@ -10,4 +10,4 @@ Say what you found, how to reproduce it, and which version or commit you tested.
 
 ## Supported versions
 
-The latest release, and `main`.
+The newest version in [CHANGELOG.md](CHANGELOG.md), which is what `main` holds.

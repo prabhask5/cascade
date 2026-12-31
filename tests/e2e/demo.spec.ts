@@ -107,8 +107,8 @@ test("setting it up ends in a new Cascade", async ({ page }) => {
   await page.goto("/demo/setup");
   // It takes what is typed: nothing of it goes anywhere.
   await page.getByLabel("Supabase address").fill("https://supabase.example.com");
-  await page.getByLabel("Anon key").fill("eyJ.anon");
-  await page.getByLabel("Service role key").fill("eyJ.service");
+  await page.getByLabel("Publishable key").fill("eyJ.anon");
+  await page.getByLabel("Secret key").fill("eyJ.service");
   await page.getByRole("button", { name: "Connect" }).click();
   for (const title of ["Choose a passcode", "Once more"]) {
     await expect(page.getByRole("heading", { name: title })).toBeVisible({ timeout: 20_000 });

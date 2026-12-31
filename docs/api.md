@@ -6,9 +6,9 @@ Errors are always `{ "error": { "code", "message", "retry_after_seconds"? } }`, 
 
 ## 1. Find the server
 
-`POST /setup/migrate` answers when all is done; with `Accept: application/x-ndjson` it tells of each step on a line of its own.
-
 `GET /instance` needs no sign-in. It says that this is a Cascade, its `version`, whether it is `configured`, how many digits the passcode has, and the limits: notes in one request, rows in one pull, bytes in one piece of audio.
+
+(The setup has routes too, under `/setup`. `POST /setup/migrate` answers when all is done; with `Accept: application/x-ndjson` it tells of each step on a line of its own.)
 
 ## 2. Get in
 

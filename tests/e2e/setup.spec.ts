@@ -9,8 +9,8 @@ test("a field is judged when it is left, and never while it is typed or pasted",
   await asNew();
   await page.goto("/setup");
   const address = page.getByLabel("Supabase address");
-  const anon = page.getByLabel("Anon key");
-  const service = page.getByLabel("Service role key");
+  const anon = page.getByLabel("Publishable key");
+  const service = page.getByLabel("Secret key");
   const answer = () => page.waitForResponse("**/api/v1/setup/check");
   const says = page.locator(".entry em");
   const ticks = page.locator(".entry .ok");
@@ -34,14 +34,14 @@ test("a field is judged when it is left, and never while it is typed or pasted",
   checked = answer();
   await service.focus();
   await checked;
-  await expect(says).toHaveText("That is the service role key. The anon key is the other one.");
+  await expect(says).toHaveText("That is the secret key. The publishable key is the other one.");
   // As soon as it is corrected, what was said of the old one is gone.
   await anon.fill(SUPABASE.anon);
   await expect(says).toHaveCount(0);
   await service.fill(SUPABASE.anon);
   await address.focus();
   await expect(says).toHaveText(
-    "That is the anon key again. The service role key is the other one.",
+    "That is the publishable key again. The secret key is the other one.",
   );
   await service.fill(SUPABASE.service);
   await address.focus();
@@ -67,12 +67,12 @@ test("from nothing to a full table, in three pages", async ({ page }) => {
 
   // A wrong address is said at its field, as soon as it is left.
   await page.getByLabel("Supabase address").fill("http://127.0.0.1:9");
-  await page.getByLabel("Anon key").focus();
+  await page.getByLabel("Publishable key").focus();
   await expect(page.locator("#supabase_url-said")).toContainText("Nothing answers there");
 
   await page.getByLabel("Supabase address").fill(SUPABASE.url);
-  await page.getByLabel("Anon key").fill(SUPABASE.anon);
-  await page.getByLabel("Service role key").fill(SUPABASE.service);
+  await page.getByLabel("Publishable key").fill(SUPABASE.anon);
+  await page.getByLabel("Secret key").fill(SUPABASE.service);
   await page.getByRole("button", { name: "Connect" }).click();
   // Ticked one after another, as each has really passed.
   const ticked = page.locator(".checks [data-is]");
@@ -151,21 +151,21 @@ test("going back keeps what was entered, and the keys go to no other address", a
   await asNew();
   await page.goto("/setup");
   await page.getByLabel("Supabase address").fill(SUPABASE.url);
-  await page.getByLabel("Anon key").fill(SUPABASE.anon);
-  await page.getByLabel("Service role key").fill(SUPABASE.service);
+  await page.getByLabel("Publishable key").fill(SUPABASE.anon);
+  await page.getByLabel("Secret key").fill(SUPABASE.service);
   await page.getByRole("button", { name: "Connect" }).click();
   await expect(page.getByRole("heading", { name: "Choose a passcode" })).toBeVisible({
     timeout: 30_000,
   });
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.getByLabel("Supabase address")).toHaveValue(SUPABASE.url);
-  await expect(page.getByLabel("Anon key")).toHaveValue(SUPABASE.anon);
+  await expect(page.getByLabel("Publishable key")).toHaveValue(SUPABASE.anon);
   // Opened again it shows the address, and says of the keys only that they are there.
   await page.reload();
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.getByLabel("Supabase address")).toHaveValue(SUPABASE.url);
-  await expect(page.getByLabel("Anon key")).toHaveValue("");
-  await expect(page.getByLabel("Anon key")).toHaveAttribute("placeholder", /^Saved/);
+  await expect(page.getByLabel("Publishable key")).toHaveValue("");
+  await expect(page.getByLabel("Publishable key")).toHaveAttribute("placeholder", /^Saved/);
   // Empty is as it was.
   await page.getByRole("button", { name: "Connect" }).click();
   await expect(page.getByRole("heading", { name: "Choose a passcode" })).toBeVisible({

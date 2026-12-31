@@ -26,7 +26,7 @@ const INTERNET = `http://127.0.0.1:${process.env.INTERNET_PORT ?? 3190}`;
 
 /** Takes a pretend site down, and up again. */
 export const site = (host: string, up: boolean) =>
-  fetch(`${INTERNET}/control/${up ? "up" : "down"}?host=${host}`);
+  fetch(`${INTERNET}/control?host=${host}&how=${up ? "well" : "down"}`);
 
 /** As new: no configuration, no owner, nothing in the tables. */
 export async function asNew(): Promise<void> {

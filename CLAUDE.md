@@ -1,23 +1,35 @@
-# Cascade
+# Cascade: the rules the code keeps
 
-This app follows [Apps for one person](https://github.com/prabhask5/standards/blob/main/docs/one-person-apps.md).
+What is particular to this repository, for whoever changes it. How it works is in [ARCHITECTURE.md](ARCHITECTURE.md), and commands are in [docs/development.md](docs/development.md). "The owner" is whoever runs an instance.
 
-What it does otherwise, and why:
+## Rules
 
-- The page hears of changes from Supabase Realtime, which tells it at once; `/api/v1/live` tells the same to the iPhone app.
-- There is no _Changed on two devices_: the owner writes nothing here, and for ticks, switches and places a rule decides.
-- The bar and the sign of the demo fold into one dot in the page's margin, and not into a circle at the top (the owner's rules of 29 December 2026).
-- In the demo a way to a late part of a long journey takes up to 3 seconds: the steps before it are really done.
+- **The screen never waits for the network.** Screens read the store (`packages/local`). What the owner does is a note, applied on the device first. Only setup and signing in may wait, and they show it.
+- **No wait is silent.** What was pressed and asks the server goes through `components/waits.tsx`.
+- **A note's rule lives twice**, in `cr_apply_note` (SQL) and `packages/local/src/rules.ts`. Change both; a test compares them.
+- **A route is described** in `packages/shared/src/api.ts`, or a test fails. Answer errors with `ApiError` and a message a person can read.
+- **The world is fetched through `lib/server/net.ts` only**, and every text is cleaned with `clean.ts`.
+- **Movements are smooth.** While something scrolls only transform and opacity move. An endless movement ends where it began. Names of keyframes count in the whole app, so each is used once. Every movement has its fade for Reduce Motion.
+- **Budgets are law.** `budgets.json` holds the size of what is loaded first (`pnpm budgets`). Make the code fit; do not raise them. Keep zod and Realtime out of the first scripts.
+- **The look** follows the drawings in `tests/visual/board`; colours, letters and movements come from `packages/ui-tokens`.
+- **The demo is the live app**: the same to the last pixel, with only the data invented. No component asks whether it is in the demo, and no style names it. [The rules](ARCHITECTURE.md#what-the-demo-may-not-do) are tested in `tests/e2e/demo-rules.spec.ts`.
+- **A migration that was released is never changed.** Add another.
+- **Words on the screen are plain and short.** Say what happened and what to do.
+- **It runs anywhere containers do.** The guides name no particular deployment tool.
+- Never commit secrets or personal data. Examples use `example.com`, and the demo's contents are made up or free to use.
 
-Read [ARCHITECTURE.md](ARCHITECTURE.md) first, then [docs/development.md](docs/development.md) for commands.
+## Decisions, and why
 
-- Screens read the store (`packages/local`) and never wait for the network. What the owner does is a note, applied on the device first.
-- A note's rule lives in `cr_apply_note` (SQL) and `rules.ts`. Change both; a test compares them.
-- A route is described in `packages/shared/src/api.ts` or a test fails. Answer errors with `ApiError` and a message a person can read.
-- Fetch from the world only through `lib/server/net.ts`, and clean every text with `clean.ts`.
-- Only transform and opacity move while something scrolls. Give every movement its fade for Reduce Motion.
-- Keep zod and Realtime out of the first scripts; `pnpm budgets` will tell.
-- Colours, letters and movements come from `packages/ui-tokens`. The look follows `tests/visual/board`.
-- Do not name a particular deployment tool in this repository: it runs anywhere containers do.
-- **The demo is the live app** ([the rules](ARCHITECTURE.md#what-the-demo-may-not-do), tested in `tests/e2e/demo-rules.spec.ts`): the same to the last pixel, with only the data invented. No `if` and no style for the demo in the app; what it has of its own floats and folds into one dot, where nothing is under it; and it stays in the light the viewer has. If a rule cannot be kept somewhere, show the owner a picture and ask.
-- Words on the screen are plain and short. Say what happened and what to do.
+- **One container, and a Supabase that the owner already has.** Setup is in the browser, the configuration is encrypted in `/data`, and what matters is in Postgres, which self-hosters know how to back up.
+- **Changes are heard from Supabase Realtime** on the web, which is quickest; `/api/v1/live` tells a phone app the same, so that it needs only this server's address and a token.
+- **There is no "changed on two devices".** The owner writes nothing here, and for ticks, switches and places in an episode a rule decides.
+- **Everything of a page is served under `/demo`**, so that a sign-in page in front of an instance has to leave out only `/demo` and `/api`.
+- **In the demo, a way to a late part of a long journey takes up to 3 seconds**: the steps before it are really done.
+
+## What is easily overlooked
+
+- A new screen, message or movement needs its moment in the demo's journeys, and a changed look needs its drawing in `tests/visual/board` changed too. Tests fail for both.
+- `/` and `/setup` are within 1 KB of their budgets. Styles that only one page needs are in its own file (`settings/pages.css`, `pad.css`).
+- Supabase refuses an `update` or `delete` without `where`, also inside a function. The local stack does not.
+- Some proxies replace the body of a `502`. What fails here answers `503`.
+- iOS paints the strip at the clock in the colour of the body: whatever dims the page has `data-dims`.

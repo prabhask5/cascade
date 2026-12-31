@@ -4,12 +4,25 @@ One container, one volume, your Supabase. Everything below applies to any way of
 
 ## What it needs
 
-- **A Supabase** the container can reach: its address, the anon key and the service role key. Cascade makes one user in it and its own tables, all named `cr_…`, and touches nothing else.
+- **A Supabase** the container can reach: [its address and two keys](#where-the-supabase-keys-are). Cascade makes one user in it and its own tables, all named `cr_…`, and touches nothing else.
 - **A way to make its tables.** Give it a Postgres connection string in setup, or leave that empty: it then tries your Supabase's own pg-meta, and if that is closed it shows the SQL to paste in the SQL editor.
 - **HTTPS.** Without it a browser refuses to keep the app and its episodes on the device.
 - **A volume at `/data`.** A gigabyte or two is plenty; fetched episodes are let go after devices have taken them.
 
 The container listens on port 3000 and says how it is at `/api/v1/health`.
+
+Serverless platforms will not do: Cascade keeps files in `/data` and runs jobs in the server.
+
+## Where the Supabase keys are
+
+|                                | On supabase.com                                                           | Self-hosted, in its `.env`                              |
+| ------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------- |
+| **Address**                    | _Connect_ at the top, or Integrations → Data API: `https://….supabase.co` | `API_EXTERNAL_URL`: the gateway, not the dashboard      |
+| **Publishable key (anon)**     | Settings → API Keys: `sb_publishable_…`                                   | `ANON_KEY`                                              |
+| **Secret key (service role)**  | The same page: `sb_secret_…`                                              | `SERVICE_ROLE_KEY`                                      |
+| **Postgres connection string** | _Connect_, the session pooler's. It is optional                           | `postgresql://postgres:<password>@<host>:5432/postgres` |
+
+The older keys, _anon_ and _service_role_, work as well. Supabase is retiring them on supabase.com. The secret key stays on your server, encrypted, and is never sent to a browser.
 
 ## Behind a reverse proxy
 

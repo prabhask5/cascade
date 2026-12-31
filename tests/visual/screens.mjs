@@ -307,8 +307,8 @@ export const SCREENS = [
     go: async (p) => {
       await p.route("**/api/v1/setup/check", (r) => r.fulfill({ json: { ok: true, message: "" } }));
       await p.getByLabel("Supabase address").fill("https://supabase.example.com");
-      await p.getByLabel("Anon key").fill("eyJhbGciOiJIUzI1NiJ9");
-      await p.getByLabel("Service role key").focus();
+      await p.getByLabel("Publishable key").fill("eyJhbGciOiJIUzI1NiJ9");
+      await p.getByLabel("Secret key").focus();
       await p.waitForTimeout(300);
       await p.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur());
     },

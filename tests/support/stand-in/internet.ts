@@ -148,17 +148,24 @@ const PNG = Buffer.from(
   "base64",
 );
 
+/**
+ * How a site can go wrong: `down` answers 503, `busy` 429, `gone` 404, `refused` hangs up before it says
+ * anything, `half` in the middle of its answer, and `slow` says nothing for longer than anybody waits.
+ */
+export const FAILURES = ["down", "busy", "gone", "refused", "half", "slow"] as const;
+export type Failure = (typeof FAILURES)[number];
+
 export interface Internet {
   url: string;
-  /** Hosts that do not answer. */
-  down: Set<string>;
+  /** The sites that go wrong now, and how. */
+  wrong: Map<string, Failure>;
   /** What was asked for, newest last. */
   asked: string[];
   close: () => Promise<void>;
 }
 
 export async function startInternet(port = 0): Promise<Internet> {
-  const down = new Set<string>();
+  const wrong = new Map<string, Failure>();
   const asked: string[] = [];
   const server = http.createServer((req, res) => {
     const full = new URL(req.url ?? "/", "http://x");
@@ -166,20 +173,26 @@ export async function startInternet(port = 0): Promise<Internet> {
     const path = `/${rest.join("/")}`;
     const q = full.searchParams;
     asked.push(`${host}${path}${full.search}`);
+    const how = wrong.get(host);
     const send = (type: string, body: string | Buffer, more: Record<string, string> = {}) => {
       res.writeHead(200, { "content-type": type, ...more });
-      res.end(body);
+      if (how !== "half") return void res.end(body);
+      res.write(body.slice(0, Math.floor(body.length / 2)), () => res.destroy());
     };
     const json = (value: unknown) => send("application/json", JSON.stringify(value));
-    if (down.has(host)) {
-      res.writeHead(503);
-      return res.end();
-    }
+    // Told over the network too: `/control?host=slow.example&how=busy`, and `how=well` for as before.
     if (host === "control") {
-      const which = q.get("host") ?? "";
-      if (path === "/down") down.add(which);
-      if (path === "/up") down.delete(which);
-      return json([...down]);
+      const [site, now] = [q.get("host") ?? "", FAILURES.find((each) => each === q.get("how"))];
+      if (now) wrong.set(site, now);
+      else wrong.delete(site);
+      return json(Object.fromEntries(wrong));
+    }
+    if (how === "slow") return;
+    if (how === "refused") return void req.socket.destroy();
+    const status = { down: 503, busy: 429, gone: 404 }[how as string];
+    if (status) {
+      res.writeHead(status, status === 429 ? { "retry-after": "60" } : {});
+      return void res.end();
     }
     if (host === "en.wikipedia.org") {
       if (q.get("list") === "allpages")
@@ -259,9 +272,14 @@ export async function startInternet(port = 0): Promise<Internet> {
   const at = server.address() as { port: number };
   return {
     url: `http://127.0.0.1:${at.port}`,
-    down,
+    wrong,
     asked,
-    close: () => new Promise((resolve) => server.close(() => resolve())),
+    close: () =>
+      new Promise((resolve) => {
+        server.close(() => resolve());
+        // One that is slow still has somebody waiting.
+        server.closeAllConnections();
+      }),
   };
 }
 
