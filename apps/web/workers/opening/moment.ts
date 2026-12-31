@@ -21,7 +21,7 @@ export const NIGHT: Colours = {
 /** The shadow each sheet throws on what is behind it. A canvas has it in its own points, whatever its scale. */
 export const SHADOW = { colour: "#25243f", part: 1 / 3, blur: 16, up: 5 } as const;
 
-export interface Sheet {
+interface Sheet {
   /** Where its edge is, how long and how high its waves are, and how far they have gone by. */
   y: number;
   per: number;
