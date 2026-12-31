@@ -12,7 +12,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import pg from "pg";
 
-export const PASSCODE = "246810";
+const PASSCODE = "246810";
 const OWNER = "owner@cascade.local";
 
 /** An id made of a name: the same name has the same one. */
@@ -45,8 +45,8 @@ const paragraphs = (about: string, n: number) =>
       `<p>${about} is invented, and this is paragraph ${i + 1} of ${n}. It goes on for a few sentences, as a real one would, so that a page can be scrolled and a place in it kept. Nobody has ever seen it.</p>`,
   ).join("");
 
-/** All that is put in, without a database: tests compare it. */
-export function invented(stories: number) {
+/** All that is put in. `of` keeps the ids of one owner apart from another's. */
+function invented(stories: number, of: string) {
   const items = Array.from({ length: stories }, (_, i) => {
     const kind = KINDS[i % KINDS.length] as (typeof KINDS)[number];
     const name = `The ${ODD[i % ODD.length]} ${PLACES[Math.floor(i / 3) % PLACES.length]}`;
@@ -54,7 +54,7 @@ export function invented(stories: number) {
     // The last few of every twenty were dealt with already: one begun, one saved, two finished.
     const state = ({ 16: "open", 17: "later", 18: "finished", 19: "finished" } as const)[i % 20];
     const long = 3 + ((i * 7) % 18);
-    const [id, at] = [idOf(`story ${i}`), when(30 + i / 60)];
+    const [id, at] = [idOf(`${of}story ${i}`), when(30 + i / 60)];
     const story = {
       id,
       key: `seed:${i}`,
@@ -110,8 +110,8 @@ export function invented(stories: number) {
 }
 
 /** Puts it in, in the place of what the owner had. */
-export async function fill(db: pg.ClientBase, user: string, stories: number) {
-  const { items, episodes, listens } = invented(stories);
+export async function fill(db: pg.ClientBase, user: string, stories: number, of = "") {
+  const { items, episodes, listens } = invented(stories, of);
   const put = async (table: string, rows: Record<string, unknown>[]) => {
     for (const row of rows) {
       const names = Object.keys(row);

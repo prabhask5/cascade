@@ -37,9 +37,9 @@ describe.skipIf(!available)("invented contents", () => {
   });
 
   it("are the same each time", async () => {
-    await fill(db, owner, 60);
+    await fill(db, owner, 60, "test ");
     const first = await held();
-    await fill(db, owner, 60);
+    await fill(db, owner, 60, "test ");
     expect(await held()).toEqual(first);
     expect(first.cr_items).toHaveLength(60);
     expect(new Set(first.cr_states?.map((row) => (row as { state: string }).state))).toEqual(
@@ -49,7 +49,7 @@ describe.skipIf(!available)("invented contents", () => {
 
   it("are few or many", async () => {
     for (const many of [0, 3, 400]) {
-      expect(await fill(db, owner, many)).toMatchObject({ stories: many });
+      expect(await fill(db, owner, many, "test ")).toMatchObject({ stories: many });
       expect((await held()).cr_bodies).toHaveLength(many);
     }
   });
