@@ -161,7 +161,9 @@ export const cut = (page: Page): Promise<string[]> =>
 /** Everyone can use what is on the screen, once it has come to rest: half faded in, nothing has contrast. */
 export async function accessible(page: Page): Promise<void> {
   await rest(page);
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  // The page is not zoomed, on purpose (upright.spec.ts).
+  const seen = await new AxeBuilder({ page }).disableRules(["meta-viewport"]).analyze();
+  expect(seen.violations).toEqual([]);
 }
 
 /** What the app holds on this device. */
