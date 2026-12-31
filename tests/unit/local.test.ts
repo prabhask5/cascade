@@ -104,6 +104,48 @@ describe("on the device", () => {
     expect((await again.titles())?.titles).toHaveLength(1);
   });
 
+  it("closed half way through the first fill, it goes on with it, and does not pass for full", async () => {
+    const a = item();
+    const store = await opened();
+    await store.ingest({ seq: 5, more: true, items: [a] } as never);
+    await store.settled();
+    store.close();
+
+    const again = await opened();
+    expect(again.snapshot.items.size).toBe(1);
+    expect(again.snapshot.filled).toBe(false);
+    expect(again.after()).toBe(5);
+    await again.ingest({ seq: 6, more: false, items: [item()] } as never);
+    expect(again.snapshot.filled).toBe(true);
+    await again.settled();
+    again.close();
+    expect((await opened()).snapshot.filled).toBe(true);
+  });
+
+  it("two tabs keep what each did with no signal in one queue, and neither loses anything", async () => {
+    const [a, b] = [item(), item()];
+    server.put(a, b);
+    const first = await opened();
+    await sync(first).kick();
+    await first.settled();
+    const second = await opened();
+    void first.act({ kind: "done", item: a.id });
+    void second.act({ kind: "done", item: b.id });
+    await Promise.all([first.settled(), second.settled()]);
+    // The first gets its own through, and that takes nothing of the other's away.
+    await sync(first).kick();
+    await first.settled();
+    first.close();
+    second.close();
+
+    const again = await opened();
+    await sync(again).kick();
+    expect(again.snapshot.waiting).toBe(0);
+    expect(server.got.map((note) => "item" in note && note.item).sort()).toEqual(
+      [a.id, b.id].sort(),
+    );
+  });
+
   it("what is done with no signal shows at once, survives a restart, and is sent once", async () => {
     const a = item();
     server.put(a);
@@ -289,6 +331,49 @@ it("a session that is over is said, not tried again for ever", async () => {
 });
 
 describe("changes that are told live", () => {
+  it("waits longer each time while the subscription fails, though each join is let in", async () => {
+    vi.useFakeTimers();
+    try {
+      let opened = 0;
+      class Refusing {
+        readyState = 1;
+        onopen: (() => void) | null = null;
+        onmessage: ((m: { data: string }) => void) | null = null;
+        onclose: (() => void) | null = null;
+        constructor() {
+          opened++;
+          const says = (event: string, status: string) =>
+            this.onmessage?.({ data: JSON.stringify({ event, payload: { status } }) });
+          setTimeout(() => {
+            this.onopen?.();
+            says("phx_reply", "ok");
+            says("system", "error");
+          }, 10);
+        }
+        send() {}
+        close() {
+          this.onclose?.();
+        }
+      }
+      const access = {
+        url: "http://x",
+        anonKey: "a",
+        token: "t",
+        expiresAt: Date.now() / 1000 + 3600,
+      };
+      const stop = listen(
+        () => Promise.resolve(access),
+        () => {},
+        {},
+        Refusing as unknown as typeof WebSocket,
+      );
+      await vi.advanceTimersByTimeAsync(60_000);
+      stop();
+      expect(opened).toBeLessThan(8);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("says when it is connected, what is told, and when it is not any more", async () => {
     const sockets: FakeSocket[] = [];
     class FakeSocket {

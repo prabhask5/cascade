@@ -1,0 +1,16 @@
+@import "./waits.css";
+
+/* What mostly answers at once says so only when it does not. */
+.round[data-waits]::before,
+.play[data-waits]::before,
+.field[data-waits]::before {
+  animation-delay: 0s, 0.35s;
+  animation-fill-mode: none, backwards;
+}
+.field[data-waits] {
+  cursor: text;
+}
+.field[data-waits]::before {
+  height: 9px;
+  opacity: 0.16;
+}

@@ -57,6 +57,7 @@ export function Choosing({
     /** Pressed while something was still being looked at: they have their turn after it. */
     early: [] as string[],
   });
+  const [checked, setChecked] = useState(false);
   const set = (next: string) => {
     it.current.typed = next;
     setTyped(next);
@@ -108,9 +109,18 @@ export function Choosing({
   const answer = async (given: string) => {
     const state = it.current;
     state.busy = true;
+    /** For as long as somebody else has to be asked. */
+    const asking = async <T,>(asked: Promise<T> | undefined): Promise<T | undefined> => {
+      setChecked(true);
+      try {
+        return await asked;
+      } finally {
+        setChecked(false);
+      }
+    };
     try {
       if (state.ask === "now") {
-        const not = await onNow?.(given);
+        const not = await asking(onNow?.(given));
         if (not && "until" in not) return await closed(not.until);
         if (not) return await wrong(not.said);
         state.now = given;
@@ -125,7 +135,7 @@ export function Choosing({
         await wrong(another);
         return await turnTo("fresh", another);
       }
-      const refused = await onChosen(given, state.now);
+      const refused = await asking(onChosen(given, state.now));
       if (!refused) return;
       await wrong(refused.said);
       await turnTo(refused.ask, refused.said);
@@ -166,7 +176,13 @@ export function Choosing({
       <div ref={words_}>
         <h1>{words[ask][0]}</h1>
         <p className="say">{words[ask][1]}</p>
-        <Dots typed={typed.length} length={length} label={words[ask][0]} ref={dots} />
+        <Dots
+          typed={typed.length}
+          length={length}
+          label={words[ask][0]}
+          checked={checked}
+          ref={dots}
+        />
         <p className="code-said" role="alert">
           {said}
         </p>

@@ -26,6 +26,7 @@ import { NOT_THAT } from "../pad";
 import { Icon } from "../paper";
 import type { Refused as Kept } from "@cascade/local";
 import { decide } from "@cascade/local/elsewhere";
+import { useWaits, WaitKey } from "../waits";
 import { setLock } from "./lock-setting";
 import { Copies, Row, ServerList, SetPage, useServerList } from "./parts";
 
@@ -148,18 +149,18 @@ export function PasscodePage() {
 function Passkeys() {
   const app = useApp();
   const { lines, read, away } = useServerList<Passkey>("passkeys", readPasskeys);
-  const [busy, setBusy] = useState(false);
+  const [waits, wait] = useWaits();
   const [said, setSaid] = useState("");
   const add = async () => {
-    if (busy) return;
-    setBusy(true);
+    if (waits) return;
     setSaid("");
     try {
-      if (await addPasskey(deviceName())) await read();
+      await wait("add", async () => {
+        if (await addPasskey(deviceName())) await read();
+      });
     } catch (error) {
       setSaid(error instanceof Refused ? error.message : "It could not be added. Try again.");
     }
-    setBusy(false);
   };
   const remove = async (passkey: Passkey) => {
     const isSure = await app.ask({
@@ -169,9 +170,11 @@ function Passkeys() {
     });
     if (!isSure) return;
     try {
-      await removePasskey(passkey.id);
-      setSaid("");
-      await read();
+      await wait(passkey.id, async () => {
+        await removePasskey(passkey.id);
+        setSaid("");
+        await read();
+      });
     } catch {
       setSaid("It could not be removed. Try again.");
     }
@@ -194,28 +197,29 @@ function Passkeys() {
               </>
             }
           >
-            <button
-              type="button"
+            <WaitKey
               className="small-key"
+              waits={waits === passkey.id}
+              doing="Removing"
               aria-label={`Remove: ${passkey.name}`}
               onClick={() => void remove(passkey)}
             >
               Remove
-            </button>
+            </WaitKey>
           </Row>
         )}
       </ServerList>
       {canHavePasskeys() && (
-        <button
-          type="button"
+        <WaitKey
           className="key"
           style={{ marginTop: 14 }}
-          aria-disabled={busy || undefined}
+          waits={waits === "add"}
+          doing="Adding it"
           onClick={() => void add()}
         >
           <Icon name="plus" size={18} width={2.2} />
           Add a passkey
-        </button>
+        </WaitKey>
       )}
       <Said>
         {said ||
@@ -284,7 +288,7 @@ export function Devices() {
   const { backend } = app;
   const waiting = useStore((s) => s.waiting);
   const [said, setSaid] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [waits, wait] = useWaits();
   const { lines, read, away } = useServerList<Device>("devices", () =>
     backend.call<{ devices: Device[] }>("GET", "/devices").then((r) => r.devices),
   );
@@ -296,9 +300,11 @@ export function Devices() {
     });
     if (!isSure) return;
     try {
-      await backend.call("DELETE", `/devices/${device.id}`);
-      setSaid(`${device.name} is signed out.`);
-      await read();
+      await wait(device.id, async () => {
+        await backend.call("DELETE", `/devices/${device.id}`);
+        setSaid(`${device.name} is signed out.`);
+        await read();
+      });
     } catch (error) {
       setSaid(
         error instanceof Refused
@@ -308,7 +314,7 @@ export function Devices() {
     }
   };
   const leave = async (everywhere: boolean) => {
-    if (busy) return;
+    if (waits) return;
     const lost = waiting
       ? ` ${waiting === 1 ? "One thing has" : `${waiting} things have`} not been sent yet, and would be lost.`
       : "";
@@ -326,12 +332,12 @@ export function Devices() {
           },
     );
     if (!isSure) return;
-    setBusy(true);
     try {
-      await (everywhere ? signOutEverywhere : signOutHere)(app);
+      await wait(everywhere ? "everywhere" : "here", () =>
+        (everywhere ? signOutEverywhere : signOutHere)(app),
+      );
     } catch {
       setSaid("Your server can’t be reached. Nothing was signed out.");
-      setBusy(false);
     }
   };
   return (
@@ -345,35 +351,36 @@ export function Devices() {
             {device.current ? (
               <span className="this-one">This one</span>
             ) : (
-              <button
-                type="button"
+              <WaitKey
                 className="small-key"
+                waits={waits === device.id}
+                doing="Signing out"
                 aria-label={`Sign out: ${device.name}`}
                 onClick={() => void signOut(device)}
               >
                 Sign out
-              </button>
+              </WaitKey>
             )}
           </Row>
         )}
       </ServerList>
       <div className="two" style={{ marginTop: 20 }}>
-        <button
-          type="button"
+        <WaitKey
           className="key"
-          aria-disabled={busy || undefined}
+          waits={waits === "here"}
+          doing="Signing out"
           onClick={() => void leave(false)}
         >
           Sign out here
-        </button>
-        <button
-          type="button"
+        </WaitKey>
+        <WaitKey
           className="key"
-          aria-disabled={busy || undefined}
+          waits={waits === "everywhere"}
+          doing="Signing out"
           onClick={() => void leave(true)}
         >
           Sign out everywhere
-        </button>
+        </WaitKey>
       </div>
       <Said>{said || (away ? AWAY : "Tokens go on working. Stop them under API tokens.")}</Said>
     </SetPage>
@@ -389,17 +396,18 @@ export function Tokens() {
   const { backend } = app;
   const [name, setName] = useState("");
   const [made, setMade] = useState<{ name: string; token: string }>();
-  const [busy, setBusy] = useState(false);
+  const [waits, wait] = useWaits();
   const [said, setSaid] = useState("");
   const { lines, read, away } = useServerList<ApiToken>("tokens", () =>
     backend.call<{ tokens: ApiToken[] }>("GET", "/tokens").then((r) => r.tokens),
   );
   const make = async () => {
-    if (busy) return;
-    setBusy(true);
+    if (waits) return;
     const called = name.trim() || APP;
     try {
-      const { token } = await backend.call<{ token: string }>("POST", "/tokens", { name: called });
+      const { token } = await wait("make", () =>
+        backend.call<{ token: string }>("POST", "/tokens", { name: called }),
+      );
       setSaid("");
       setName("");
       setMade({ name: called, token });
@@ -414,7 +422,6 @@ export function Tokens() {
           : "Your server can’t be reached. No token was made.",
       );
     }
-    setBusy(false);
   };
   const stop = async (token: ApiToken) => {
     const isSure = await app.ask({
@@ -424,16 +431,18 @@ export function Tokens() {
     });
     if (!isSure) return;
     try {
-      await backend.call("DELETE", `/tokens/${token.id}`);
+      await wait(token.id, async () => {
+        await backend.call("DELETE", `/tokens/${token.id}`);
+        // One that was stopped is of no use to anybody.
+        if (made && token.hint && made.token.startsWith(token.hint)) setMade(undefined);
+        await read();
+      });
     } catch (error) {
       return setSaid(
         error instanceof Refused ? error.message : "Your server can’t be reached. It goes on.",
       );
     }
     setSaid("");
-    // One that was stopped is of no use to anybody.
-    if (made && token.hint && made.token.startsWith(token.hint)) setMade(undefined);
-    await read();
   };
   return (
     <SetPage layer="tokens" title="API tokens">
@@ -457,14 +466,15 @@ export function Tokens() {
             name={token.name}
             about={`${token.hint}…, ${token.last_used_at ? `used ${dayInWords(token.last_used_at)}` : "never used"}`}
           >
-            <button
-              type="button"
+            <WaitKey
               className="small-key"
+              waits={waits === token.id}
+              doing="Stopping"
               aria-label={`Stop it: ${token.name}`}
               onClick={() => void stop(token)}
             >
               Stop it
-            </button>
+            </WaitKey>
           </Row>
         )}
       </ServerList>
@@ -487,9 +497,9 @@ export function Tokens() {
             />
           </span>
         </label>
-        <button type="submit" className="key main" aria-disabled={busy || undefined}>
+        <WaitKey type="submit" className="key main" waits={waits === "make"} doing="Making it">
           Make a token
-        </button>
+        </WaitKey>
       </form>
       <Said>{said || (away ? AWAY : "")}</Said>
     </SetPage>
@@ -515,7 +525,7 @@ const FilePick = ({
   busy: boolean;
   name: string;
 }) => (
-  <label className="small-key file">
+  <label className="small-key file" data-waits={busy || undefined}>
     {busy ? "Working" : "Choose"}
     <input
       type="file"
@@ -533,28 +543,27 @@ const FilePick = ({
 export function Files() {
   const app = useApp();
   const { call } = app.backend;
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, wait] = useWaits();
   const run = async (name: string, act: () => Promise<string | null>) => {
-    setBusy(name);
     try {
-      const said = await act();
+      const said = await wait(name, act);
       void app.sync.kick();
       if (said) app.say(said);
     } catch (error) {
       app.say((error as Error).message);
     }
-    setBusy(null);
   };
   const Save = ({ name, act }: { name: string; act: () => Promise<string | null> }) => (
-    <button
-      type="button"
+    <WaitKey
       className="small-key"
       aria-label={name}
-      disabled={busy !== null}
+      waits={busy === name}
+      doing="Working"
+      disabled={busy !== null && busy !== name}
       onClick={() => void run(name, act)}
     >
-      {busy === name ? "Working" : "Save"}
-    </button>
+      Save
+    </WaitKey>
   );
   return (
     <SetPage layer="files" title="Bring in and take out">

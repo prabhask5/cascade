@@ -41,22 +41,6 @@
   font-size: 0.95em;
   overflow-wrap: anywhere;
 }
-.set-back {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 44px;
-  margin-top: calc(var(--clock) + 5px);
-  font: 600 16px/20px var(--font-ui);
-}
-.set-back button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 44px;
-  margin-left: -8px;
-  padding: 0 12px 0 2px;
-}
 .set .row {
   display: flex;
   align-items: center;
@@ -98,74 +82,9 @@
 .set .row .switch {
   margin: -6px -8px -6px 0;
 }
-.set .row .this-one {
-  flex: none;
-  font-weight: 600;
-  font-size: 13.5px;
-  color: var(--good);
-}
-.set-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-/* A list that only the server knows: blank sheets until it has answered. */
-.set-list .blank > * {
-  visibility: hidden;
-}
-.set-list .blank {
-  animation: blank 1.4s ease-in-out infinite alternate;
-}
-@keyframes blank {
-  to {
-    opacity: 0.55;
-  }
-}
-.set-list[data-came] .row {
-  animation: came 0.3s ease-out;
-}
-@keyframes came {
-  from {
-    opacity: 0.3;
-  }
-}
-.small-key {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 13px;
-  border-radius: 14px;
-  background: var(--small, color-mix(in srgb, var(--ink) 8%, transparent));
-  font: 600 14px/1 var(--font-ui);
-  position: relative;
-}
-/* A finger is larger than it looks. */
-.small-key::after {
-  content: "";
-  position: absolute;
-  inset: -4px 0;
-}
-.small-key select {
-  position: absolute;
-  inset: -4px 0;
-  opacity: 0;
-  font-size: 16px;
-  width: 100%;
-  cursor: pointer;
-}
-.small-key:focus-within {
-  outline: 3px solid var(--deep);
-  outline-offset: 2px;
-}
 .key.main {
   background: var(--deep);
   color: var(--on-deep);
-}
-.key.danger {
-  background: light-dark(#a02b2b, #f2b0a9);
-  color: light-dark(#fff, #2b1210);
 }
 .key.square {
   flex: 0 0 56px;
@@ -231,9 +150,6 @@
   line-height: 18px;
   color: var(--bad);
   margin-top: 5px;
-}
-.set .entry em.soft {
-  color: var(--soft);
 }
 .file {
   position: relative;
@@ -305,33 +221,9 @@
     transform: scale(1.9) rotate(-14deg);
   }
 }
-.facts {
-  margin: 0;
-}
-.facts > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 15px;
-  line-height: 20px;
-}
-.facts dt {
-  color: var(--soft);
-}
-.facts dd {
-  margin: 0;
-  font-weight: 600;
-  text-align: right;
-  overflow-wrap: anywhere;
-}
 @media (min-width: 900px) {
   .set h1 {
     font-size: 36px;
-  }
-  .set-back {
-    margin-top: 34px;
   }
 }
 @media (hover: hover) {
@@ -339,24 +231,4 @@
   .set a.row:hover {
     background: color-mix(in srgb, var(--sheet) 60%, var(--small));
   }
-}
-.size-keys {
-  flex: none;
-  display: flex;
-  gap: 8px;
-}
-.size-keys .small-key {
-  width: 44px;
-  padding: 0;
-  justify-content: center;
-}
-.set .size-sample {
-  margin-top: 14px;
-  font: 400 var(--reading) / 1.5 var(--font-read);
-}
-.set .holds {
-  margin-bottom: 14px;
-}
-.my-list {
-  margin-top: 8px;
 }

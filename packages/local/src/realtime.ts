@@ -60,10 +60,13 @@ export function listen(
         watch.heard?.(payload?.data?.table ?? "", payload?.data?.record ?? {});
       if (event === "system") watch.on?.(payload?.status === "ok");
       // A change; or the subscription is in place, which takes a few seconds in which one may have gone by.
-      if (event === "postgres_changes" || (event === "system" && payload?.status === "ok"))
+      if (event === "postgres_changes") onChange();
+      else if (event === "system" && payload?.status === "ok") {
+        // Only now. The join is answered with "ok" also where the subscription then fails, and with
+        // that alone it would be tried every second for as long as it fails.
+        failures = 0;
         onChange();
-      else if (event === "phx_reply" && payload?.status === "ok") failures = 0;
-      else if (
+      } else if (
         (event === "system" && payload?.status === "error") ||
         event === "phx_close" ||
         event === "phx_error"

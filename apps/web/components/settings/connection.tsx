@@ -19,6 +19,7 @@ import { Manual } from "../manual";
 import { shake, wait } from "../pad";
 import { Boat, Icon, Water } from "../paper";
 import { isWide } from "../table";
+import { Soon, useWaits, WaitKey } from "../waits";
 import "./connection.css";
 import { SetPage } from "./parts";
 
@@ -326,7 +327,7 @@ function Dial({
     </div>
   );
 }
-const Facts = ({ all }: { all: readonly (readonly [string, string])[] }) => (
+const Facts = ({ all }: { all: readonly (readonly [string, ReactNode])[] }) => (
   <dl className="facts">
     {all.map(([name, value]) => (
       <div key={name}>
@@ -523,7 +524,7 @@ function Supabase({
   report: () => string;
 }) {
   const { call } = useApp().backend;
-  const [busy, setBusy] = useState<"test" | "tables" | null>(null);
+  const [busy, whileIt] = useWaits();
   const [said, setSaid] = useState("");
   const [is, setIs] = useState<Record<string, "well" | "wrong">>({});
   const [sql, setSql] = useState<string | null>(null);
@@ -532,17 +533,15 @@ function Supabase({
   const behind = facts !== null && facts.schema_version !== facts.latest_version;
   const run = async (name: "test" | "tables", act: () => Promise<string>) => {
     if (busy) return;
-    setBusy(name);
     setSaid("");
     // What was found the last time is of the last time.
     setIs({});
     try {
-      setSaid(await act());
+      setSaid(await whileIt(name, act));
     } catch (error) {
       setSaid((error as Error).message);
       void shake(keys.current);
     }
-    setBusy(null);
     look();
   };
   const test = () =>
@@ -590,52 +589,62 @@ function Supabase({
       <h2>Your Supabase</h2>
       <Facts
         all={[
-          ["Where it is", facts ? new URL(facts.supabase_url).host : "…"],
+          ["Where it is", facts ? new URL(facts.supabase_url).host : <Soon />],
           [
             "From your server",
-            !facts
-              ? "…"
-              : !facts.reachable
-                ? "Does not answer"
-                : usual === undefined
-                  ? "Answers"
-                  : `Answers in ${took(usual)}`,
+            !facts ? (
+              <Soon />
+            ) : !facts.reachable ? (
+              "Does not answer"
+            ) : usual === undefined ? (
+              "Answers"
+            ) : (
+              `Answers in ${took(usual)}`
+            ),
           ],
           [
             "Its tables",
-            !facts
-              ? "…"
-              : facts.schema_version === null
-                ? "Not known"
-                : behind
-                  ? `Version ${facts.schema_version} of ${facts.latest_version}`
-                  : `Version ${facts.schema_version}, the newest`,
+            !facts ? (
+              <Soon />
+            ) : facts.schema_version === null ? (
+              "Not known"
+            ) : behind ? (
+              `Version ${facts.schema_version} of ${facts.latest_version}`
+            ) : (
+              `Version ${facts.schema_version}, the newest`
+            ),
           ],
           [
             "Kept up to date",
-            !facts
-              ? "…"
-              : facts.has_database_url
-                ? "By itself, in Postgres"
-                : "By itself, if Supabase lets it",
+            !facts ? (
+              <Soon />
+            ) : facts.has_database_url ? (
+              "By itself, in Postgres"
+            ) : (
+              "By itself, if Supabase lets it"
+            ),
           ],
           [
             "The key to its keys",
-            !facts ? "…" : facts.secret_from === "env" ? "APP_SECRET" : "A file beside them",
+            !facts ? <Soon /> : facts.secret_from === "env" ? "APP_SECRET" : "A file beside them",
           ],
           [
             "This device’s clock",
-            off === null || skew === null
-              ? "…"
-              : off <= 2
-                ? "As your server’s"
-                : `${long(off * 1000)} ${skew > 0 ? "ahead" : "behind"}`,
+            off === null || skew === null ? (
+              <Soon />
+            ) : off <= 2 ? (
+              "As your server’s"
+            ) : (
+              `${long(off * 1000)} ${skew > 0 ? "ahead" : "behind"}`
+            ),
           ],
           [
             "Your server",
-            traffic && facts
-              ? `Version ${facts.version}, up for ${long(now - traffic.since)}`
-              : "…",
+            traffic && facts ? (
+              `Version ${facts.version}, up for ${long(now - traffic.since)}`
+            ) : (
+              <Soon />
+            ),
           ],
           [
             "Your feeds",
@@ -662,17 +671,24 @@ function Supabase({
         {busy === "test" ? "Asking it" : busy === "tables" ? "Looking at the tables" : said}
       </p>
       <div className="two" ref={keys}>
-        <button type="button" className="key" disabled={busy !== null} onClick={() => void test()}>
+        <WaitKey
+          className="key"
+          waits={busy === "test"}
+          doing="Asking it"
+          disabled={busy === "tables"}
+          onClick={() => void test()}
+        >
           Test it
-        </button>
-        <button
-          type="button"
+        </WaitKey>
+        <WaitKey
           className={behind ? "key main" : "key"}
-          disabled={busy !== null}
+          waits={busy === "tables"}
+          doing="Looking"
+          disabled={busy === "test"}
           onClick={() => void update()}
         >
           {sql ? "I have run it" : "Update the tables"}
-        </button>
+        </WaitKey>
       </div>
       {sql && <Manual sql={sql} />}
       <button

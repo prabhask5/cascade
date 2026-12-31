@@ -18,6 +18,12 @@ const FAST = 0.55;
 /** `later` alone is how a device that has not caught up still says it. */
 export const isSaved = (i: Item): boolean => i.kept || i.state === "later";
 
+/** A picture is here: one that was waited for comes in softly, one that was kept is just there. */
+const came = (el: HTMLElement) => {
+  const late = el.getAnimations().some((a) => Number(a.currentTime) > 200);
+  el.dataset.here = late ? "late" : "";
+};
+
 export const cardOf = (id: string): HTMLElement | null =>
   document.querySelector<HTMLElement>(`.tab[data-on] [data-item="${CSS.escape(id)}"]`);
 /** After the page has drawn what was just changed. */
@@ -186,6 +192,8 @@ export const Card = memo(function Card({
           alt=""
           draggable={false}
           decoding="async"
+          onLoad={(e) => came(e.currentTarget)}
+          onError={(e) => came(e.currentTarget)}
           style={{ height: artHeight(item, width), objectPosition: cut(item).position }}
         />
         <span className="card-text">

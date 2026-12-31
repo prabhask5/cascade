@@ -64,7 +64,7 @@ export function traffic(state: "well" | "no answer"): Traffic {
       { name: "tidy", at: new Date().setHours(2, 0, 0, 0), next: now + DAY / 2, ok: true },
     ],
     listening: 1,
-    devices: { signed_in: 2, in_step: 2 },
+    devices: { signed_in: 3, in_step: 3 },
     tables: { version: 9, latest: 9 },
   };
 }

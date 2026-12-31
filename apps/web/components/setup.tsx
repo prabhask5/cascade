@@ -26,6 +26,7 @@ import { Manual } from "./manual";
 import { NOT_THAT, shake, wait } from "./pad";
 import { Icon } from "./paper";
 import "./settings/set.css";
+import "./waits.css";
 import "./setup.css";
 import { Switch } from "./switch";
 
@@ -447,6 +448,7 @@ function Connect({
           ref={button}
           data-go
           aria-disabled={busy || undefined}
+          data-waits={busy || undefined}
         >
           {sql ? "I have run it" : busy ? "Connecting" : "Connect"}
         </button>
@@ -586,10 +588,11 @@ function Offer({ done }: { done: () => void }) {
           type="button"
           className="key main"
           aria-disabled={busy || undefined}
+          data-waits={busy || undefined}
           onClick={() => void add()}
         >
           <Icon name="passkey" size={20} width={2.1} />
-          Add a passkey
+          {busy ? "Adding it" : "Add a passkey"}
         </button>
         <button type="button" className="key" onClick={done}>
           Not now
@@ -778,9 +781,10 @@ function Likes({ way, state, back }: { way: number; state: SetupState; back: Rea
           ref={button}
           data-go
           aria-disabled={busy || undefined}
+          data-waits={busy || undefined}
           onClick={() => void fill()}
         >
-          Fill my table
+          {busy ? "Filling it" : "Fill my table"}
         </button>
       </div>
     </Page>

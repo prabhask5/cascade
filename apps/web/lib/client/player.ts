@@ -10,6 +10,8 @@ export interface Playing {
   playing: boolean;
   /** Asked to play, and nothing is heard yet. */
   waiting: boolean;
+  /** Play was pressed for this one before any of it was to be had. */
+  wished: number | null;
   second: number;
   duration: number;
   /** When it stops by itself: a time, or the end of the part it is in. */
@@ -55,6 +57,7 @@ export class Player {
     episode: null,
     playing: false,
     waiting: false,
+    wished: null,
     second: 0,
     duration: 0,
     sleep: null,
@@ -97,7 +100,9 @@ export class Player {
       if (episode) this.hooks.heard(episode.number);
     });
     audio.addEventListener("error", () => {
-      if (audio.src)
+      // One that was only opened is not in trouble: it is tried afresh once play is pressed.
+      const { playing, waiting } = this.live.value;
+      if (audio.src && (playing || waiting))
         this.live.set({
           playing: false,
           waiting: false,

@@ -49,10 +49,14 @@ export async function editions(): Promise<void> {
     return onLook(() => {});
   }
   /** The first worker there ever was is no new version of anything. */
-  const had = workers.controller !== null;
+  let had = workers.controller !== null;
   let taking = false;
   workers.addEventListener("controllerchange", () => {
-    if (!had && !taking) return;
+    if (!had && !taking) {
+      // From here on there is one, and the next is a new version for this window too.
+      had = true;
+      return;
+    }
     const load = () => settled(() => location.reload());
     if (taking) return load();
     // Taken in another window: this one goes on as it is, and says so as that one did. The worker

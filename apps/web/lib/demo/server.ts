@@ -420,7 +420,7 @@ async function things(
       return refuse("bad_request", `There is no feed at ${name}.`, 400);
     return json(
       keep.source({
-        ...source(5, "feed", name, "Checked just now"),
+        ...source(9, "feed", name, "Checked just now"),
         id: id(940 + ++made),
         address: `https://${name}/feed.xml`,
       }),

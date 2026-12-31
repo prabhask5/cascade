@@ -82,11 +82,14 @@ export const Dots = ({
   typed,
   length,
   label,
+  checked = false,
   ref,
 }: {
   typed: number;
   length: number;
   label: string;
+  /** All are typed, and the server is asked: they bob until it has answered. */
+  checked?: boolean;
   ref?: Ref<HTMLDivElement>;
 }) => (
   <div
@@ -94,9 +97,10 @@ export const Dots = ({
     ref={ref}
     role="status"
     aria-label={`${label}: ${typed} of ${length} digits`}
+    aria-busy={checked || undefined}
   >
     {Array.from({ length }, (_, i) => (
-      <i key={i} data-on={i < typed || undefined} />
+      <i key={i} data-on={i < typed || undefined} style={{ animationDelay: `${i * 90}ms` }} />
     ))}
   </div>
 );
@@ -201,7 +205,13 @@ export function Pad({
     <main className="code" data-ready={ready || undefined}>
       <Sea sailed={isRight ? 1 : typed.length / length} off={isRight} />
       <div className="code-pad">
-        <Dots typed={typed.length} length={length} label="Your passcode" ref={dots} />
+        <Dots
+          typed={typed.length}
+          length={length}
+          label="Your passcode"
+          checked={resting && !isRight && typed.length === length}
+          ref={dots}
+        />
         {/* It counts down in sight, and is read out as it was when it came. */}
         <p
           className="code-said"

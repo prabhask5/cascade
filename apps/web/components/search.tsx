@@ -10,6 +10,7 @@ import { isSaved } from "./card";
 import { Chips, Icon, Passing, Round } from "./paper";
 import { openEntry, openItem } from "./reader-open";
 import { Panel, PanelHead } from "./panel";
+import "./waits-late.css";
 
 type Which = "all" | "unread" | "here" | "read";
 interface Found {
@@ -32,7 +33,11 @@ const WHAT = {
 } as const;
 const day = (at: string | null) =>
   at && at !== "-infinity"
-    ? new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+    ? new Date(at).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        ...(new Date(at).getFullYear() !== new Date().getFullYear() && { year: "numeric" }),
+      })
     : "";
 
 export function Search() {
@@ -215,7 +220,7 @@ export function Search() {
       <div className="page">
         <PanelHead title="Search" />
         <div className="stick tall">
-          <label className="field">
+          <label className="field" data-waits={busy || undefined}>
             <Icon name="search" size={20} />
             <input
               ref={input}
