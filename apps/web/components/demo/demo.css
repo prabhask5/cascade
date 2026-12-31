@@ -33,9 +33,6 @@
   .demo-bar {
     --clear: max(38px, var(--top) + 9px);
   }
-  .demo-list {
-    --head: max(38px, var(--top) + 9px);
-  }
 }
 /* On a very short screen the rows at the head of a page come down to where a finger's room would be. */
 .demo-dot,
@@ -446,7 +443,7 @@
   flex: 1;
 }
 
-/* ── the list ── a page of the app's kind, so it is made of the same parts */
+/* ── the list ── made of the app's own parts, and afloat over the page it was opened on */
 .demo-list {
   position: absolute;
   inset: 0;
@@ -454,8 +451,17 @@
   overflow: clip;
   pointer-events: none;
 }
-.demo-list > div {
+.demo-list > * {
   pointer-events: auto;
+}
+.demo-shade {
+  position: absolute;
+  inset: 0;
+  background: rgba(23, 23, 42, 0.42);
+}
+.demo-list .panel {
+  --head: 6px;
+  top: calc(max(38px, var(--top)) + 44px);
   outline: none;
 }
 .demo-list .head {
@@ -509,18 +515,20 @@
   color: var(--soft);
 }
 @media (min-width: 900px) {
-  .demo-list header,
-  .demo-list p,
-  .demo-list ol,
-  .demo-list [data-main],
-  .demo-list [data-main] + button {
-    max-width: 640px;
-    margin-inline: auto;
-  }
   .demo-bar .face {
     max-width: 420px;
   }
   .demo-foot {
     display: none;
+  }
+  .demo-list .panel {
+    --head: 20px;
+    inset: max(24px, 50% - 430px) max(24px, 50% - 290px);
+    border-radius: 28px;
+    overflow: clip;
+    box-shadow: 0 24px 70px rgba(23, 23, 42, 0.36);
+  }
+  .demo-list .page {
+    padding: 0 26px 24px;
   }
 }

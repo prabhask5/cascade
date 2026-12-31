@@ -401,17 +401,31 @@ test("where a passcode is asked for the sign has it, at the top, until it was ty
   await expect(sign(page)).toHaveCount(0);
 });
 
-test("the list is a page with its own way out, and leaves the dot", async ({ page }) => {
+test("the list floats over the page it was opened on, has its own way out, and leaves the dot", async ({
+  page,
+}) => {
   await ready(page);
   await sign(page).getByRole("button", { name: "Journeys" }).click();
   const list = page.getByRole("dialog", { name: "Journeys" });
   await expect(list).toBeVisible();
   await expect(sign(page)).toHaveCount(0);
   await page.waitForTimeout(600);
-  // As any other page: over everything on a phone, and beside the menu on a computer.
+  // The page it was opened on is in sight: over it on a phone, and all round it on a computer.
   const at = await list.evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect);
-  expect([at.left, at.top]).toEqual([isWide(page) ? 208 : 0, 0]);
-  expect(at.right).toBe(page.viewportSize()?.width);
+  const { width, height } = page.viewportSize()!;
+  expect(at.top).toBeGreaterThan(isWide(page) ? 20 : 60);
+  if (isWide(page)) {
+    expect(at.width).toBeLessThan(600);
+    expect(Math.abs(at.left + at.right - width)).toBeLessThan(2);
+    expect(at.bottom).toBeLessThan(height - 20);
+  } else expect([at.left, at.right]).toEqual([0, width]);
+  await expect(page.locator(".tab[data-on] .card").first()).toBeVisible();
+  // Beside it is the way back, and it presses nothing of the page under it.
+  await page.mouse.click(width / 2, 12);
+  await expect(list).toHaveCount(0);
+  await expect(page.locator(".panel, .reader")).toHaveCount(0);
+  await dot(page).click();
+  await sign(page).getByRole("button", { name: "Journeys" }).click();
   await list.getByRole("button", { name: "Close" }).click();
   await expect(list).toHaveCount(0);
   await expect(dot(page)).toBeVisible();

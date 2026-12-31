@@ -1,6 +1,6 @@
-// The list of the journeys: all of them one after another, the one that was stopped, or one of them. It is
-// a page like the app's own: a sheet that comes up, over everything on a phone and beside the menu of a
-// computer.
+// The list of the journeys: all of them one after another, the one that was stopped, or one of them. It
+// floats over the page it was opened on, as everything of the demo's own does: that page stays where it
+// is, in sight behind it.
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { EASE, move, ms, over, still } from "@/lib/motion";
 import { Edge, Icon, Round } from "../paper";
@@ -17,10 +17,12 @@ export function Journeys({
 }) {
   const left = lastLeft();
   const sheet = useRef<HTMLDivElement>(null);
+  const shade = useRef<HTMLElement>(null);
   const isGoing = useRef(false);
   useLayoutEffect(() => {
     sheet.current?.focus({ preventScroll: true });
     if (still()) return;
+    move(shade.current, [{ opacity: 0 }, { opacity: 1 }], { duration: ms("settle") });
     move(
       sheet.current,
       isWide()
@@ -35,19 +37,26 @@ export function Journeys({
   const leave = async () => {
     if (isGoing.current) return;
     isGoing.current = true;
-    if (!still())
+    if (!still()) {
+      const away = {
+        duration: isWide() ? 160 : 320,
+        easing: EASE.inOut,
+        fill: "forwards",
+      } as const;
+      move(shade.current, [{ opacity: 1 }, { opacity: 0 }], away);
       await over(
         move(
           sheet.current,
           isWide()
             ? [{ opacity: 1 }, { opacity: 0 }]
             : [{ transform: "none" }, { transform: "translateY(106%)" }],
-          { duration: isWide() ? 160 : 320, easing: EASE.inOut, fill: "forwards" },
+          away,
         ),
       );
+    }
     close();
   };
-  // The menu beside it can still be pressed, and leads away from it.
+  // Beside it is the way back to the page.
   const latest = useRef(leave);
   useLayoutEffect(() => {
     latest.current = leave;
@@ -71,6 +80,7 @@ export function Journeys({
   }, []);
   return (
     <div className="demo-list">
+      <i className="demo-shade" ref={shade} aria-hidden />
       <div
         className="panel"
         ref={sheet}

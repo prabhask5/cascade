@@ -5,6 +5,7 @@ What changed for whoever uses Cascade or builds on it. The newest is on top. Cas
 ## 1.2.0, 30 December 2026
 
 - Nothing waits in silence. Whatever asks the server for something says what it is doing, and a wave goes along its key until the server has answered: stopping a token, signing a device out, checking a source, adding one, _Fetch more now_, play on an episode that is not here yet, and the rest. The dots bob while a passcode is checked, the search field waves while the server is asked, and a picture that is still coming breathes.
+- In the demo the list of journeys floats over the page it was opened on, like everything else that is the demo's own. A press beside it is the way back.
 - Devices, API tokens, passkeys and what the server holds come by themselves once there is a signal again. Before, the page had to be opened again.
 - Two quick presses are one: the second no longer hits what has just come to the place of the first.
 - Two tabs of one browser with no signal each keep what was done in them. Before, one could overwrite the other's.
