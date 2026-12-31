@@ -89,28 +89,29 @@ export async function probeSupabase(input: {
 
   const anonRole = roleOf(input.anonKey);
   const isAuth = health.status === 200 && /gotrue|"version"|"name"/i.test(health.body);
-  if (!input.anonKey) say("auth", "Anon key", false, "Enter the anon key.");
+  if (!input.anonKey) say("auth", "Publishable key", false, "Enter the publishable key.");
   else if (anonRole === "service_role")
     say(
       "auth",
-      "Anon key",
+      "Publishable key",
       false,
-      "That is a service role key, not the anon key.",
-      "The two look alike, and may be swapped. The anon key is the public one.",
+      "That is a secret key, not the publishable key.",
+      "The two may be swapped. The publishable key is the one called anon before.",
     );
-  else if (isAuth) say("auth", "Anon key", true, "The auth service answers to the anon key.");
+  else if (isAuth)
+    say("auth", "Publishable key", true, "The auth service answers to the publishable key.");
   else if (health.status === 401 || health.status === 403)
     say(
       "auth",
-      "Anon key",
+      "Publishable key",
       false,
-      `Supabase did not accept the anon key (HTTP ${health.status}).`,
+      `Supabase did not accept the publishable key (HTTP ${health.status}).`,
       "Copy it again from your Supabase settings (ANON_KEY in a self-hosted .env).",
     );
   else
     say(
       "auth",
-      "Anon key",
+      "Publishable key",
       false,
       `${url}/auth/v1/health answered HTTP ${health.status}, which is not a Supabase.`,
       "Use the address of its API (the gateway, often port 8000), not that of the Studio dashboard.",
@@ -128,7 +129,7 @@ export async function probeSupabase(input: {
         "rest",
         "Database API",
         false,
-        `The database API did not accept the anon key (HTTP ${rest.status}).`,
+        `The database API did not accept the publishable key (HTTP ${rest.status}).`,
         "The key must belong to this Supabase, and be copied in full.",
       );
     else
@@ -142,15 +143,14 @@ export async function probeSupabase(input: {
   }
 
   const serviceRole = roleOf(input.serviceRoleKey);
-  if (!input.serviceRoleKey)
-    say("service", "Service role key", false, "Enter the service role key.");
+  if (!input.serviceRoleKey) say("service", "Secret key", false, "Enter the secret key.");
   else if (serviceRole === "anon")
     say(
       "service",
-      "Service role key",
+      "Secret key",
       false,
-      "That is an anon key, not the service role key.",
-      "Use SERVICE_ROLE_KEY. It is kept on this server alone, encrypted.",
+      "That is a publishable key, not the secret key.",
+      "Use the secret key (SERVICE_ROLE_KEY in a self-hosted .env). It is kept on this server alone, encrypted.",
     );
   else {
     // Asking for a user that cannot exist: 404 proves the key may, and lists nobody.
@@ -159,16 +159,16 @@ export async function probeSupabase(input: {
       input.serviceRoleKey,
     );
     if ("error" in admin)
-      say("service", "Service role key", false, `The admin API did not answer (${admin.error}).`);
+      say("service", "Secret key", false, `The admin API did not answer (${admin.error}).`);
     else if (admin.status === 404 || admin.status === 200)
-      say("service", "Service role key", true, "The service role key works.");
+      say("service", "Secret key", true, "The secret key works.");
     else
       say(
         "service",
-        "Service role key",
+        "Secret key",
         false,
-        `Supabase did not accept the service role key (HTTP ${admin.status}).`,
-        "Copy SERVICE_ROLE_KEY again. It must be signed with this Supabase’s own JWT secret.",
+        `Supabase did not accept the secret key (HTTP ${admin.status}).`,
+        "Copy it again. In a self-hosted .env it is SERVICE_ROLE_KEY, signed with that Supabase’s own JWT secret.",
       );
   }
   if (!passes(checks)) return { url, checks };

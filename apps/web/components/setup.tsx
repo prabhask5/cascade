@@ -402,8 +402,8 @@ function Connect({
         }}
       >
         {field("supabase_url", "Supabase address", "https://database.example.com")}
-        {field("anon_key", "Anon key")}
-        {field("service_role_key", "Service role key")}
+        {field("anon_key", "Publishable key (anon)")}
+        {field("service_role_key", "Secret key (service role)")}
         <button
           type="button"
           className="setup-more"

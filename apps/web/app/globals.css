@@ -1522,7 +1522,6 @@ main {
 .tide {
   position: absolute;
   inset: 0;
-  transition: transform 0.7s linear;
 }
 .tide svg:not(.boat) {
   position: absolute;
@@ -1605,9 +1604,6 @@ main {
     opacity: 0;
     transform: scale(0.3);
   }
-}
-.ring {
-  transition: stroke-dashoffset 0.6s linear;
 }
 .strip-bone {
   height: 70px;

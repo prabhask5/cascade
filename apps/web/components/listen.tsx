@@ -7,7 +7,7 @@ import type { Download } from "@/lib/client/downloads";
 import { open, useApp, useStore, useView } from "@/lib/client/go";
 import { useLive } from "@/lib/client/live";
 import { place } from "@/lib/client/place";
-import { EASE, move, ms, over } from "@/lib/motion";
+import { EASE, move, ms, over, still } from "@/lib/motion";
 import { Block } from "./block";
 import { Boat, Chips, Edge, Icon, Pause, Play, Round } from "./paper";
 
@@ -398,14 +398,7 @@ const Strip = memo(function Strip({
         </span>
       )}
       {coming && (
-        <span
-          className="tide"
-          style={{
-            transform: `translateX(${((step === "coming" ? (download?.part ?? 0) : 0) * 100 - 100).toFixed(2)}%)`,
-          }}
-        >
-          <Tide boat={step === "coming"} />
-        </span>
+        <Coming part={step === "coming" ? (download?.part ?? 0) : 0} boat={step === "coming"} />
       )}
       <button
         type="button"
@@ -511,12 +504,59 @@ const Tide = ({ boat = true }: { boat?: boolean }) => (
   </>
 );
 
+const LONG_MS = 1e5;
+/**
+ * Goes on evenly from one word of how far it is to the next, which only makes it faster or slower. (A
+ * transition begins anew with each word, and stands still for a frame each time: with several of them a
+ * second that is a stutter.)
+ */
+function useFlow(part: number, from: Keyframe, to: Keyframe) {
+  const el = useRef<HTMLElement & SVGCircleElement>(null);
+  const flow = useRef<{ is: Animation; heard: number; every: number } | null>(null);
+  const first = useRef({ part, from, to });
+  useLayoutEffect(() => {
+    const { part, from, to } = first.current;
+    if (still() || !el.current) return;
+    const is = el.current.animate([from, to], { duration: LONG_MS, fill: "both" });
+    is.pause();
+    is.currentTime = part * LONG_MS;
+    flow.current = { is, heard: performance.now(), every: 700 };
+    return () => is.cancel();
+  }, []);
+  useLayoutEffect(() => {
+    const f = flow.current;
+    if (!f) return;
+    const left = part * LONG_MS - Number(f.is.currentTime);
+    if (left <= 0) return void (f.is.currentTime = part * LONG_MS);
+    const now = performance.now();
+    // It is there a little after the next word is due, so that it is still on its way when that comes.
+    f.every = Math.min(1500, Math.max(300, f.every * 0.7 + (now - f.heard) * 1.4 * 0.3));
+    f.heard = now;
+    f.is.updatePlaybackRate(left / f.every);
+    if (f.is.playState !== "running") f.is.play();
+    const there = setTimeout(() => f.is.pause(), f.every);
+    return () => clearTimeout(there);
+  }, [part]);
+  return el;
+}
+
+const Coming = ({ part, boat }: { part: number; boat: boolean }) => (
+  <span
+    className="tide"
+    ref={useFlow(part, { transform: "translateX(-100%)" }, { transform: "translateX(0%)" })}
+    style={{ transform: `translateX(${(part * 100 - 100).toFixed(2)}%)` }}
+  >
+    <Tide boat={boat} />
+  </span>
+);
+
 const Ring = ({ part, stop }: { part: number; stop: () => void }) => (
   <Round label={`${Math.round(part * 100)} percent. Stop?`} size={48} onClick={stop}>
     <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden>
       <circle cx="24" cy="24" r="17" stroke="var(--ink)" strokeOpacity=".16" strokeWidth="5" />
       <circle
         className="ring"
+        ref={useFlow(part, { strokeDashoffset: 99 }, { strokeDashoffset: 0 })}
         cx="24"
         cy="24"
         r="17"

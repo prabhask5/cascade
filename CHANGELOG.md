@@ -2,6 +2,13 @@
 
 What changed for whoever uses Cascade or builds on it. The newest is on top. Cascade is deployed from `main`; Settings, About and `GET /api/v1/instance` say which version runs.
 
+## 1.2.4, 31 December 2026
+
+- The boat on an episode that is coming goes up and down evenly again. Since 1.2.0 it rose slowly and dropped back in one frame. How much of the episode is here grows without a stutter, in the strip and in the ring.
+- In the drawings of a storm and of the way a request takes, the boat no longer halts four times on each wave, and the rain falls on without a jump.
+- Setup calls the two keys of Supabase what Supabase calls them now, _publishable_ and _secret_, with the older names (anon, service role) beside them. Keys of either kind are taken, as before.
+- For whoever finds this repository: where the Supabase keys are, how to contribute, and a form for bugs.
+
 ## 1.2.3, 31 December 2026
 
 - The opening is smooth on a large screen. It is the same film to the eye and to a measure of each point, drawn by the graphics chip: it had worked out four blurred shadows as large as the whole window for each frame, of which a thin strip was ever seen.
@@ -13,7 +20,7 @@ What changed for whoever uses Cascade or builds on it. The newest is on top. Cas
 
 ## 1.2.1, 30 December 2026
 
-- A wait looks and behaves as in the other apps: what was pressed keeps its words and its width, and only the wave goes along its foot. What is there at once shows nothing. A device, a token, a passkey or a source that is being taken away is struck through until the server has done it.
+- A wait is calmer: what was pressed keeps its words and its width, and only the wave goes along its foot. What is there at once shows nothing. A device, a token, a passkey or a source that is being taken away is struck through until the server has done it.
 - _Try now_ stays, with its message, for as long as the server does not answer. Before, the message went and nothing was said.
 - With the phone on its side the passcode has all its keys. The last row, with 0, was below the edge.
 - On an iPhone the strip behind the clock is as dark as the page under a question.
@@ -43,7 +50,7 @@ What changed for whoever uses Cascade or builds on it. The newest is on top. Cas
 
 ## 1.0.0, 29 December 2026
 
-### The same as in the other apps
+### Getting in, settings and setup
 
 - The app is called Cascade, in every place.
 - The PIN is a passcode now. The one you have goes on working. Its page has no words, only the sea, the dots and the keys, and the boat goes further with each digit. The last digit sends it. To change it, the one you have is asked for first. The variable for a forgotten one is `RESET_PASSCODE`.

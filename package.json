@@ -1,7 +1,15 @@
 {
   "name": "cascade",
   "private": true,
-  "version": "1.2.3",
+  "version": "1.2.4",
+  "description": "A self-hosted reader and podcast player that works with no signal",
+  "license": "MIT",
+  "homepage": "https://github.com/prabhask5/cascade#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/prabhask5/cascade.git"
+  },
+  "bugs": "https://github.com/prabhask5/cascade/issues",
   "type": "module",
   "packageManager": "pnpm@12.30.1",
   "engines": {

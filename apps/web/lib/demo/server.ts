@@ -98,33 +98,33 @@ function connect(body: Asked): Checks {
   if (/service/.test(anon))
     say(
       "auth",
-      "Anon key",
+      "Publishable key",
       false,
-      "That is a service role key, not the anon key.",
-      "The two look alike, and may be swapped. The anon key is the public one.",
+      "That is a secret key, not the publishable key.",
+      "The two may be swapped. The publishable key is the one called anon before.",
     );
   else if (/wrong/.test(anon) || !anon)
     say(
       "auth",
-      "Anon key",
+      "Publishable key",
       false,
-      "Supabase did not accept the anon key (HTTP 401).",
+      "Supabase did not accept the publishable key (HTTP 401).",
       "Copy it again from your Supabase settings (ANON_KEY in a self-hosted .env).",
     );
   else {
-    say("auth", "Anon key", true, "The auth service answers to the anon key.");
+    say("auth", "Publishable key", true, "The auth service answers to the publishable key.");
     say("rest", "Database API", true, "The database API answers.");
   }
   const service = body.service_role_key ?? "saved";
   if (/wrong/.test(service) || !service)
     say(
       "service",
-      "Service role key",
+      "Secret key",
       false,
-      "Supabase did not accept the service role key (HTTP 401).",
-      "Copy SERVICE_ROLE_KEY again. It must be signed with this Supabase’s own JWT secret.",
+      "Supabase did not accept the secret key (HTTP 401).",
+      "Copy it again. In a self-hosted .env it is SERVICE_ROLE_KEY, signed with that Supabase’s own JWT secret.",
     );
-  else say("service", "Service role key", true, "The service role key works.");
+  else say("service", "Secret key", true, "The secret key works.");
   if (body.database_url && !/^postgres(ql)?:\/\//.test(body.database_url))
     say(
       "postgres",
@@ -534,9 +534,9 @@ async function answer(
               : "",
         );
       if (field === "service_role_key" && value === anon?.trim())
-        return is("That is the anon key again. The service role key is the other one.");
+        return is("That is the publishable key again. The secret key is the other one.");
       if (field === "anon_key" && value === key?.trim())
-        return is("That is the service role key again. The anon key is the other one.");
+        return is("That is the secret key again. The publishable key is the other one.");
       if (/wrong/.test(value))
         return is("It was refused. Copy it again from your Supabase settings.");
       return at ? is() : json({ ok: null, message: "" });

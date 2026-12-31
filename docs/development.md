@@ -1,6 +1,6 @@
 # Working on Cascade
 
-Node 24 or later, pnpm, and Docker for the local Supabase.
+Node 24 or later, [pnpm](https://pnpm.io/installation) 12 (`npm install -g pnpm@12`), and Docker for the local Supabase.
 
 ```bash
 pnpm install
@@ -26,6 +26,8 @@ pnpm dev          # http://localhost:3000, paste the keys of dev/supabase/dev.en
 `pnpm test:server` changes nothing for good: it switches a few things over and back, and says so if anything is not as it was.
 
 The journeys of the demo show all that the app can show, and `tests/e2e/shown.spec.ts` fails for a text or a movement that is in none of them. So a new screen, message or movement gets its moment in `apps/web/components/demo/journeys.ts`. Then measure that journey again, on a machine with nothing else to do: `pnpm build`, start it, and `pnpm demo:lengths http://localhost:3000 6 7` for the sixth and seventh.
+
+The tests in a browser need its browsers once: `pnpm exec playwright install --with-deps`.
 
 No other test touches the internet: `tests/support/internet.ts` pretends to be it.
 

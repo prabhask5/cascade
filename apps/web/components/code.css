@@ -30,9 +30,9 @@
 }
 /* Asked of the server: a small sea, each a little after the one before it. */
 .dots[aria-busy] i {
-  animation: bob 0.9s ease-in-out 0.25s infinite alternate;
+  animation: dots-bob 0.9s ease-in-out 0.25s infinite alternate;
 }
-@keyframes bob {
+@keyframes dots-bob {
   to {
     transform: translateY(-7px);
   }
