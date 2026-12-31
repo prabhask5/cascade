@@ -103,6 +103,8 @@ Whatever a page is made of (scripts, letters, icons, workers) is served under `/
 
 ## Opening, and what is not there
 
+**Nobody zooms it, and a phone shows it upright** (`globals.css`, `tests/e2e/upright.spec.ts`), as [Apps for one person](https://github.com/prabhask5/standards/blob/main/docs/one-person-apps.md) has it.
+
 The film as the app is started is drawn on a canvas by a worker (`workers/opening.worker.ts`), from the time alone. A script before the page's own begins it, so that nothing waits for it and it holds nothing up. While the whole app is not ready after that, a boat goes by (`public/demo/pictures/way.svg`); then the shape of the page that comes.
 
 Every page has a wall around it (`components/keeps.tsx`). One that breaks is replaced by a picture and a way out, and the rest of the app goes on. An address of nothing has a page of the same kind.

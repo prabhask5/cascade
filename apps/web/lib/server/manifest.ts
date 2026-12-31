@@ -12,6 +12,7 @@ export function manifest(demo: boolean): MetadataRoute.Manifest {
     start_url: at,
     scope: at,
     display: "standalone",
+    orientation: "portrait",
     background_color: tokens.color.ground.day,
     theme_color: tokens.color.ground.day,
     icons: [

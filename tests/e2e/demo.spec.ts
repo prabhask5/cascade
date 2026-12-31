@@ -57,7 +57,8 @@ for (const theme of ["day", "night"] as const)
       await go(page);
       await page.waitForTimeout(700);
       const { violations } = await new AxeBuilder({ page })
-        .disableRules(["region", "landmark-one-main", "page-has-heading-one"])
+        // The page is not zoomed, on purpose (upright.spec.ts).
+        .disableRules(["region", "landmark-one-main", "page-has-heading-one", "meta-viewport"])
         .analyze();
       expect(
         violations.map(
