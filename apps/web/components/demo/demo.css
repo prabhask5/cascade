@@ -89,6 +89,13 @@
 .demo-sign[data-at="top"] {
   top: var(--clear);
 }
+/* On its side the keys are at the right, and the sea is free. */
+@media (orientation: landscape) and (max-height: 530px) {
+  .demo-sign[data-at="top"] {
+    right: auto;
+    left: calc(env(safe-area-inset-left, 0px) + 12px);
+  }
+}
 .demo-sign > div {
   display: flex;
   align-items: center;

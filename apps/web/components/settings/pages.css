@@ -143,3 +143,14 @@
     margin-top: 34px;
   }
 }
+/* What is being taken away is struck through until the server has done it. */
+.set-list li:has([data-waits]) strong,
+.sources li:has(.warn[data-waits]) strong {
+  text-decoration: line-through 1.5px;
+  animation: strike 0.3s ease-out 0.12s backwards;
+}
+@keyframes strike {
+  from {
+    text-decoration-color: transparent;
+  }
+}

@@ -330,7 +330,7 @@ export class App {
     if (answers === "no") {
       if (this.reached !== false) this.lost();
     } else if (error && ++this.misses === 2)
-      void this.tell((w) => w.server(() => void this.sync.kick()));
+      void this.tell((w) => w.server(() => this.sync.kick()));
   }
   private lost(): void {
     this.reached = false;

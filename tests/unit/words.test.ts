@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const nothing = () => {};
+const ever = () => new Promise<never>(nothing);
 
 describe("messages", () => {
   const abouts = (slips: Slip[]) => slips.map((slip) => slip.about);
@@ -23,14 +24,14 @@ describe("messages", () => {
       abouts(
         after(
           words.signedOut(nothing),
-          words.version(nothing, nothing),
+          words.version(ever, nothing),
           words.undo("Removed.", nothing),
         ),
       ),
     ).toEqual(["said", "version", "signed out"]);
   });
   it("a newer one about the same takes the place of the older", () => {
-    const slips = after(words.server(nothing), words.back(2));
+    const slips = after(words.server(ever), words.back(2));
     expect(slips.map((s) => [s.text, s.more])).toEqual([["Back online.", "2 sent."]]);
   });
   it("stay for four seconds, or for six when something can be undone", () => {
@@ -38,8 +39,8 @@ describe("messages", () => {
     expect(words.undo("x", nothing).stays).toBe(6000);
     // Until it is answered, or is so no longer.
     for (const slip of [
-      words.version(nothing, nothing),
-      words.server(nothing),
+      words.version(ever, nothing),
+      words.server(ever),
       words.signedOut(nothing),
       words.refused(nothing),
       words.home(),

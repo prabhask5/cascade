@@ -11,7 +11,8 @@ import { OPENED } from "@/lib/client/opening";
 import { signWithPasskey } from "@/lib/client/passkey";
 import { tellLeft } from "@/lib/client/left";
 import { warm } from "@/lib/client/verifier";
-import { NOT_THAT, Pad, type PadHands } from "./pad";
+import { NOT_THAT } from "./keys";
+import { Pad, type PadHands } from "./pad";
 
 const AWAY = "Your server isn’t answering.";
 const NO_SIGNAL = "There is no signal to sign in with.";

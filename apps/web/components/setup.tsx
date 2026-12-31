@@ -23,7 +23,7 @@ import { EASE, move } from "@/lib/motion";
 import { Choosing, type Refusal } from "./choosing";
 import { type Layer, Layers } from "./layers";
 import { Manual } from "./manual";
-import { NOT_THAT, shake, wait } from "./pad";
+import { NOT_THAT, shake, wait } from "./keys";
 import { Icon } from "./paper";
 import "./settings/set.css";
 import "./waits.css";
@@ -449,8 +449,9 @@ function Connect({
           data-go
           aria-disabled={busy || undefined}
           data-waits={busy || undefined}
+          aria-busy={busy || undefined}
         >
-          {sql ? "I have run it" : busy ? "Connecting" : "Connect"}
+          {sql ? "I have run it" : "Connect"}
         </button>
       </form>
     </Page>
@@ -589,10 +590,11 @@ function Offer({ done }: { done: () => void }) {
           className="key main"
           aria-disabled={busy || undefined}
           data-waits={busy || undefined}
+          aria-busy={busy || undefined}
           onClick={() => void add()}
         >
           <Icon name="passkey" size={20} width={2.1} />
-          {busy ? "Adding it" : "Add a passkey"}
+          Add a passkey
         </button>
         <button type="button" className="key" onClick={done}>
           Not now
@@ -782,9 +784,10 @@ function Likes({ way, state, back }: { way: number; state: SetupState; back: Rea
           data-go
           aria-disabled={busy || undefined}
           data-waits={busy || undefined}
+          aria-busy={busy || undefined}
           onClick={() => void fill()}
         >
-          {busy ? "Filling it" : "Fill my table"}
+          Fill my table
         </button>
       </div>
     </Page>

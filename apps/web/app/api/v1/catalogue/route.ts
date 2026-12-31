@@ -1,3 +1,4 @@
+import { folded } from "@cascade/shared";
 import { catalogueQuerySchema } from "@cascade/shared/api";
 import { authenticate } from "@/lib/server/auth";
 import { api, json } from "@/lib/server/http";
@@ -12,7 +13,7 @@ export const GET = api(async (req) => {
   const entries = check(
     await adminClient().rpc("cr_search", {
       owner: caller.userId,
-      q: q.q ?? null,
+      q: q.q ? folded(q.q) : null,
       of_kind: q.kind ?? null,
       of_class: q.class ?? null,
       after_title: q.after_title ?? null,

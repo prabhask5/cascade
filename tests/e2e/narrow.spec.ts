@@ -74,3 +74,36 @@ test("words that are written from the right begin at the right", async ({ page }
     });
   expect(stop.stop).toBeLessThan(stop.before);
 });
+
+for (const [width, height] of [
+  [844, 390],
+  [667, 375],
+  [568, 320],
+] as const)
+  test(`on its side, at ${width} by ${height}, every key of the passcode is there`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "a phone's");
+    await page.setViewportSize({ width, height });
+    await page.goto("/demo/signin");
+    await expect(page.locator(".code[data-ready]")).toBeVisible();
+    for (const key of ["1", "9", "0", "Delete"])
+      await expect(
+        page.locator(".keys").getByRole("button", { name: key, exact: true }),
+      ).toBeInViewport({ ratio: 1 });
+  });
+
+test("the strip at an iPhone's clock is as dark as the page under a question", async ({ page }) => {
+  const colour = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.goto("/demo");
+  await expect(page.locator(".card").first()).toBeVisible();
+  await settings(page, "Devices");
+  const before = await colour();
+  await page.getByRole("button", { name: "Sign out everywhere" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  expect(await colour()).not.toBe(before);
+  await page.getByRole("button", { name: "Stay" }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  expect(await colour()).toBe(before);
+});

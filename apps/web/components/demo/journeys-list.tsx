@@ -79,7 +79,7 @@ export function Journeys({
     };
   }, []);
   return (
-    <div className="demo-list">
+    <div className="demo-list" data-dims>
       <i className="demo-shade" ref={shade} aria-hidden />
       <div
         className="panel"

@@ -1,4 +1,5 @@
 // The episodes and how far each is heard, as the API gives them.
+import { folded } from "@cascade/shared";
 import type { Episode, episodesQuerySchema, Listen } from "@cascade/shared/api";
 import type { z } from "zod";
 import { ApiError } from "./http";
@@ -35,15 +36,15 @@ export async function listEpisodes(
       ) as unknown as Listen[]
     ).map((l) => [l.number, l]),
   );
-  const q = query.q?.toLowerCase();
+  const q = query.q && folded(query.q);
   const rows = episodes
     .map((e) => ({ ...e, listen: listens.get(e.number) ?? null }))
     .filter(
       (e) =>
         !q ||
         String(e.number) === q ||
-        e.title.toLowerCase().includes(q) ||
-        e.summary.toLowerCase().includes(q),
+        folded(e.title).includes(q) ||
+        folded(e.summary).includes(q),
     )
     .filter((e) =>
       query.list === "mine"

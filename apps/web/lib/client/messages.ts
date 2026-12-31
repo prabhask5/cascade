@@ -12,7 +12,8 @@ export interface Slip {
   more?: string | ((waiting: number) => string);
   /** The dot before it: something is away, is well again, or went wrong. */
   dot?: "lost" | "good" | "bad";
-  action?: { name: string; run: () => void };
+  /** `waits`: it stays while that goes on, and after it unless it came to something. */
+  action?: { name: string; run: () => void | Promise<unknown>; waits?: true };
   /** How long it stays, in milliseconds. Left out: until it is answered or put away. */
   stays?: number;
   /** It says how things are, and not what has happened: it gives way to whatever else there is to say. */
@@ -52,13 +53,13 @@ export const words = {
     dot: "lost",
     stays: STAYS_MS,
   }),
-  server: (again: () => void): Slip => ({
+  server: (again: () => Promise<boolean>): Slip => ({
     about: "signal",
     text: "Your server isn’t answering.",
     more: "Nothing is lost. It keeps trying.",
     dot: "lost",
     state: true,
-    action: { name: "Try now", run: again },
+    action: { name: "Try now", run: again, waits: true },
   }),
   back: (sent: number): Slip => ({
     about: "signal",
@@ -99,10 +100,10 @@ export const words = {
     action: { name: "Undo", run: undo },
   }),
   said: (text: string): Slip => ({ about: "said", text, stays: STAYS_MS }),
-  version: (reload: () => void, onAway: () => void): Slip => ({
+  version: (reload: () => Promise<never>, onAway: () => void): Slip => ({
     about: "version",
     text: "A new version is ready.",
-    action: { name: "Reload", run: reload },
+    action: { name: "Reload", run: reload, waits: true },
     onAway,
   }),
   home: (): Slip => ({

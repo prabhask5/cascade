@@ -16,7 +16,7 @@ import { type Asked, watch } from "@/lib/client/watch";
 import { move } from "@/lib/motion";
 import { VERSION } from "@/lib/version";
 import { Manual } from "../manual";
-import { shake, wait } from "../pad";
+import { shake, wait } from "../keys";
 import { Boat, Icon, Water } from "../paper";
 import { isWide } from "../table";
 import { Soon, useWaits, WaitKey } from "../waits";

@@ -1,4 +1,14 @@
-import { clip, clock, deal, groupOf, minutesOf, moveEdge, shares, squash } from "@cascade/shared";
+import {
+  clip,
+  folded,
+  clock,
+  deal,
+  groupOf,
+  minutesOf,
+  moveEdge,
+  shares,
+  squash,
+} from "@cascade/shared";
 import type { Kind, Ready } from "@cascade/shared/mix";
 import { random } from "@cascade/paper";
 import { describe, expect, it } from "vitest";
@@ -69,6 +79,8 @@ describe("words and numbers", () => {
   });
   it("cut at a word", () => {
     expect(clip("one two three four", 10)).toBe("one two…");
+    // An iPhone types curly quotation marks.
+    expect(folded("There’s a “Word”")).toBe(folded('there\'s a "word"'));
     expect(clip("  short \n text ", 40)).toBe("short text");
     expect(squash(null)).toBe("");
   });

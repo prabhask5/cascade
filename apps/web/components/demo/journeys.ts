@@ -1996,7 +1996,7 @@ const TROUBLE: Journey = {
       does: async () => {
         void app().tell((words) =>
           words.version(
-            () => void opens("app", { same: true }),
+            () => new Promise(() => void opens("app", { same: true })),
             () => undefined,
           ),
         );

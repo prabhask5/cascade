@@ -30,7 +30,8 @@ function say(): void {
   if (away) return;
   void app?.tell((w) =>
     w.version(
-      () => take(),
+      // (Until the page is another.)
+      () => new Promise(() => take()),
       () => (away = true),
     ),
   );
