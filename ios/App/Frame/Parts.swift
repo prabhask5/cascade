@@ -502,12 +502,12 @@ struct Fact: View {
 /// Paper that is not written on yet, with a light that goes over it.
 struct Blank: View {
   var width: CGFloat?
-  var height: CGFloat = 13
+  var height: CGFloat? = 13
   var colour = Tone.line
   var radius: CGFloat?
   @Environment(\.accessibilityReduceMotion) private var still
   var body: some View {
-    RoundedRectangle(cornerRadius: radius ?? height / 2).fill(colour)
+    RoundedRectangle(cornerRadius: radius ?? (height ?? 32) / 2).fill(colour)
       .overlay {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: still || Motion.isStill)) { clock in
           let time = clock.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.9)
@@ -521,7 +521,7 @@ struct Blank: View {
           }
         }
       }
-      .clipShape(.rect(cornerRadius: radius ?? height / 2))
+      .clipShape(.rect(cornerRadius: radius ?? (height ?? 32) / 2))
       .frame(width: width, height: height)
       .accessibilityHidden(true)
   }
