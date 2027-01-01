@@ -7,6 +7,7 @@ import "./globals.css";
 import { Pwa } from "@/components/pwa";
 import { LOCK_SCRIPT } from "@/lib/client/lock";
 import { OPENING_SCRIPT, WAITING_SCRIPT } from "@/lib/client/opening";
+import { UPRIGHT_SCRIPT } from "@/lib/client/upright";
 import { THEME_SCRIPT } from "@/lib/client/theme";
 import { DEMO_SCRIPT } from "@/lib/demo/door";
 
@@ -57,7 +58,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {/* Before anything can be painted, which is why it is up here: whether this tab is the demo's; the owner's day or
             night, if it is not the system's; and whether this device is locked. */}
         <script
-          dangerouslySetInnerHTML={{ __html: `${DEMO_SCRIPT};${THEME_SCRIPT};${LOCK_SCRIPT}` }}
+          dangerouslySetInnerHTML={{
+            __html: `${UPRIGHT_SCRIPT};${DEMO_SCRIPT};${THEME_SCRIPT};${LOCK_SCRIPT}`,
+          }}
         />
       </head>
       <body>

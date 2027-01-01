@@ -2,6 +2,11 @@
 
 What changed for whoever uses Cascade or builds on it. The newest is on top. Cascade is deployed from `main`; Settings, About and `GET /api/v1/instance` say which version runs.
 
+## 1.2.5, 1 January 2027
+
+- No finger zooms Cascade any more, and a phone shows it upright only: on its side it asks to be turned, and takes nothing meanwhile, not from a keyboard either.
+- Started from the Home Screen, it begins without a flash of another colour.
+
 ## 1.2.4, 31 December 2026
 
 - The boat on an episode that is coming goes up and down evenly again. Since 1.2.0 it rose slowly and dropped back in one frame. How much of the episode is here grows without a stutter, in the strip and in the ring.
