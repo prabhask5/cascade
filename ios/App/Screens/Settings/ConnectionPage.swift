@@ -105,12 +105,15 @@ struct ConnectionPage: View {
 
   private var dials: some View {
     let supabase = traffic?.supabase
+    let usual = supabase.flatMap { one -> String? in
+      guard one.answers, let last = one.recent.last else { return nil }
+      return "in \(Int(last.ms)) ms, usually"
+    }
     return Grid(horizontalSpacing: 10, verticalSpacing: 10) {
       GridRow {
         dial(
           "Database", supabase.map { $0.answers ? "Answers" : "No answer" } ?? "Not known",
-          supabase.map { s in s.answers ? s.recent.last.map { "in \(Int($0.ms)) ms, usually" } : nil
-          } ?? nil ?? " ",
+          usual ?? " ",
           supabase?.answers,
           Tone.peri)
         dial(
