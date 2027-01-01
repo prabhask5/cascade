@@ -56,7 +56,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <head>
         {/* Before anything can be painted, which is why it is up here: whether this tab is the demo's; the owner's day or
-            night, if it is not the system's; and whether this device is locked. */}
+            night, if it is not the system's; and whether this device is locked. First of all, what stops the keys of a phone
+            on its side: of two that listen on the window, the first to ask hears a key first. */}
         <script
           dangerouslySetInnerHTML={{
             __html: `${UPRIGHT_SCRIPT};${DEMO_SCRIPT};${THEME_SCRIPT};${LOCK_SCRIPT}`,
