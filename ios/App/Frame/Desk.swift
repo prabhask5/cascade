@@ -37,7 +37,7 @@ import Wire
   var library: Library { store.library }
   let lock: Lock
   let player: Player
-  let downloads: Downloads
+  var episodes: Episodes { store.episodes }
   /// What one did, above the bar.
   let done = Messages()
   /// What arrives, out of the Dynamic Island.
@@ -47,15 +47,24 @@ import Wire
   let bar = Bar()
   /// The card that folds into a boat, or comes back as one.
   let folding = Folding()
+  /// What was just changed on another device: a light goes over it.
+  private(set) var changed: Set<String> = []
+  /// Browse is scrolled down: what comes from elsewhere is said, and never put under the thumb.
+  @ObservationIgnored var isDown = false
 
   private(set) var tab = Tab.browse
   var before: Before?
   /// The pages over the tabs, as the system stacks them.
   var path: [Setting] = []
   private(set) var story: OpenStory?
+  /// The page of a story, between its card and the whole screen.
+  let page = Layer { Move.page }
   private(set) var isSearching = false
+  /// The circle out of which the search comes.
+  let searching = Layer { Move.search }
   /// The player lies over everything: 0 folded, 1 unfolded. A finger moves it.
-  private(set) var playerIsOpen = false
+  let playing = Layer { Move.player }
+  var playerIsOpen: Bool { playing.isOpen }
   var held: Held?
   var question: Question?
   var proof: Proof?
@@ -80,17 +89,16 @@ import Wire
     }
   }
 
-  init(store: Store, lock: Lock, player: Player, downloads: Downloads) {
+  init(store: Store, lock: Lock, player: Player) {
     self.store = store
     self.lock = lock
     self.player = player
-    self.downloads = downloads
   }
 
   // MARK: Going on
 
   func go(_ to: Tab) {
-    if to == tab, story == nil, !isSearching, path.isEmpty { return bar.toTop() }
+    if to == tab { return bar.toTop() }
     Haptics.shared.play(.tick)
     Sounds.shared.play(.drop)
     withAnimation(Move.page) { tab = to }
@@ -109,28 +117,75 @@ import Wire
     Sounds.shared.play(.slide)
     held = nil
     story = OpenStory(id: id, from: from)
+    page.closed = { [self] in story = nil }
+    page.stand(false)
+    page.open()
   }
-  /// The page has shrunk back into its card.
-  func closedStory() { story = nil }
-
-  func search(_ open: Bool) {
-    guard open != isSearching else { return }
-    Haptics.shared.play(.tap)
-    Sounds.shared.play(.drop)
-    isSearching = open
+  /// From the end of a tale to the next one: a page of its own in the place of this one.
+  func goOn(to entry: Entry) {
+    if let id = entry.storyID, library.stories[id] != nil { return turn(to: id) }
+    presses.press("entry-\(entry.key)") { [self] in
+      do { turn(to: try await store.fetch(entry.key).story.id) } catch {
+        Haptics.shared.play(.error)
+        say("Its text did not come")
+      }
+    }
   }
-  func unfoldPlayer(_ open: Bool) {
-    guard open != playerIsOpen else { return }
+  private func turn(to id: String) {
     Haptics.shared.play(.tap)
     Sounds.shared.play(.slide)
-    playerIsOpen = open
+    withAnimation(Move.page) { story = OpenStory(id: id, from: nil) }
+  }
+
+  func search(_ open: Bool) {
+    guard open != searching.isOpen else { return }
+    Haptics.shared.play(.tap)
+    Sounds.shared.play(.drop)
+    searching.closed = { [self] in isSearching = false }
+    if open {
+      isSearching = true
+      searching.open()
+    } else {
+      searching.close()
+    }
+  }
+  /// Where the boat of the opening comes down.
+  @ObservationIgnored var landing: Spot?
+
+  func play(_ episode: Episode) {
+    Haptics.shared.play(.tap)
+    Sounds.shared.play(.bar)
+    player.play(episode)
+    parts(of: episode)
+  }
+  /// Its parts are read from the show's page the first time.
+  private func parts(of episode: Episode) {
+    guard episode.acts.isEmpty else { return }
+    Task {
+      if let whole = await store.withParts(episode.number), player.episode?.number == whole.number {
+        player.load(whole)
+      }
+    }
+  }
+  func openPlayer(_ episode: Episode) {
+    player.load(episode)
+    parts(of: episode)
+    unfoldPlayer(true)
+  }
+  func unfoldPlayer(_ open: Bool) {
+    guard open != playing.isOpen else { return }
+    Haptics.shared.play(.tap)
+    Sounds.shared.play(.slide)
+    if open { playing.open() } else { playing.close() }
   }
   /// A widget, a control or Siri leads here: whatever lay over it is gone.
   func clear() {
     path = []
+    page.stand(false)
     story = nil
+    searching.stand(false)
     isSearching = false
-    playerIsOpen = false
+    playing.stand(false)
     held = nil
     question = nil
     sheet = nil
@@ -138,27 +193,25 @@ import Wire
 
   // MARK: What is done to a story, with its Undo
 
-  /// On the iPhone at once, and sent when it can be.
-  func does(_ deed: Deed) { store.does(deed) }
-
   func finish(_ story: Story, from: CGRect? = nil) {
     guard !story.isFinished else { return }
     Haptics.shared.play(.tap)
     Sounds.shared.play(.fold)
     if let from { folding.away(story, from: from) }
-    withAnimation(Move.house(500).delay(from == nil ? 0 : 0.4)) { does(.done(story.id)) }
+    var was: Undo?
+    withAnimation(Move.house(500).delay(from == nil ? 0 : 0.4)) { was = store.done(story.id) }
+    guard let was else { return }
     undo("Done with \(Words.short(story.title))", after: from == nil ? 0 : 520) { [self] in
       Haptics.shared.play(.tap)
       Sounds.shared.play(.fold)
       if from != nil { folding.back(story) }
-      put(back: story)
+      put(back: was)
     }
   }
   func remove(_ story: Story) {
     Haptics.shared.play(.tap)
     Sounds.shared.play(.slide)
-    withAnimation(Move.house(500)) { does(.remove(story.id)) }
-    undo("Removed. Search still finds it.") { [self] in put(back: story) }
+    did("Removed. Search still finds it.") { store.remove(story.id) }
   }
   func keep(_ story: Story, _ kept: Bool) {
     if kept {
@@ -168,22 +221,24 @@ import Wire
       Haptics.shared.play(.tick)
       Sounds.shared.play(.paper)
     }
-    withAnimation(Move.house(500)) { does(.keep(story.id, kept)) }
-    let text =
+    did(
       kept
-      ? "Saved. It stays until you take it out."
-      : story.isFinished ? "Out of Saved, still in Finished" : "Out of Saved, back in Browse"
-    undo(text) { [self] in put(back: story) }
+        ? "Saved. It stays until you take it out."
+        : story.isFinished ? "Out of Saved, still in Finished" : "Out of Saved, back in Browse"
+    ) { store.save(story.id, kept) }
   }
   func putBack(_ story: Story) {
     Haptics.shared.play(.tap)
     Sounds.shared.play(.paper)
-    withAnimation(Move.house(500)) { does(.undo(story.id, .table, kept: story.kept)) }
-    undo("Back on the table") { [self] in put(back: story) }
+    did("Back on the table") { store.putBack(story.id) }
   }
-  private func put(back story: Story) {
-    withAnimation(Move.house(500)) { does(.undo(story.id, story.state, kept: story.kept)) }
+  private func did(_ text: String, _ deed: () -> Undo?) {
+    var was: Undo?
+    withAnimation(Move.house(500)) { was = deed() }
+    guard let was else { return }
+    undo(text) { [self] in put(back: was) }
   }
+  private func put(back was: Undo) { withAnimation(Move.house(500)) { store.undo(was) } }
 
   // MARK: What is said and asked
 
@@ -216,7 +271,7 @@ import Wire
     _ work: @escaping @MainActor (_ passcode: String) async throws -> Void
   ) async -> Bool {
     guard proof == nil else { return false }
-    guard store.takesProof else {
+    guard store.about?.takesPasscode ?? true else {
       say("Your Cascade has to be updated for this.", "The web app can do it now.")
       return false
     }
@@ -231,12 +286,76 @@ import Wire
     }
   }
 
+  // MARK: What asks the server
+
+  /// Runs what was pressed, once, and says what came of it where it fails.
+  func ask(_ key: String, _ work: @escaping @MainActor () async throws -> Void) {
+    presses.press(key) { [self] in
+      do { try await work() } catch {
+        Haptics.shared.play(.error)
+        say(Self.why(error))
+      }
+    }
+  }
+  static func why(_ error: any Error) -> String {
+    switch error as? Trouble {
+    case .noSignal: "No signal. It is as it was."
+    case .refused(let no) where !no.message.isEmpty: no.message
+    case .wait(_, let no) where !no.message.isEmpty: no.message
+    case .gate: "Something in front of Cascade answered. It has to let /api through."
+    default: "Your server can’t be reached. It is as it was."
+    }
+  }
+  /// New stories on the table, and how many. What came to nothing is said.
+  func deal(below: Bool, kind: Library.Filter) async -> Int {
+    let of: Kind? =
+      switch kind {
+      case .all: nil
+      case .wiki: .wiki
+      case .scp: .scp
+      case .tale: .tale
+      case .feed: .feed
+      }
+    switch await store.deal(below: below, kind: of) {
+    case .came(let count): return count
+    case .nothingYet: say("Nothing new is ready yet. More is being fetched.")
+    case .noSignal: sayNoSignal()
+    case .notReached: say("The server was not reached. What you have is all here.")
+    case .refused(let why): say(why)
+    case .busy: break
+    }
+    return 0
+  }
+  func sayNoSignal() {
+    Haptics.shared.play(.warning)
+    island.say(.init("signal", "No signal", here, sea: .lost))
+  }
+  /// Something of the library: it is fetched with its text, and its page opens.
+  func openEntry(_ entry: Entry, from: CGRect? = nil) {
+    if let id = entry.storyID, library.stories[id] != nil { return open(id, from: from) }
+    guard store.hasSignal else {
+      Haptics.shared.play(.warning)
+      return say("Not on this phone. It opens when there is signal.")
+    }
+    presses.press("entry-\(entry.key)") { [self] in
+      do {
+        let (story, _) = try await store.fetch(entry.key)
+        open(story.id, from: from)
+      } catch {
+        Haptics.shared.play(.error)
+        switch error {
+        case .notHere: say("Not on this phone. It opens when there is signal.")
+        case .notCome(let why): say("Its text did not come", why)
+        }
+      }
+    }
+  }
+
   // MARK: What arrives
 
   /// "11 stories and 3 episodes are here."
   var here: String {
-    let stories = library.held.count { library.texts.contains($0.id) }
-    let episodes = downloads.here.count
+    let (stories, episodes) = store.ready
     let one = stories + episodes == 1
     let words = [
       stories > 0 ? Words.plural(stories, "story", "stories") : nil,
@@ -246,32 +365,31 @@ import Wire
       ? "Nothing is here yet." : "\(words.joined(separator: " and ")) \(one ? "is" : "are") here."
   }
 
-  func tell(_ news: News) {
+  func tell(_ news: Store.News) {
     switch news {
-    case .noSignal:
+    case .lost(.noSignal):
       Haptics.shared.play(.warning)
       Sounds.shared.play(.lowBars)
       island.say(.init("signal", "No signal", here, sea: .lost))
-    case .notAnswering:
+    case .lost:
       island.say(
         .init(
-          "signal", "Your server isn’t answering", "Nothing is lost. It keeps trying.",
-          sea: .lost, verb: "Try now"
+          "signal", "Your server isn’t answering", "Nothing is lost. It keeps trying.", sea: .lost,
+          verb: "Try now"
         ) { [self] in await store.tryNow() })
     case .back(let sent):
-      island.say(
-        .init("signal", "Back online", sent > 0 ? "\(sent) sent." : nil, sea: .calm))
-    case .stopped:
+      island.take(back: "token")
+      island.say(.init("signal", "Back online", sent > 0 ? "\(sent) sent." : nil, sea: .calm))
+    case .signedOut:
       Haptics.shared.play(.warning)
       island.say(
         .init(
-          "token", "The token was stopped", "What is here can be read.", sea: .storm,
-          verb: "Change"
+          "token", "The token was stopped", "What is here can be read.", sea: .storm, verb: "Change"
         ) { [self] in
           before = .connect
           return true
         })
-    case .refused:
+    case .notTaken:
       Haptics.shared.play(.warning)
       island.say(
         .init("refused", "A change was not taken", "It is kept here.", sea: .storm, verb: "Look") {
@@ -280,22 +398,42 @@ import Wire
           show(.refused)
           return true
         })
-    case .more(let count):
+    case .elsewhere(let what): tell(what)
+    case .came(let number):
+      player.came(number)
+      if !player.isPlaying {
+        Haptics.shared.play(.success)
+        Sounds.shared.play(.twoBars)
+      }
+    }
+  }
+  private func tell(_ what: Store.Elsewhere) {
+    if !what.changed.isEmpty {
+      changed = Set(what.changed)
+      Task {
+        try? await Task.sleep(for: .seconds(1.9))
+        changed = []
+      }
+    }
+    if !what.come.isEmpty, isDown || tab != .browse || story != nil {
       island.say(
         .init(
-          "more", "\(Words.count(count)) more from another device", "On the table, on top",
-          sea: .fleet, verb: "Show"
+          "more", "\(Words.count(what.come.count)) more from another device",
+          "On the table, on top", sea: .fleet, verb: "Show"
         ) { [self] in
           clear()
           go(.browse)
           bar.toTop()
           return true
         })
-    case .further(let listen):
-      guard player.episode?.number == listen.number else { return }
+    }
+    for listen in what.heard {
+      guard player.episode?.number == listen.number,
+        Playing.isFurther(listen, than: player.second, device: player.device)
+      else { continue }
       island.say(
         .init(
-          "further", "Further on the \(listen.device ?? "other device")",
+          "further", "Further on the \(Self.name(of: listen.device))",
           "\(Words.clock(listen.second)) there, \(Words.clock(player.second)) here", sea: .calm,
           verb: "Go there"
         ) { [self] in
@@ -303,6 +441,11 @@ import Wire
           return true
         })
     }
+  }
+  /// (what a device calls itself has something behind its name that no other one has)
+  static func name(of device: String?) -> String {
+    device?.split(separator: "#").first.map { $0.trimmingCharacters(in: .whitespaces) }
+      ?? "other device"
   }
 }
 
@@ -325,7 +468,7 @@ import Wire
 /// The movements of the board by name. With Reduce Motion each is a short fade.
 enum Move {
   static var isLess: Bool { UIAccessibility.isReduceMotionEnabled }
-  private static func or(_ move: Animation) -> Animation? {
+  static func or(_ move: Animation) -> Animation? {
     Motion.isStill ? nil : isLess ? .plain : move
   }
   static var page: Animation? { or(.spring(response: 0.434, dampingFraction: 0.863)) }

@@ -257,8 +257,9 @@ struct LineView: View {
       .frame(maxWidth: .infinity, alignment: edge)
       .task(id: line) {
         for shot in line.runs.compactMap(\.image) where formulas[shot.source] == nil {
+          guard let picture = Picture(source: shot.source) else { continue }
           formulas[shot.source] = await pictures?.image(
-            .inText(ShotView.name(shot)), side: max(shot.width ?? 200, shot.height ?? 40))
+            picture, side: max(shot.width ?? 200, shot.height ?? 40))
         }
       }
   }
@@ -273,11 +274,7 @@ struct ShotView: View {
   @State private var image: UIImage?
   @State private var failed = false
 
-  /// The server's name for it, the last part of what the text says.
-  static func name(_ shot: Block.Image) -> String {
-    shot.source.split(separator: "/").last.map(String.init) ?? shot.source
-  }
-  private var picture: Picture { .inText(Self.name(shot)) }
+  private var picture: Picture { Picture(source: shot.source) ?? .inText(shot.source) }
   private var shape: CGFloat {
     if let wide = shot.width, let high = shot.height, wide > 0, high > 0 { return wide / high }
     if let image { return image.size.width / max(1, image.size.height) }
@@ -306,14 +303,13 @@ struct ShotView: View {
     .accessibilityElement().accessibilityLabel(shot.says.isEmpty ? "Picture" : shot.says)
     .accessibilityAddTraits(.isImage)
     .task(id: shot.source) {
-      for turn in 0..<7 {
-        if let got = await pictures?.image(picture, side: 360) {
-          return withAnimation(Motion.isStill ? nil : .easeOut(duration: 0.3)) { self.image = got }
-        }
-        failed = true
-        try? await Task.sleep(for: .seconds(2 << turn))
-        if Task.isCancelled { return }
+      let sign = Task {
+        try? await Task.sleep(for: .seconds(3))
+        if !Task.isCancelled { failed = true }
       }
+      defer { sign.cancel() }
+      guard let got = await pictures?.image(picture, side: 360) else { return failed = true }
+      withAnimation(Motion.isStill ? nil : .easeOut(duration: 0.3)) { self.image = got }
     }
   }
 }
