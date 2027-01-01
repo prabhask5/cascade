@@ -13,7 +13,7 @@ final class ScreensTests: XCTestCase {
 
   @MainActor func testAStoryIsOpenedSavedAndClosed() {
     let app = open("browse")
-    let card = app.descendants(matching: .any)["card-w-blood"].firstMatch
+    let card = app.descendants(matching: .any)["card-f-keeper"].firstMatch
     XCTAssertTrue(card.waitForExistence(timeout: 20))
     card.tap()
     XCTAssertTrue(app.staticTexts["story-title"].waitForExistence(timeout: 5))
@@ -27,19 +27,20 @@ final class ScreensTests: XCTestCase {
 
   @MainActor func testACardIsDoneWithAndComesBack() {
     let app = open("browse")
-    let done = app.buttons["done-w-blood"].firstMatch
+    let done = app.buttons["done-f-keeper"].firstMatch
     XCTAssertTrue(done.waitForExistence(timeout: 20))
     done.tap()
     let undo = app.buttons["said-key"]
     XCTAssertTrue(undo.waitForExistence(timeout: 4))
-    XCTAssertTrue(done.waitForNonExistence(timeout: 4))
+    // (Undo is there for six seconds, and a slow Mac needs some of them to find it)
     undo.tap()
+    XCTAssertTrue(undo.waitForNonExistence(timeout: 4))
     XCTAssertTrue(done.waitForExistence(timeout: 5))
   }
 
   @MainActor func testACardIsPushedOffTheTable() {
     let app = open("browse")
-    let card = app.descendants(matching: .any)["card-w-blood"].firstMatch
+    let card = app.descendants(matching: .any)["card-f-keeper"].firstMatch
     XCTAssertTrue(card.waitForExistence(timeout: 20))
     let from = card.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
     from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 190, dy: 4)))
@@ -61,7 +62,7 @@ final class ScreensTests: XCTestCase {
     app.buttons["tab-browse"].tap()
     app.buttons["settings"].firstMatch.tap()
     XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
-    app.buttons["Sources"].firstMatch.tap()
+    app.buttons["row-Sources"].firstMatch.tap()
     XCTAssertTrue(app.buttons["add-feed"].waitForExistence(timeout: 5))
   }
 

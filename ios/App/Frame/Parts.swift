@@ -411,6 +411,7 @@ struct RowKey: View {
       SheetRow(name, about) { Glyph(.next, 20, weight: 2).foregroundStyle(Tone.soft) }
     }
     .buttonStyle(Darkens())
+    .accessibilityIdentifier("row-\(name)")
   }
 }
 struct Darkens: ButtonStyle {
