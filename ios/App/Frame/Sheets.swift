@@ -393,7 +393,7 @@ struct HeldMenu: View {
   let held: Desk.Held
   @State private var isOpen = false
   @State private var isClosing = false
-  @State private var high: CGFloat = 0
+  @State private var measured: CGFloat = 0
   @Environment(\.dynamicTypeSize) private var size
 
   private struct Item: Identifiable {
@@ -405,7 +405,7 @@ struct HeldMenu: View {
   }
   var body: some View {
     GeometryReader { room in
-      let high = high > 0 ? high : CGFloat(items.count) * 54 + 16
+      let high = measured > 0 ? measured : CGFloat(items.count) * 54 + 16
       let wide: CGFloat = size.isAccessibilitySize ? room.size.width - 32 : 252
       let under = held.from.maxY + 14 + high < room.size.height - 30
       let y =
@@ -450,7 +450,7 @@ struct HeldMenu: View {
         .onGeometryChange(for: CGFloat.self) {
           $0.size.height
         } action: {
-          high = $0
+          measured = $0
         }
         .wordGlass(in: .rect(cornerRadius: 30))
         .scaleEffect(
