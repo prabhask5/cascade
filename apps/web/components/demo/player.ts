@@ -284,17 +284,12 @@ async function begin(journey: number, to?: number): Promise<void> {
   void play(journey, to, () => mine === turn);
 }
 
-/** A phone on its side asks to be turned, and nothing is seen of the journey: it waits. (It would not find its way
-    either: a large one is laid out as a computer then.) */
+/** A phone on its side asks to be turned, and nothing is seen of the journey: it waits, as it does where somebody
+    stopped it. Asked at every turn, and whenever a journey begins. */
 const SIDE =
   "(orientation: landscape) and (min-width: 540px) and (max-height: 500px) and (pointer: coarse)";
-let waits = false;
-function turned(): void {
-  const is = matchMedia(SIDE).matches;
-  if (is ? !playing || playing.held : !waits) return;
-  waits = is;
-  player.stand(is);
-}
+const stands = (): void =>
+  hold(matchMedia(SIDE).matches || (playing?.held === true && !playing.going));
 
 async function play(journey: number, to: number | undefined, isLast: () => boolean): Promise<void> {
   const {
@@ -324,10 +319,11 @@ async function play(journey: number, to: number | undefined, isLast: () => boole
     goTo.call(this, how);
   };
   const side = matchMedia(SIDE);
-  side.addEventListener("change", turned);
+  side.addEventListener("change", stands);
+  stands();
   unwind = () => {
     unwind = undefined;
-    side.removeEventListener("change", turned);
+    side.removeEventListener("change", stands);
     HTMLElement.prototype.focus = goTo;
     // A field brings its keyboard up again, and its own kind of it.
     (document.activeElement as HTMLElement | null)?.blur();
@@ -417,7 +413,7 @@ async function arrive(isLast: () => boolean, moment: number): Promise<void> {
   stage?.card(null);
   began = watched();
   now({ moment, going: false });
-  if (playing?.held) hold(true);
+  stands();
   await rest(FADE_MS);
 }
 

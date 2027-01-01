@@ -12,7 +12,10 @@ let isGone = false;
 const tick = (ms = 40) => new Promise<void>((done) => setTimeout(() => !isGone && done(), ms));
 /** Waits, as long as a person would. */
 export const rest = (ms: number) => tick(ms * quick());
-export const isWide = () => matchMedia("(min-width: 900px)").matches;
+/** A phone on its side is none: there it asks to be turned, and what is under that stays as it was. */
+export const isWide = () =>
+  matchMedia("(min-width: 900px) and (min-height: 501px), (min-width: 900px) and (pointer: fine)")
+    .matches;
 
 // ── finding things ─────────────────────────────────────────────────────────
 type Words = string | RegExp;

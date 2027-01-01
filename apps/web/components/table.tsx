@@ -19,7 +19,9 @@ const NEAR = 700;
 const STEP = 350;
 
 export const isWide = (): boolean =>
-  typeof matchMedia === "function" && matchMedia("(min-width: 900px)").matches;
+  typeof matchMedia === "function" &&
+  matchMedia("(min-width: 900px) and (min-height: 501px), (min-width: 900px) and (pointer: fine)")
+    .matches;
 
 /** What lies under the reader and the player, beside the menu. */
 export const under = (): Element | null =>
