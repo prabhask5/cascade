@@ -265,8 +265,10 @@ private struct RefusedPage: View {
           VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
               Text(says(one.note)).ui(16.5, .semibold)
-              Text("\(one.why) \(one.note.at.date.map { Words.ago($0) } ?? "")").ui(14, .regular)
-                .foregroundStyle(Tone.soft)
+              Text(one.note.at.date.map { "\(one.why) Done \(Words.ago($0))." } ?? one.why).ui(
+                14, .regular
+              )
+              .foregroundStyle(Tone.soft)
             }
             HStack(spacing: 8) {
               Key("Try again", .main, height: 44) {

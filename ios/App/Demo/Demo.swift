@@ -81,7 +81,9 @@
       let folder = FileManager.default.temporaryDirectory.appending(
         path: "step-\(UUID().uuidString)")
       var parts = Store.Parts(
-        folder: folder, vault: Pocket(), transport: world, carrier: PlainCarrier(world),
+        folder: folder, vault: Pocket(),
+        transport: ShoresServer(world: world, isBad: step == "connection-bad"),
+        carrier: PlainCarrier(world),
         device: "iPhone #demo")
       parts.now = { day }
       let store = Store(parts)
@@ -322,6 +324,68 @@
       return image
     }
   }
+  /// The invented server, and what it says of itself and its Supabase.
+  nonisolated struct ShoresServer: Transport {
+    let world: World
+    let isBad: Bool
+    func pour(_ request: URLRequest) async throws -> Pouring { try await world.pour(request) }
+    func answer(_ request: URLRequest) async throws -> Reply {
+      switch request.url?.path() {
+      case "/api/v1/connection": return reply(traffic)
+      case "/api/v1/connection/test": return reply(checks)
+      case "/api/v1/setup/connection": return reply(place)
+      default: return try await world.answer(request)
+      }
+    }
+    private func reply(_ json: JSON) -> Reply {
+      Reply(
+        status: 200, headers: ["Content-Type": "application/json"],
+        body: (try? JSONEncoder().encode(json)) ?? Data())
+    }
+    private var now: Double { (Date().timeIntervalSince1970 * 1000).rounded() }
+    private var traffic: JSON {
+      let times: [Double] = [31, 28, 44, 30, 26, 38, 29, 61, 33, 27, 30, 35, 42, 29, 31, 28]
+      let recent = times.enumerated().map { at, ms -> JSON in
+        ["at": .double(now - Double(times.count - at) * 9000), "ms": .double(ms), "ok": true]
+      }
+      let trouble: JSON = ["at": .double(now - 60000), "message": "Nothing answered in 10 seconds"]
+      return [
+        "now": .double(now), "since": .double(now - 86_400_000),
+        "supabase": [
+          "answers": .bool(!isBad), "requests": 1284, "failed": .int(isBad ? 9 : 0),
+          "sent": 412_000, "received": 3_870_000, "recent": .list(recent),
+          "trouble": isBad ? trouble : .null,
+        ],
+        "jobs": [
+          [
+            "name": "feeds", "at": .double(now - 720_000), "next": .double(now + 1_080_000),
+            "ok": true,
+          ]
+        ],
+        "listening": 2, "devices": ["signed_in": 3, "in_step": 3],
+        "tables": ["version": 12, "latest": 12],
+      ]
+    }
+    private var place: JSON {
+      [
+        "supabase_url": "https://database.example.com", "reachable": .bool(!isBad),
+        "schema_version": 12, "latest_version": 12, "has_database_url": false,
+        "secret_from": "file", "reset_passcode_env": false, "version": "1.3.0",
+      ]
+    }
+    private var checks: JSON {
+      func one(_ id: String, _ label: String) -> JSON {
+        ["id": .text(id), "label": .text(label), "ok": true, "message": "", "hint": .null]
+      }
+      return [
+        "ok": true,
+        "checks": .list([
+          one("reach", "Reached it"), one("keys", "Both keys work"),
+          one("live", "Live updates are on"), one("tables", "Tables are ready"),
+        ]),
+      ]
+    }
+  }
   struct NoFace: Biometry {
     nonisolated init() {}
     var isThere: Bool { true }
@@ -398,7 +462,6 @@
         if !fails { slow = .seconds(3) }
       case "story-offline", "not-here":
         moods.append { _, path in path.hasPrefix("items") ? .notAnswering : nil }
-      case "connection-bad": moods.append { _, path in path == "connection" ? .notAnswering : nil }
       case "refused":
         break
       default: break

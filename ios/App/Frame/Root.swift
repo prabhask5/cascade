@@ -74,6 +74,9 @@ struct Root: View {
       top = $0
     }
     .environment(\.pictures, album)
+    // (a message takes the place of the clock, as the island's own do)
+    .statusBarHidden(desk.island.word != nil && top >= 55)
+    .animation(Move.house(300), value: desk.island.word == nil)
     .preferredColorScheme(look)
     .onChange(of: system, initial: true) { if look == nil { desk.systemIsDark = system == .dark } }
     .onChange(of: phase, initial: true) { _, now in moved(now) }

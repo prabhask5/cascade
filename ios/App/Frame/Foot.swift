@@ -23,12 +23,13 @@ struct FootWaves: View {
       )
       .frame(height: height + 62)
       ZStack {
+        // (each reaches far past the edges, which it never shows while it drifts)
         wave(0, 0.18, 5.5, 24)
         wave(1, 0.46, 4.4, -24)
         wave(2, 0.76, 3.6, 24)
       }
       .frame(height: height)
-      .padding(.horizontal, -30)
+      .padding(.horizontal, -60)
     }
     .frame(maxHeight: .infinity, alignment: .bottom)
     .ignoresSafeArea()
@@ -42,6 +43,8 @@ struct FootWaves: View {
       .fill(colours[index])
       .overlay { FootWave(top: top).fill(Self.shades[index]) }
       .shadow(color: Tone.shade, radius: 4, y: -3)
+      // (one picture each, that is only moved: as shapes the nearest one was cut off beside Search)
+      .padding(.top, 14).drawingGroup().padding(.top, -14)
       .offset(x: drifts ? way : 0)
       // (slid by the system; nothing is drawn again)
       .animation(
@@ -61,14 +64,13 @@ private nonisolated struct FootWave: Shape {
   func path(in box: CGRect) -> Path {
     var path = Path()
     let y = box.minY + box.height * top
-    // (far past both edges, so that no end of it is seen while it drifts or the page finds its size)
-    path.move(to: CGPoint(x: box.minX - 30, y: box.maxY + 40))
-    for x in stride(from: box.minX - 30, through: box.maxX + 180, by: 6) {
+    path.move(to: CGPoint(x: box.minX, y: box.maxY))
+    for x in stride(from: box.minX, through: box.maxX + 6, by: 6) {
       path.addLine(
         to: CGPoint(
           x: x, y: y + sin(x / 150 * 2 * .pi + top * 9) * 8 + sin(x / 78 * 2 * .pi + top * 4) * 2))
     }
-    path.addLine(to: CGPoint(x: box.maxX + 180, y: box.maxY + 40))
+    path.addLine(to: CGPoint(x: box.maxX + 6, y: box.maxY))
     path.closeSubpath()
     return path
   }
