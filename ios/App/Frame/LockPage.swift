@@ -170,9 +170,14 @@ struct LockPage: View {
       _sea = State(initialValue: sea)
     }
   #endif
-  init(lock: Lock, opened: @escaping @MainActor () -> Void) {
+  init(
+    lock: Lock, opened: @escaping @MainActor () -> Void, waits: Bool = false,
+    forgotten: (@MainActor () -> Void)? = nil
+  ) {
     self.lock = lock
     self.opened = opened
+    self.waits = waits
+    self.forgotten = forgotten
   }
 }
 
