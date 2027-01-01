@@ -49,11 +49,14 @@ export async function exportAll(user_id: string): Promise<Export> {
       .eq("removed", false),
     "read the feeds",
   );
-  const { data: settings } = await db
-    .from("cr_settings")
-    .select("theme, text_size, speed, widths, lock_after_s")
-    .eq("user_id", user_id)
-    .maybeSingle();
+  const settings = check(
+    await db
+      .from("cr_settings")
+      .select("theme, text_size, speed, widths, lock_after_s")
+      .eq("user_id", user_id)
+      .maybeSingle(),
+    "read the settings",
+  );
   return {
     app: "Cascade",
     version: 1,

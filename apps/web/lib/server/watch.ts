@@ -1,6 +1,7 @@
 // What passes between this server and Supabase, and what the server does by itself: counted for
 // Connection. Numbers only, in memory, from the start of the server. It hangs on `globalThis`
 // because the jobs and the routes are separate bundles, each with modules of its own.
+import { asked, NO_ANSWER } from "./asked";
 
 interface Passed {
   at: number;
@@ -48,20 +49,23 @@ function passed(began: number, ok: boolean, message = ""): void {
   } else if (watch.trouble && !watch.trouble.over) watch.trouble = { ...watch.trouble, over: at };
 }
 
-/** `fetch` for the clients of Supabase. An answer that says no is an answer; one that says it is unwell is not. */
+/**
+ * `fetch` for the clients of Supabase. An answer that says no is an answer; one that says it is unwell is not,
+ * nor is one that something else gave in its place (`asked`).
+ */
 export const watched: typeof fetch = async (input, init) => {
   const began = performance.now();
   watch.requests++;
   if (typeof init?.body === "string") watch.sent += init.body.length;
   let response: Response;
   try {
-    response = await fetch(input, init);
+    response = await asked(input, init);
   } catch (error) {
     const slow = error instanceof Error && /abort|timeout/i.test(error.name);
     passed(began, false, slow ? "Supabase did not answer in time" : "Supabase was not reached");
     throw error;
   }
-  const ok = response.status < 500;
+  const ok = response.status < 500 && response.status !== NO_ANSWER;
   passed(began, ok, ok ? "" : `Supabase answered ${response.status}`);
   watch.received += Number(response.headers.get("content-length")) || 0;
   return response;

@@ -3,6 +3,7 @@ import { type Settings, settingsSchema } from "@cascade/shared/api";
 import { authenticate, type Caller } from "@/lib/server/auth";
 import { api, ApiError, body, json } from "@/lib/server/http";
 import { check } from "@/lib/server/items";
+import { wordsFor } from "@/lib/server/rows";
 
 export const dynamic = "force-dynamic";
 
@@ -28,10 +29,10 @@ export const PATCH = api(async (req) => {
   const caller = await authenticate(req);
   const changes = await body(req, settingsSchema.partial());
   const note = { id: randomUUID(), kind: "settings", at: new Date().toISOString(), changes };
-  const [result] = check(
-    await caller.supabase.rpc("cr_apply_notes", { notes: [note] }),
-    "save the settings",
-  ) as { status: string; message?: string }[];
+  const [result] = wordsFor<{ status: string; message?: string }>(
+    check(await caller.supabase.rpc("cr_apply_notes", { notes: [note] }), "save the settings"),
+    1,
+  );
   if (result?.status === "refused")
     throw new ApiError("bad_request", result.message ?? "Those settings were not accepted.");
   return json(await read(caller));
