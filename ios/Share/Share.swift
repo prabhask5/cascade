@@ -52,6 +52,15 @@ final class Share: UIViewController {
   }
 }
 
+nonisolated private struct Fetched: Decodable { let item: JSON }
+nonisolated private struct Answer: Decodable {
+  struct One: Decodable {
+    let status: String
+    let message: String?
+  }
+  let results: [One]
+}
+
 @MainActor @Observable final class SharedLink {
   enum State: Equatable {
     case looks
@@ -121,14 +130,6 @@ final class Share: UIViewController {
     isWorking = true
     wrong = nil
     defer { isWorking = false }
-    struct Fetched: Decodable { let item: JSON }
-    struct Answer: Decodable {
-      struct One: Decodable {
-        let status: String
-        let message: String?
-      }
-      let results: [One]
-    }
     do throws(Trouble) {
       switch state {
       case .page(let entry):
