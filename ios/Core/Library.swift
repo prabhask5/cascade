@@ -189,6 +189,11 @@ public struct Library: Sendable {
 
   public var activeSources: [Source] { sources.filter { !$0.isRemoved } }
   public var hasSource: Bool { sources.contains { $0.isOn && !$0.isRemoved } }
+  /// A feed that does not answer any more, where its stories are looked at.
+  public func quietSource(_ filter: Filter) -> Source? {
+    filter == .all || filter == .feed
+      ? sources.first { $0.kind == .feed && $0.isOn && !$0.isRemoved && $0.trouble != nil } : nil
+  }
   public func source(of story: Story) -> Source? {
     story.sourceID.flatMap { id in sources.first { $0.id == id } }
   }
