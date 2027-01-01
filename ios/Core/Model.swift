@@ -245,7 +245,7 @@ public struct Settings: Hashable, Sendable {
 
   public init() {}
 
-  public enum Change: Sendable {
+  public enum Change: Hashable, Sendable {
     case theme(Theme)
     case textSize(Int)
     case speed(Double)
