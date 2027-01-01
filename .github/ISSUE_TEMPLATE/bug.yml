@@ -17,7 +17,7 @@ body:
     attributes:
       label: Version
       description: Settings → About, or the top of CHANGELOG.md in your clone.
-      placeholder: 1.2.4
+      placeholder: 1.2.6
     validations:
       required: true
   - type: input

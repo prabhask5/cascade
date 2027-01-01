@@ -105,7 +105,7 @@ Whatever a page is made of (scripts, letters, icons, workers) is served under `/
 
 ## Opening, and what is not there
 
-**Nobody zooms it, and a phone shows it upright** (`globals.css`, `tests/e2e/upright.spec.ts`), as [Apps for one person](https://github.com/prabhask5/standards/blob/main/docs/one-person-apps.md) has it.
+**Nobody zooms it, and a phone shows it upright** (`globals.css`, `tests/e2e/upright.spec.ts`), as [Apps for one person](https://github.com/prabhask5/standards/blob/main/docs/one-person-apps.md) has it. Meanwhile nothing reaches the page under it (`lib/client/upright.ts`): the keyboard goes, and no key and no tap arrives, and no field keeps the cursor, so neither the passcode, nor a shortcut, nor an undo. The page does not hear that the cursor was taken out, so nothing half written is saved or closed by it; turned back, the cursor is where it was. The cards stay as they were laid out for the phone, and what is scrolled is where it was. A journey of the demo waits.
 
 The film as the app is started is drawn on a canvas by a worker (`workers/opening.worker.ts`), from the time alone. A script before the page's own begins it, so that nothing waits for it and it holds nothing up. While the whole app is not ready after that, a boat goes by (`public/demo/pictures/way.svg`); then the shape of the page that comes.
 

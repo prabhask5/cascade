@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { artUrl } from "@/lib/client/art";
+import { keepsPlace, onSide } from "@/lib/client/side";
 import { close, closeThen, onLeave, useApp, useStore, useView } from "@/lib/client/go";
 import { COLOUR, cut } from "@/lib/client/masonry";
 import { EASE, move, ms, over, still } from "@/lib/motion";
@@ -192,6 +193,7 @@ export function Reader() {
     const save = () => {
       const now = app.view.value.reading?.id;
       const at = read();
+      if (onSide()) return false; // (laid out otherwise, it is another place)
       if (!now || at <= BEGUN || at <= saved) return false;
       saved = at;
       const moves = app.item(now)?.state === "table";
@@ -211,7 +213,9 @@ export function Reader() {
     };
     el.addEventListener("scroll", moved, { passive: true });
     addEventListener("pagehide", save);
+    const forgets = keepsPlace(el);
     return () => {
+      forgets();
       el.removeEventListener("scroll", moved);
       removeEventListener("pagehide", save);
       cancelAnimationFrame(frame);

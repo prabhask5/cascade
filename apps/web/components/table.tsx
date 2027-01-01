@@ -12,6 +12,8 @@ import {
 import { useView } from "@/lib/client/go";
 import { gridFor, type Laid, lay, remeasure } from "@/lib/client/masonry";
 import { move, ms } from "@/lib/motion";
+import { keepsPlace, onSide } from "@/lib/client/side";
+
 import { Card, PlainCard } from "./card";
 import { Bones } from "./paper";
 
@@ -50,8 +52,10 @@ export function Table({
     const el = box.current;
     if (!el) return;
     const see = () => {
+      // (On its side nobody sees it: it stays as it was, and so does the place.)
       if (el.clientWidth)
         setWidth((was) => {
+          if (was && onSide()) return was;
           if (was !== el.clientWidth) measured.current.clear();
           return el.clientWidth;
         });
@@ -84,7 +88,9 @@ export function Table({
     const moved = () => (frame ||= requestAnimationFrame(see));
     see();
     el.addEventListener("scroll", moved, { passive: true });
+    const forgets = keepsPlace(el);
     return () => {
+      forgets();
       cancelAnimationFrame(frame);
       el.removeEventListener("scroll", moved);
     };

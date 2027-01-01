@@ -1,7 +1,7 @@
 {
   "name": "cascade",
   "private": true,
-  "version": "1.2.5",
+  "version": "1.2.6",
   "description": "A self-hosted reader and podcast player that works with no signal",
   "license": "MIT",
   "homepage": "https://github.com/prabhask5/cascade#readme",

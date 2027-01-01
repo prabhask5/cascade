@@ -2,6 +2,11 @@
 
 What changed for whoever uses Cascade or builds on it. The newest is on top. Cascade is deployed from `main`; Settings, About and `GET /api/v1/instance` say which version runs.
 
+## 1.2.6, 1 January 2027
+
+- No finger zooms Cascade any more, and a phone shows it upright only: on its side it asks to be turned, and takes nothing meanwhile, not from a keyboard either.
+- Started from the Home Screen, it begins without a flash of another colour.
+
 ## 1.2.5, 1 January 2027
 
 - While Supabase starts, or something in front of it answers in its place, nothing is taken for done that is not. A setting changed through the API and not saved is no longer answered with "saved", an export never leaves your settings out by mistake, and a story, an episode or a feed that could not be read for a moment is no longer said not to exist.
