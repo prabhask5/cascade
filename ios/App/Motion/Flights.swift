@@ -158,7 +158,8 @@ struct FlightView: View {
     case .saved(let key):
       let way = CGSize(
         width: key.x - flight.box.midX, height: key.y - flight.box.midY)
-      Thrown(flight: flight, length: ToSaved.length, isOver: { $0 >= ToSaved.length }, done: done) {
+      let isThere = { (gone: Double) in gone >= ToSaved.length }
+      Thrown(flight: flight, length: ToSaved.length, isOver: isThere, done: done) {
         let now = ToSaved.at($0 / ToSaved.length, way: way)
         return InTheAir(x: now.x, y: now.y, scale: now.scale, turn: now.turn)
       }
@@ -180,7 +181,7 @@ private struct Thrown: View {
     TimelineView(.animation) { clock in
       let gone = began.map { max(0, clock.date.timeIntervalSince($0)) } ?? 0
       face.modifier(at(gone))
-        .onChange(of: isOver(gone)) { _, over in if over { done() } }
+        .onChange(of: isOver(gone), initial: true) { _, over in if over { done() } }
     }
     .offset(x: flight.box.minX, y: flight.box.minY)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

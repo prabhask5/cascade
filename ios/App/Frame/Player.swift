@@ -98,6 +98,7 @@ import Wire
     duration = listen?.duration ?? Double(new.minutes ?? 0) * 60
     second = Playing.start(listen)
     tookAt = listen?.at ?? .never
+    other = nil
     parts = Playing.parts(of: new, duration: duration)
     ask = Playing.asks(listen, device: device)
     trouble = nil
@@ -110,17 +111,39 @@ import Wire
     hooks.told()
   }
 
-  /// Another device heard further, or went back: while nothing plays here, its place is the one.
+  /// The row of another device's that came while this one played: it is asked which place is meant, and until then
+  /// neither takes the other's.
+  @ObservationIgnored private var other: (at: Moment, since: Double)?
+
+  /// Another device was somewhere else. While nothing plays here, its place is the one.
   func looksAgain() {
-    guard let episode, !wantsToPlay, !isPlaying, let listen = hooks.listen(episode.number),
-      listen.at != tookAt
+    guard let episode, let listen = hooks.listen(episode.number), listen.at != tookAt,
+      listen.at != other?.at
     else { return }
+    guard listen.device != device || listen.heard else {
+      tookAt = listen.at
+      return
+    }
+    if wantsToPlay || isPlaying || other != nil {
+      // (a place close by is no question)
+      guard abs(listen.second - second) > 15, !listen.heard else {
+        (tookAt, other) = (listen.at, nil)
+        return
+      }
+      other = (listen.at, other?.since ?? second)
+      ask = .init(here: second, there: listen.second)
+      return
+    }
     tookAt = listen.at
-    guard listen.device != device || listen.heard else { return }
     second = Playing.start(listen)
     ask = Playing.asks(listen, device: device)
     seekSound(to: second)
     tell()
+  }
+  /// The place of this one is meant: it was chosen, or a minute was heard from it since the other was known.
+  private func isMeant() {
+    guard let was = other else { return }
+    (tookAt, other, ask) = (was.at, nil, nil)
   }
 
   /// The file, or its address. False when neither is to be had.
@@ -257,6 +280,7 @@ import Wire
   func seek(to at: Double) {
     let to = max(0, duration > 0 ? min(at, duration - 0.5) : at)
     second = to
+    isMeant()
     ask = nil
     seekSound(to: to)
     keep(now: true)
@@ -350,6 +374,7 @@ import Wire
       self.sleep = nil
       pause()
     }
+    if isPlaying, let other, abs(time - other.since) > 60 { isMeant() }
     if isPlaying, Date().timeIntervalSince(kept) > Playing.keepsEvery { keep() }
   }
   // (told on whatever thread the sound was on)
@@ -459,6 +484,8 @@ import Wire
   nonisolated private static func artwork(_ image: UIImage) -> MPMediaItemArtwork {
     MPMediaItemArtwork(boundsSize: image.size) { _ in image }
   }
+  /// The lock was switched: titles come or go.
+  func tellsAgain() { tell() }
   private func tell() {
     guard let episode, hasControls else { return }
     let isPrivate = hooks.isPrivate()
@@ -477,6 +504,14 @@ import Wire
   }
 
   #if STEPS
+    /// For a test: so far it was heard.
+    func hears(upTo second: Double) {
+      (isPlaying, wantsToPlay) = (true, true)
+      self.second = second
+      if let other, abs(second - other.since) > 60 { isMeant() }
+      keep(now: true)
+    }
+    func falls() { (isPlaying, wantsToPlay) = (false, false) }
     /// As a step of the demo shows it, with no sound behind it.
     func pretend(
       _ episode: Episode, second: Double, plays: Bool, waits: Bool = false, trouble: String? = nil,

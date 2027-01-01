@@ -42,6 +42,9 @@ public final class Episodes {
   @ObservationIgnored private var misses: [Int: Int] = [:]
   @ObservationIgnored private var listening: Task<Void, Never>?
 
+  /// Room for those that are just beginning.
+  private var reserved: [Int: Int64] = [:]
+
   init(_ crate: Crate, _ carrier: any Carrier, _ pace: Pace) {
     self.crate = crate
     self.carrier = carrier
@@ -221,9 +224,16 @@ public final class Episodes {
     let begun: Crate.Kept
     do {
       // (the others that are on their way need their room, too)
-      let others = kept.values.reduce(Int64(0)) {
-        $1.isWhole || $1.number == number ? $0 : $0 + $1.size - $1.bytes
-      }
+      reserved[number] = size
+      defer { reserved[number] = nil }
+      let others =
+        kept.values.reduce(Int64(0)) {
+          $1.isWhole || $1.number == number ? $0 : $0 + $1.size - $1.bytes
+        }
+        // (begun at the same moment, and not written down yet)
+        + reserved.reduce(Int64(0)) {
+          $1.key == number || kept[$1.key] != nil ? $0 : $0 + $1.value
+        }
       if kept[number]?.size != size, await !crate.fits(size + others) {
         fail(number, Self.noRoom)
         return nil

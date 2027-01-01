@@ -23,7 +23,7 @@ struct FoldView: View {
           Sounds.shared.play(.plop)
           landed()
         }
-        .onChange(of: flight.time.isOver(now)) { _, over in if over { done() } }
+        .onChange(of: flight.time.isOver(now), initial: true) { _, over in if over { done() } }
     }
     .allowsHitTesting(false)
     .accessibilityHidden(true)

@@ -570,6 +570,17 @@ import Wire
     #expect(world.listen(513)?["second"]?.number == 3000)
     #expect(phone.store.library.listens[513]?.second == 3000)
   }
+  /// After "Go on without": what a newer version wrote lies beside the file, and waits there for its own Cascade alone.
+  @Test func whatLiesAsideGoesBeforeAnotherCascadeComes() async throws {
+    let world = World.invented()
+    let phone = try await Phone(world).connected()
+    await phone.store.forgetHere()
+    let aside = phone.folder.appendingPathComponent("cascade.shelf.newer")
+    try Data("a change that was never sent".utf8).write(to: aside)
+    try await phone.store.connect("other.example.com", token: World.token)
+    #expect(!FileManager.default.fileExists(atPath: aside.path))
+    #expect(phone.store.account != nil)
+  }
   @Test func nothingIsDoneForNobody() async throws {
     let world = World.invented()
     let phone = try await Phone(world).connected()

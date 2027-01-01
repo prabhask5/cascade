@@ -47,6 +47,13 @@ final class ScreensTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["said"].waitForExistence(timeout: 4))
   }
 
+  /// As it is installed, with no step: on a phone that was never connected it asks where its Cascade is.
+  @MainActor func testItStartsByItself() {
+    let app = XCUIApplication()
+    app.launch()
+    XCTAssertTrue(app.textFields["address"].waitForExistence(timeout: 30))
+  }
+
   @MainActor func testAStorysTextIsThere() {
     let app = open("story")
     XCTAssertTrue(app.staticTexts["story-title"].waitForExistence(timeout: 20))

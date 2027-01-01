@@ -147,7 +147,9 @@ struct ConnectScreen: View {
       return true
     } catch {
       guard asked == address else { return false }
-      if case .server(.notSetUp) = error, let there = try? Address(typed: asked) {
+      if case .server(.notSetUp) = error, !desk.lock.isLocked,
+        let there = try? Address(typed: asked)
+      {
         founding = Founded(address: there)
         return false
       }

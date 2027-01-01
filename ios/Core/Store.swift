@@ -954,7 +954,7 @@ public final class Store {
   func isAnother(_ new: Memory.Home) -> Bool {
     guard
       !library.stories.isEmpty || !library.episodes.isEmpty || waiting > 0 || !notTaken.isEmpty
-        || isMakeshift
+        || isMakeshift || Self.names(of: file).count > 1
     else { return false }
     let known =
       memory.home ?? account.map { Memory.Home(address: $0.address.name, supabase: nil) }
@@ -985,14 +985,16 @@ public final class Store {
     return true
   }
   /// The keychain gave no answer at the start, as it does before the iPhone was unlocked once: it is asked again.
-  public func rereadAccount() async {
+  /// True when one was found only now.
+  @discardableResult public func rereadAccount() async -> Bool {
     guard stage == .unconnected, account == nil, let found = Account.kept(in: parts.vault) else {
-      return
+      return false
     }
     account = found
     stage = library.isFilled ? .ready : .filling(0, of: 0)
     await begin()
     await arrive()
+    return true
   }
   func know(_ found: About) { about = found }
 
@@ -1053,6 +1055,10 @@ public final class Store {
     guard let old = shelf else { return true }
     do {
       if let clears = parts.clears { try await clears(old) } else { try await old.clear() }
+      // (and what a newer version wrote and was laid beside it)
+      for name in Self.names(of: file) where name.lastPathComponent != file.lastPathComponent {
+        try FileManager.default.removeItem(at: name)
+      }
       return true
     } catch {
       shelf = nil

@@ -135,7 +135,8 @@ import Wire
         self.guest = nil
       }
       guard let made else { return }
-      try await desk.store.connect(address.name, token: made)
+      try await desk.store.connect(
+        address.name, token: made, onlyThis: desk.lock.isLocked)
       page = .filling
     } catch let error as Store.NotConnected {
       wrong = ConnectScreen.why(error)

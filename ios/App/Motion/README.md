@@ -9,27 +9,27 @@ Everything is drawn from the time alone, in the board's numbers. It rests where 
 SeaView(.lock, model: sea).ignoresSafeArea()
 ```
 
-| Scene | Where |
-|---|---|
-| `.lock`, `.connect`, `.ask` | Lock and setup, connecting, the sheet for the web passcode |
-| `.falls` | The first copy: three pools, white water over their edges |
-| `.player` | The player, by the colours of dawn |
-| `.pull` | Browse, pulled down |
-| `.saved`, `.finished`, `.seen`, `.list`, `.here`, `.sources`, `.archive`, `.nothing`, `.calm` | The empty pages |
-| `.passing` | A strip with a boat that goes by: something is being looked for |
-| `.storm` | Rain and lightning: something was refused |
-| `.film` | The opening alone; `Film` moves it |
+| Scene                                                                                         | Where                                                           |
+| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `.lock`, `.connect`, `.ask`                                                                   | Lock and setup, connecting, the sheet for the web passcode      |
+| `.falls`                                                                                      | The first copy: three pools, white water over their edges       |
+| `.player`                                                                                     | The player, by the colours of dawn                              |
+| `.pull`                                                                                       | Browse, pulled down                                             |
+| `.saved`, `.finished`, `.seen`, `.list`, `.here`, `.sources`, `.archive`, `.nothing`, `.calm` | The empty pages                                                 |
+| `.passing`                                                                                    | A strip with a boat that goes by: something is being looked for |
+| `.storm`                                                                                      | Rain and lightning: something was refused                       |
+| `.film`                                                                                       | The opening alone; `Film` moves it                              |
 
 What a page tells its sea:
 
-| | |
-|---|---|
-| `digits(2)`, `wrong()`, `right()` | The boat goes further with each digit, is thrown back, sails off |
-| `looking(true)` | Face ID looks: a light goes along the water |
-| `lamp(true)` | The lighthouse is lit: the address is right |
-| `step(1)` | The boat goes down a fall, 0 to 2 |
-| `loudness` | The height of the waves, 0 to 1. It draws no page anew. How the phone is held every sea reads by itself (`Lean`) |
-| `leaves()`, `returns()` | The boat of a pull |
+|                                   |                                                                                                                  |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `digits(2)`, `wrong()`, `right()` | The boat goes further with each digit, is thrown back, sails off                                                 |
+| `looking(true)`                   | Face ID looks: a light goes along the water                                                                      |
+| `lamp(true)`                      | The lighthouse is lit: the address is right                                                                      |
+| `step(1)`                         | The boat goes down a fall, 0 to 2                                                                                |
+| `loudness`                        | The height of the waves, 0 to 1. It draws no page anew. How the phone is held every sea reads by itself (`Lean`) |
+| `leaves()`, `returns()`           | The boat of a pull                                                                                               |
 
 `SeaPress` draws them with `Sea.metal`; one for the app, made beside the main thread (`SeaPress.make {}`). Where there is no graphics chip (`canDraw`), `SeaState.draw` draws the same flat. Glass over a sea has real water to bend, so a sea lies under it and never beside it.
 

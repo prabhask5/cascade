@@ -107,6 +107,34 @@ import Testing
   }
 }
 
+extension SoundTests {
+  @Test func whoGoesOnHereWhileTheOtherWasFurtherKeepsTheirPlace() {
+    let player = Player()
+    player.device = "iPhone"
+    var row = Listen(number: 7, second: 600, at: Moment(ms: 1000), device: "iPhone")
+    var bases: [Double] = []
+    player.hooks.listen = { _ in row }
+    player.hooks.keeps = { _, _, _, base in
+      bases.append(base.ms)
+      return base
+    }
+    player.load(Episode(number: 7, title: "Seven", minutes: 60))
+    player.hears(upTo: 605)
+    row = Listen(number: 7, second: 3000, furthest: 3000, at: Moment(ms: 2000), device: "iPad")
+    player.looksAgain()
+    // At first it is asked, and the iPad's place is not touched.
+    #expect(player.ask?.there == 3000 && player.second == 605)
+    player.hears(upTo: 620)
+    #expect(bases.last == 1000)
+    // A minute further it is meant, and a pause does not take it away.
+    player.hears(upTo: 1200)
+    #expect(bases.last == 2000 && player.ask == nil)
+    player.falls()
+    player.looksAgain()
+    #expect(player.second == 1200)
+  }
+}
+
 @MainActor @Suite struct QuestionTests {
   @Test func aLockShutsWhatWasAsked() async {
     let desk = await Staged("locked").desk

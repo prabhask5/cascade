@@ -102,7 +102,10 @@ struct Root: View {
     .preferredColorScheme(look)
     .onChange(of: system, initial: true) { if look == nil { desk.systemIsDark = system == .dark } }
     // (what stands outside the app, in widgets and in Spotlight, goes at once when it is locked)
-    .onChange(of: desk.lock.isOn) { desk.tellWidgets() }
+    .onChange(of: desk.lock.isOn) {
+      desk.tellWidgets()
+      desk.player.tellsAgain()
+    }
     .onChange(of: desk.lock.isLocked) { _, locked in if locked { Veil.shutsAll(desk) } }
     .onChange(of: phase, initial: true) { _, now in moved(now) }
     .fullScreenCover(item: $desk.choosing) { what in
@@ -264,10 +267,8 @@ struct Root: View {
       desk.lock.comesBack()
       desk.store.sight(true)
       Task {
-        await desk.store.rereadAccount()
-        if desk.store.account != nil, desk.before == .connect, !desk.lock.isLocked {
-          desk.connected()
-        }
+        // (only where the keychain had no answer before: who is changing the address stays where they are)
+        if await desk.store.rereadAccount(), !desk.lock.isLocked { desk.connected() }
       }
       Task {
         await Updates.shared.check()

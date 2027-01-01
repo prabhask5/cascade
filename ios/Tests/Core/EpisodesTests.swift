@@ -157,6 +157,22 @@ import Wire
     #expect(phone.store.clearHeard() == [513])
   }
 
+  @Test func thoseThatBeginTogetherShareTheRoom() async throws {
+    let world = World.invented()
+    let phone = try await Phone(world).connected()
+    phone.store.episodes.get(550)
+    #expect(await eventually { phone.store.episodes.here == [550] })
+    let size = try #require(phone.store.episodes.all[550]?.size)
+    phone.room.set(100_000_000 + size + size / 2)
+    for number in [513, 355, 487] { phone.store.episodes.get(number) }
+    #expect(
+      await eventually {
+        [513, 355, 487].allSatisfy {
+          [.here, .failed].contains(phone.store.episodes.all[$0]?.step ?? .wanted)
+        }
+      })
+    #expect(phone.store.episodes.here.count == 2)
+  }
   @Test func oneThatIsFetchedToBeHeardAgainStaysItsDay() async throws {
     let world = World.invented()
     let phone = try await Phone(world).connected()
