@@ -48,6 +48,8 @@ nonisolated struct Boat: Sendable {
   var vy = 0.0, angle = 0.0, va = 0.0, xv = 0.0, goal: Double?, held = false, stiff = 92.0,
     drag = 9.5
   var fold = 1.0, width = 0.0, height = 0.0, yaw = -0.25, flat = false, bare = false, hidden = false
+  /// How near it is to the eye. Nil: on its sheet.
+  var near: Double?
   init(x: Double, size: Double, on: Int = 1, goal: Double? = nil) {
     self.x = x
     self.size = size
@@ -60,16 +62,17 @@ nonisolated struct Sea: Sendable {
   static let n = 72
   let w: Double, h: Double
   var waters: [Water], boats: [Boat], t = 3.1, tilt = (0.0, 0.0), lean = (0.0, 0.0)
-  /// What a scene adds to a sheet's height (the falls, the swell of the opening).
-  var shape: @Sendable (_ sheet: Int, _ x: Double) -> Double = { _, _ in 0 }
-  private var heights: [[Double]], speeds: [[Double]]
+  /// The great wave of the opening: where its crest is, how wide and how high.
+  var swell = (at: 0.0, wide: 1.0, high: 0.0)
+  /// What splashes add, row after row, 72 for each sheet.
+  private var heights: [Double], speeds: [Double]
 
   init(w: Double, h: Double, waters: [Water], boats: [Boat] = []) {
     self.w = w
     self.h = h
     self.waters = waters
     self.boats = boats
-    heights = waters.map { _ in [Double](repeating: 0, count: Self.n) }
+    heights = [Double](repeating: 0, count: Self.n * waters.count)
     speeds = heights
   }
   func x(of j: Int) -> Double { -w * 0.35 + Double(j) / Double(Self.n - 1) * w * 1.7 }
@@ -82,6 +85,11 @@ nonisolated struct Sea: Sendable {
     }
     return out
   }
+  private func swollen(_ x: Double) -> Double {
+    guard swell.high != 0 else { return 0 }
+    let d = (x - swell.at) / swell.wide
+    return exp(-d * d) * swell.high
+  }
   func ambient(_ i: Int, _ x: Double) -> Double {
     let q = waters[i]
     let k = x / q.p * 2 * .pi
@@ -92,20 +100,20 @@ nonisolated struct Sea: Sendable {
   func level(_ i: Int, _ x: Double) -> Double {
     let u = clamp((x + w * 0.35) / (w * 1.7)) * Double(Self.n - 1)
     let j = min(Self.n - 2, Int(u))
-    return waters[i].y + ambient(i, x) + shape(i, x) + fallen(i, x)
-      + mix(heights[i][j], heights[i][j + 1], u - Double(j))
+    return waters[i].y + ambient(i, x) + swollen(x) + fallen(i, x)
+      + mix(heights[i * Self.n + j], heights[i * Self.n + j + 1], u - Double(j))
   }
   /// The height of a sheet at one of its 72 points.
   func height(_ i: Int, _ j: Int) -> Double {
     let x = x(of: j)
-    return waters[i].y + ambient(i, x) + shape(i, x) + fallen(i, x) + heights[i][j]
+    return waters[i].y + ambient(i, x) + swollen(x) + fallen(i, x) + heights[i * Self.n + j]
   }
   mutating func splash(_ x: Double, _ p: Double = 9, sheet: Int? = nil, wide r: Double = 2.4) {
     let c = (x + w * 0.35) / (w * 1.7) * Double(Self.n - 1)
     for k in waters.indices where sheet == nil || sheet == k {
       for j in 0..<Self.n {
         let d = (Double(j) - c) / r
-        speeds[k][j] -= p * 18 * exp(-d * d)
+        speeds[k * Self.n + j] -= p * 18 * exp(-d * d)
       }
     }
   }
@@ -117,16 +125,23 @@ nonisolated struct Sea: Sendable {
     let n = max(1, Int((dt / 0.009).rounded(.up)))
     let h = dt / Double(n)
     let last = Self.n - 1
-    for _ in 0..<n {
-      for i in waters.indices {
-        for j in 0...last {
-          let l = heights[i][max(0, j - 1)]
-          let r = heights[i][min(last, j + 1)]
-          let now = heights[i][j]
-          let goal = tilt.0 * (Double(j) / Double(last) - 0.5) * -46 * (0.5 + Double(i) * 0.18)
-          speeds[i][j] += ((l + r - 2 * now) * 620 - (now - goal) * 26 - speeds[i][j] * 2.1) * h
+    let (sheets, lean) = (waters.count, tilt.0)
+    heights.withUnsafeMutableBufferPointer { heights in
+      speeds.withUnsafeMutableBufferPointer { speeds in
+        for _ in 0..<n {
+          for i in 0..<sheets {
+            let row = i * Self.n
+            for j in 0...last {
+              let l = heights[row + max(0, j - 1)]
+              let r = heights[row + min(last, j + 1)]
+              let now = heights[row + j]
+              let goal = lean * (Double(j) / Double(last) - 0.5) * -46 * (0.5 + Double(i) * 0.18)
+              speeds[row + j] +=
+                ((l + r - 2 * now) * 620 - (now - goal) * 26 - speeds[row + j] * 2.1) * h
+            }
+            for j in 0...last { heights[row + j] += speeds[row + j] * h }
+          }
         }
-        for j in 0...last { heights[i][j] += speeds[i][j] * h }
       }
     }
     for q in boats.indices where !boats[q].held {
@@ -161,61 +176,77 @@ nonisolated struct Sea: Sendable {
 // MARK: One sheet of paper: fold 0 is a flat card, 1 a boat
 nonisolated enum PaperFold {
   struct Corner: Sendable { var at: V3, across: Double, along: Double, printed: Bool, sail: Bool }
-  typealias K = (String, Double, Double)
-  static let half: [[K]] = [
+  private typealias K = (String, Double, Double)
+  private static let half: [[K]] = [
     [("T", 0, 0), ("TL", -1, 0), ("M", 0, 0.9)], [("T", 0, 0), ("M", 0, 0.9), ("TR", 1, 0)],
     [("A", -1, 0), ("K1", -1, 1), ("F", 0, 0.9)], [("K1", -1, 1), ("K2", 1, 1), ("F", 0, 0.9)],
     [("K2", 1, 1), ("B", 1, 0), ("F", 0, 0.9)],
   ]
-  static let hat: [String: (Double, Double)] = [
+  private static let hat: [String: (Double, Double)] = [
     "T": (0, 0.66), "TL": (-0.44, 0.1), "TR": (0.44, 0.1), "M": (0, -0.06), "A": (-0.92, 0.02),
     "B": (0.92, 0.02), "K1": (-0.7, -0.44), "K2": (0.7, -0.44), "F": (0, -0.06),
   ]
-  static let ship: [String: V3] = [
+  private static let ship: [String: V3] = [
     "T": V3(0, 0.86, 0), "TL": V3(-0.5, 0.02, 0.02), "TR": V3(0.5, 0.02, 0.02),
     "M": V3(0, -0.03, 0.2), "A": V3(-1, 0.14, 0), "B": V3(1, 0.14, 0), "K1": V3(-0.58, -0.5, 0.05),
     "K2": V3(0.58, -0.5, 0.05), "F": V3(0, -0.03, 0.3),
   ]
 
+  /// One corner of one half: across and from the fold on the card, then in the hat and in the boat.
+  private struct Point: Sendable {
+    let across, along: Double, hat: (Double, Double), ship: V3, isTop, isSail: Bool
+  }
+  private static let points: [Point] = half.enumerated().flatMap { i, triangle in
+    triangle.compactMap { k, across, along in
+      guard let q = hat[k], let b = ship[k] else { return nil }
+      return Point(
+        across: across, along: along, hat: q, ship: b, isTop: k.hasPrefix("T"), isSail: i < 2)
+    }
+  }
+
   /// 30 corners, ten triangles. `s` is half the boat's length; `w`, `h` the card's size.
   static func corners(
     fold f: Double, s: Double, w: Double, h: Double, turn: Double, pitch: Double, yaw: Double
   ) -> [Corner] {
+    var out: [Corner] = []
+    out.reserveCapacity(30)
+    corners(into: &out, fold: f, s: s, w: w, h: h, turn: turn, pitch: pitch, yaw: yaw)
+    return out
+  }
+  /// The same into a room that is there already: nothing is allocated.
+  static func corners(
+    into out: inout [Corner], fold f: Double, s: Double, w: Double, h: Double, turn: Double,
+    pitch: Double, yaw: Double
+  ) {
     let down = eio(seg(f, 0, 0.34))
     let crease = eio(seg(f, 0.28, 0.58))
     let open = back(seg(f, 0.55, 1), 1.1)
-    var out: [Corner] = []
-    out.reserveCapacity(30)
-    for side in [-1.0, 1.0] {
-      for (i, triangle) in half.enumerated() {
-        for (k, sx, sv) in triangle {
-          let a = side > 0 ? Double.pi * down : 0
-          let y0 = sv * h / 2
-          let p =
-            side > 0
-            ? V3(sx * w / 2, y0 * cos(a), y0 * sin(a) + down * 1.2) : V3(sx * w / 2, -y0, -0.6)
-          let q = hat[k]!
-          let b = ship[k]!
-          let asHat = V3(q.0 * s, q.1 * s, side * (k.hasPrefix("T") ? 1.4 : 2.4))
-          let asShip = V3(b.x * s, b.y * s, b.z * side * s)
-          func to(_ v: Double, _ q: Double, _ g: Double) -> Double {
-            mix(mix(v, q, crease), g, open)
-          }
-          var x = to(p.x, asHat.x, asShip.x)
-          var y = to(p.y, asHat.y, asShip.y)
-          var z = to(p.z, asHat.z, asShip.z)
-          (x, z) = (x * cos(yaw) + z * sin(yaw), -x * sin(yaw) + z * cos(yaw))
-          (y, z) = (y * cos(pitch) - z * sin(pitch), y * sin(pitch) + z * cos(pitch))
-          out.append(
-            Corner(
-              at: V3(x * cos(turn) - y * sin(turn), x * sin(turn) + y * cos(turn), z),
-              across: (sx + 1) / 2,
-              along: side > 0 ? 0.5 - sv * 0.5 : 0.5 + sv * 0.5, printed: side < 0 || down < 0.5,
-              sail: i < 2))
-        }
+    let (ct, st, cp, sp) = (cos(turn), sin(turn), cos(pitch), sin(pitch))
+    let (cy, sy) = (cos(yaw), sin(yaw))
+    func to(_ v: Double, _ q: Double, _ g: Double) -> Double { mix(mix(v, q, crease), g, open) }
+    out.removeAll(keepingCapacity: true)
+    for front in 0..<2 {
+      let side = front == 0 ? -1.0 : 1.0
+      let a = front == 1 ? Double.pi * down : 0
+      let (ca, sa) = (cos(a), sin(a))
+      for point in points {
+        let y0 = point.along * h / 2
+        let flat =
+          front == 1
+          ? V3(point.across * w / 2, y0 * ca, y0 * sa + down * 1.2)
+          : V3(point.across * w / 2, -y0, -0.6)
+        var x = to(flat.x, point.hat.0 * s, point.ship.x * s)
+        var y = to(flat.y, point.hat.1 * s, point.ship.y * s)
+        var z = to(flat.z, side * (point.isTop ? 1.4 : 2.4), point.ship.z * side * s)
+        (x, z) = (x * cy + z * sy, -x * sy + z * cy)
+        (y, z) = (y * cp - z * sp, y * sp + z * cp)
+        out.append(
+          Corner(
+            at: V3(x * ct - y * st, x * st + y * ct, z), across: (point.across + 1) / 2,
+            along: front == 1 ? 0.5 - point.along * 0.5 : 0.5 + point.along * 0.5,
+            printed: front == 0 || down < 0.5, sail: point.isSail))
       }
     }
-    return out
   }
   /// How far the card's colour has become the boat's.
   static func colour(_ f: Double) -> Double { eio(seg(f, 0.5, 0.92)) }
@@ -272,6 +303,8 @@ nonisolated struct OpeningFilm: Sendable {
   /// Where the boat comes down: x, y from the bottom, half its length.
   var land: V3
   init(land: V3) { self.land = land }
+  /// How near the boat is on the third of the five sheets.
+  private static let place = -29.0
   /// From here on the page is seen behind the water.
   static let over = 1405.0
   private var from: (V3, Double)?
@@ -291,16 +324,15 @@ nonisolated struct OpeningFilm: Sendable {
       let rise = back(seg(ms, 60 + d * 75, 620 + d * 75), 1.2)
       let up = ei(seg(ms, 880 + k * 24, 1400 - d * 4))
       let drain = eio(seg(ms, 1405 + k * 62, 2200 + k * 40))
+      // (the far ones stand lower, or they would look over the foot of the screen)
+      let under = -70 - max(0, 2 - d) * 36
       sea.waters[i].y = mix(
-        mix(mix(-60, h * base[i], rise), h * (1.12 - d * 0.01), up), -70, hole ? drain : 0)
+        mix(mix(under + 10, h * base[i], rise), h * (1.12 - d * 0.01), up), under,
+        hole ? drain : 0)
       sea.waters[i].a = (12 - d * 0.6) * (1 + 1.2 * swell)
     }
     let c = mix(-0.5, 1.3, seg(ms, 760, 1400)) * w
-    sea.shape = { _, x in
-      if hole { return 0 }
-      let d = (x - c) / (w * 0.38)
-      return exp(-d * d) * h * 0.12 * swell
-    }
+    sea.swell = (c, w * 0.38, hole ? 0 : h * 0.12 * swell)
     let x = mix(-120, w * 0.44, eo(seg(ms, 260, 1080))) + eio(seg(ms, 1200, 1900)) * w * 0.1
     let lp = seg(ms, 1990, 2440)
     var b = sea.boats[0]
@@ -308,6 +340,7 @@ nonisolated struct OpeningFilm: Sendable {
       from = nil
       b.held = false
       b.bare = false
+      b.near = nil
       b.on = 2
       b.xv = (x - b.x) * 22
       b.x = x
@@ -321,6 +354,8 @@ nonisolated struct OpeningFilm: Sendable {
       let s = from ?? (V3(b.x, b.y, b.size), b.angle)
       from = s
       let e = eio(lp)
+      // (from its sheet out to the glass of the screen: there a point is a point)
+      b.near = mix(Self.place, 0, e)
       b.x = mix(s.0.x, land.x, e)
       // (it falls with the water until then: that is caught within 80 ms, and not from one frame to the next)
       let caught = fell * 32 * (1 - exp(-(ms - (was?.ms ?? 1990)) / 32)) * (1 - e)

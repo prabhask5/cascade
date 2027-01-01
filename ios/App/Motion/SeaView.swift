@@ -7,6 +7,8 @@ nonisolated enum SeaScene: Hashable, Sendable {
   case saved, finished, seen, list, here, sources, archive, nothing
   /// A boat that goes by in a strip of water.
   case passing
+  /// The opening; `Film` moves it.
+  case film
 }
 
 /// What a page tells its sea.
@@ -67,6 +69,7 @@ struct SeaView: View {
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.colorScheme) private var scheme
   @Environment(\.scenePhase) private var phase
+  @Environment(\.isSeen) private var isSeen
   init(_ scene: SeaScene, model: SeaModel? = nil) {
     self.scene = scene
     self.model = model
@@ -74,10 +77,10 @@ struct SeaView: View {
   var body: some View {
     let rests = still || Motion.isStill
     Group {
-      if SeaPress.shared != nil {
+      if SeaPress.canDraw {
         SeaLayer(
           scene: scene, model: model, isNight: scheme == .dark, rests: rests,
-          isAway: phase == .background)
+          isAway: phase == .background || !isSeen)
       } else {
         flat
       }
@@ -86,7 +89,8 @@ struct SeaView: View {
   }
   /// Where there is no graphics chip: the same sea without depth and light.
   private var flat: some View {
-    TimelineView(.animation(paused: still || Motion.isStill || phase == .background)) { clock in
+    TimelineView(.animation(paused: still || Motion.isStill || phase == .background || !isSeen)) {
+      clock in
       Canvas { pen, size in
         drawn.step(scene, size, clock.date, model, moves: !still && !Motion.isStill)
         drawn.draw(pen, size, night: scheme == .dark, model)
@@ -102,7 +106,7 @@ struct SeaView: View {
   private var last: Date?
   private(set) var parts = SeaParts()
   private var fell = 0
-  private var flash = 0.0
+  private var fishIsOut = false
 
   func step(_ scene: SeaScene, _ size: CGSize, _ now: Date, _ model: SeaModel?, moves: Bool) {
     guard size.width > 1, size.height > 1 else { return }
@@ -114,6 +118,8 @@ struct SeaView: View {
       sea?.step(0.016)
     }
     guard var now0 = sea else { return }
+    // (given away meanwhile, or every frame would copy the water)
+    sea = nil
     let dt = moves ? min(0.05, max(0, last.map { now.timeIntervalSince($0) } ?? 0)) : 0
     last = now
     if let model, let lead = now0.boats.indices.last {
@@ -145,14 +151,25 @@ struct SeaView: View {
     }
     for i in now0.boats.indices where i < parts.drift.count && parts.drift[i] != 0 {
       now0.boats[i].x += parts.drift[i] * dt
-      if now0.boats[i].x > size.width + 60 { now0.boats[i].x = -60 }
+      if now0.boats[i].x > size.width + 60 {
+        now0.boats[i].x = -60
+        now0.boats[i].y = .nan
+      }
     }
+    if scene == .list { leap(&now0) }
     if moves {
       now0.step(dt)
     } else {
       for _ in 0..<(dt == 0 && now0.t < 3.3 ? 40 : 0) { now0.step(0.03) }
     }
     sea = now0
+  }
+  /// The fish breaks the water where it comes out and where it goes in.
+  private func leap(_ sea: inout Sea) {
+    let isOut = sea.t.truncatingRemainder(dividingBy: 4) < 1.25
+    guard isOut != fishIsOut else { return }
+    fishIsOut = isOut
+    sea.splash(sea.w * 0.72 + (isOut ? 0 : 56), isOut ? 3 : 4, sheet: 1)
   }
   /// The boat goes down one fall for each step of the work.
   private func fall(_ sea: inout Sea, _ lead: Int, _ model: SeaModel, _ dt: Double) {
@@ -214,7 +231,7 @@ struct SeaView: View {
       }
       let colour = Color(hex: look.waters[min(parts.colours[i], look.waters.count - 1)])
       if sea.waters[i].glass {
-        pen.fill(water, with: .color(Color(hex: look.waters.last ?? 0).opacity(0.86)))
+        pen.fill(water, with: .color(Color(hex: look.waters[4]).opacity(0.86)))
         pen.stroke(water, with: .color(.white.opacity(0.6)), lineWidth: 1.6)
       } else {
         pen.fill(water, with: .color(colour))
@@ -272,91 +289,132 @@ nonisolated struct SeaParts {
   /// The nearest water is glass; in the player and in a storm all of it is paper.
   var hasGlass: Bool { scene != .player && scene != .storm }
 
-  /// What is cut out of paper and stands in it, in the board's places.
-  func cuts(_ t: Double, _ night: Bool, _ w: Double, _ h: Double) -> [Cut] {
-    func gulls(_ all: [(Double, Double, Double, Double)]) -> [Cut] {
-      all.map { from, y, s, speed in
+  /// What is cut out of paper and stands in it, in the board's places. Each is given to `lay`, and none is made anew.
+  func cuts(_ t: Double, _ night: Bool, _ w: Double, _ h: Double, _ lay: (Cut) -> Void) {
+    func gull(_ from: Double, _ y: Double, _ s: Double, _ speed: Double) {
+      lay(
         Cut(
-          sheets: Cut.gull(t * 6 + from),
-          x: (from + t * speed).truncatingRemainder(dividingBy: w + 80) - 40,
-          y: y + sin(t + from) * 3, scale: s, after: -1)
-      }
+          sheets: Cut.gull, x: (from + t * speed).truncatingRemainder(dividingBy: w + 80) - 40,
+          y: y + sin(t + from) * 3, scale: s, after: -1, sway: sin(t * 6 + from) * 5))
     }
-    func island(_ x: Double, _ y: Double, _ s: Double, _ day: UInt32, _ dark: UInt32) -> Cut {
-      Cut(sheets: Cut.island(night ? dark : day), x: x, y: y, scale: s, after: -1)
+    func stands(_ sheets: [Cut.Sheet], _ x: Double, _ y: Double, _ s: Double) {
+      lay(Cut(sheets: sheets, x: x, y: y, scale: s, after: -1))
     }
+    let sand = night ? Cut.sandNight : Cut.sand
+    let lighthouse = night ? Cut.lighthouseNight : Cut.lighthouse
     switch scene {
-    case .lock: return gulls([(40, h - (h < 500 ? h * 0.2 : 96), 0.6, 16)])
+    case .lock: gull(40, h - (h < 500 ? h * 0.2 : 96), 0.6, 16)
     case .connect:
-      return [
-        island(w * 0.76, h * 0.735, 1.25, 0xF5E8B2, 0x5E5232),
-        Cut(sheets: Cut.lighthouse(night), x: w * 0.76, y: h * 0.775, scale: 1.25, after: -1),
-      ]
-    case .player: return gulls([(80, h * 0.8, 0.55, 9)])
-    case .saved: return [Cut(sheets: Cut.flag(t), x: w * 0.86, y: h * 0.42, scale: 0.95, after: 0)]
+      stands(sand, w * 0.76, h * 0.735, 1.25)
+      stands(lighthouse, w * 0.76, h * 0.775, 1.25)
+    case .player: gull(80, h * 0.8, 0.55, 9)
+    case .saved:
+      lay(
+        Cut(
+          sheets: Cut.flag, x: w * 0.86, y: h * 0.42, scale: 0.95, after: 0,
+          sway: sin(t * 2.7) * 2.5))
     case .finished:
-      return [
-        island(w * 0.8, h * 0.44, 0.7, 0xF5E8B2, 0x5E5232),
-        Cut(sheets: Cut.lighthouse(night), x: w * 0.8, y: h * 0.52, scale: 0.95, after: -1),
-      ]
-    case .seen: return gulls([(20, h * 0.8, 0.6, 14), (52, h * 0.75, 0.45, 14)])
+      stands(sand, w * 0.8, h * 0.44, 0.7)
+      stands(lighthouse, w * 0.8, h * 0.52, 0.95)
+    case .seen:
+      gull(20, h * 0.8, 0.6, 14)
+      gull(52, h * 0.75, 0.45, 14)
     case .list:
       // A fish leaps every four seconds.
       let p = t.truncatingRemainder(dividingBy: 4) / 1.25
-      guard p < 1 else { return [] }
-      return [
+      guard p < 1 else { return }
+      lay(
         Cut(
-          sheets: Cut.fish(turned: mix(0.9, -0.9, p)), x: w * 0.72 + p * 56,
-          y: h * 0.32 + sin(p * .pi) * 46,
-          scale: 0.62, after: 0)
-      ]
+          sheets: Cut.fish, x: w * 0.72 + p * 56, y: h * 0.32 + sin(p * .pi) * 46, scale: 0.62,
+          after: 0, turn: mix(0.9, -0.9, p)))
     case .here:
-      return [
-        island(w * 0.76, h * 0.44, 0.85, 0xF5E8B2, 0x5E5232),
-        Cut(sheets: Cut.palm, x: w * 0.77, y: h * 0.62, scale: 1, after: -1),
-      ]
+      stands(sand, w * 0.76, h * 0.44, 0.85)
+      stands(Cut.palm, w * 0.77, h * 0.62, 1)
     case .sources:
-      return [
-        island(w * 0.45, h * 0.42, 0.45, 0xF1C4CC, 0x663E50),
-        island(w * 0.68, h * 0.42, 0.45, 0xD3C4EC, 0x4B3F70),
-        island(w * 0.9, h * 0.42, 0.45, 0xC8E1BF, 0x3A5744),
-      ]
-    case .storm:
-      let p = t.truncatingRemainder(dividingBy: 5.2)
-      guard p > 2, p < 2.5, p < 2.12 || p > 2.24 else { return [] }
-      return [Cut(sheets: Cut.bolt, x: w * 0.76, y: h * 0.72, scale: 1.5, after: -1)]
-    default: return []
+      stands(night ? Cut.roseNight : Cut.rose, w * 0.45, h * 0.42, 0.45)
+      stands(night ? Cut.lilacNight : Cut.lilac, w * 0.68, h * 0.42, 0.45)
+      stands(night ? Cut.greenNight : Cut.green, w * 0.9, h * 0.42, 0.45)
+    case .storm: if Self.strikes(t) { stands(Cut.bolt, w * 0.76, h * 0.72, 1.5) }
+    case .film:
+      gull(60, h * 0.75, 0.8, 60)
+      gull(100, h * 0.72, 0.6, 56)
+    default: return
     }
   }
+  /// Lightning, twice every five seconds.
+  static func strikes(_ t: Double) -> Bool {
+    let p = t.truncatingRemainder(dividingBy: 5.2)
+    return p > 2 && p < 2.5 && (p < 2.12 || p > 2.24)
+  }
+
+  /// The rain of the storm and the white water of the falls: slips of paper before the sheet `after`, each four
+  /// corners around its place.
+  func slips(
+    _ t: Double, _ w: Double, _ h: Double, after i: Int,
+    _ lay: (_ x: Double, _ y: Double, _ slip: Slip) -> Void
+  ) {
+    if scene == .storm, i == 3 {
+      for k in 0..<26 {
+        let p = (t * 1.15 + Double(k) * 0.381).truncatingRemainder(dividingBy: 1)
+        lay(
+          (Double(k) * 67.3).truncatingRemainder(dividingBy: w + 90) - p * 50, h * (1.1 - p * 1.2),
+          Slip(a: (0, 0), b: (1.6, 0), c: (-3, -15), d: (-4.6, -15)))
+      }
+    }
+    if scene == .falls, i == 2 {
+      for q in 0..<2 {
+        let (x, high, low) = (waters[2].steps[q].at, pool(q, h), pool(q + 1, h))
+        for k in 0..<7 {
+          let p = (t * 1.5 + Double(k) * 0.37 + Double(q) * 0.2).truncatingRemainder(dividingBy: 1)
+          lay(
+            x - 9 + Double(k) * 3 + p * 4, mix(high - 4, low + 4, p * p),
+            Slip(a: (0, 0), b: (2.2, -1), c: (2.2, -15 - p * 10), d: (0, -14 - p * 10)))
+        }
+      }
+    }
+  }
+  struct Slip { let a, b, c, d: (Double, Double) }
+  /// The drops where a fall comes down.
+  func drops(_ t: Double, _ h: Double, _ lay: (_ x: Double, _ y: Double, _ r: Double) -> Void) {
+    guard scene == .falls else { return }
+    for q in 0..<2 {
+      for k in 0..<5 {
+        let p = (t * 1.7 + Double(k) * 0.21).truncatingRemainder(dividingBy: 1)
+        lay(
+          waters[2].steps[q].at + 14 + Double(k - 2) * 7 * p, pool(q + 1, h) + sin(p * .pi) * 11,
+          2.6 * (1 - p) + 0.6)
+      }
+    }
+  }
+  private func pool(_ q: Int, _ h: Double) -> Double { h * (q == 0 ? 0.52 : q == 1 ? 0.385 : 0.25) }
 
   func look(_ night: Bool) -> Look {
     switch weather {
-    case .lilac:
-      night
-        ? Look(
-          sky: 0x202140, sun: 0xD8CC9A, waters: [0x746883, 0x626C88, 0x495A83, 0x3C4E7E, 0x35477D],
-          deep: 0x17172F)
-        : Look(
-          sky: 0xE4EAFB, sun: 0xF5E8B2, waters: [0xD3C4EC, 0xB9C8F1, 0x8FA8E6, 0x7E9AE2, 0x5E79C4],
-          deep: 0x3D3A72)
-    case .dawn:
-      night
-        ? Look(
-          sky: 0x37335A, sun: 0xD8CC9A, waters: [0x8B7447, 0x87604A, 0x7E4A4E, 0x3F6F73, 0x2F5B62],
-          deep: 0x173338)
-        : Look(
-          sky: 0xFBF0C6, sun: 0xF6D98B, waters: [0xF6D98B, 0xF3B68C, 0xE58C86, 0xA9DBDA, 0x7FC4C6],
-          deep: 0x3F7F8C)
-    case .storm:
-      night
-        ? Look(
-          sky: 0x191A33, sun: 0x3A3A5C, waters: [0x4A4569, 0x414B77, 0x344672, 0x2A3B66, 0x213058],
-          deep: 0x0D0D1E)
-        : Look(
-          sky: 0xC9CDEA, sun: 0xB8BCDD, waters: [0xA79FCB, 0x8F92C6, 0x7480B8, 0x5C6AA6, 0x48548F],
-          deep: 0x25243F)
+    case .lilac: night ? Self.lilacNight : Self.lilacDay
+    case .dawn: night ? Self.dawnNight : Self.dawnDay
+    case .storm: night ? Self.stormNight : Self.stormDay
     }
   }
+  private static let lilacDay = Look(
+    sky: 0xE4EAFB, sun: 0xF5E8B2,
+    waters: [0xD3C4EC, 0xB9C8F1, 0x8FA8E6, 0x7E9AE2, 0x5E79C4, 0x4F6AB4],
+    deep: 0x3D3A72)
+  private static let lilacNight = Look(
+    sky: 0x202140, sun: 0xD8CC9A,
+    waters: [0x746883, 0x626C88, 0x495A83, 0x3C4E7E, 0x35477D, 0x2D3D6C],
+    deep: 0x17172F)
+  private static let dawnDay = Look(
+    sky: 0xFBF0C6, sun: 0xF6D98B, waters: [0xF6D98B, 0xF3B68C, 0xE58C86, 0xA9DBDA, 0x7FC4C6],
+    deep: 0x3F7F8C)
+  private static let dawnNight = Look(
+    sky: 0x37335A, sun: 0xD8CC9A, waters: [0x8B7447, 0x87604A, 0x7E4A4E, 0x3F6F73, 0x2F5B62],
+    deep: 0x173338)
+  private static let stormDay = Look(
+    sky: 0xC9CDEA, sun: 0xB8BCDD, waters: [0xA79FCB, 0x8F92C6, 0x7480B8, 0x5C6AA6, 0x48548F],
+    deep: 0x25243F)
+  private static let stormNight = Look(
+    sky: 0x191A33, sun: 0x3A3A5C, waters: [0x4A4569, 0x414B77, 0x344672, 0x2A3B66, 0x213058],
+    deep: 0x0D0D1E)
 
   static func make(_ scene: SeaScene, _ w: Double, _ h: Double) -> SeaParts {
     var it = SeaParts()
@@ -393,7 +451,9 @@ nonisolated struct SeaParts {
       seas(
         [(0.735, 6), (0.675, 7), (0.605, 8), (0.50, 8), (0.36, 8), (0.21, 8), (0.09, 7)]
           .enumerated()
-          .map { i, q in (q.0, q.1, 300 - Double(i) * 20, 0.35 + Double(i) * 0.1, min(i, 4)) })
+          .map { i, q in
+            (q.0, q.1, 300 - Double(i) * 20, 0.35 + Double(i) * 0.1, i == 5 ? 5 : min(i, 4))
+          })
       it.sun = V3(w * 0.40, h * 0.775, 34)
       it.clouds = [Cloud(x: 330, y: h * 0.94, r: 20, speed: 0.8)]
       it.boats = [Boat(x: 70, size: 34, on: 2, goal: 70)]
@@ -434,12 +494,26 @@ nonisolated struct SeaParts {
       it.weather = .storm
       seas([
         (0.46, 11, 190, 1.8, 0), (0.36, 15, 170, 2.3, 1), (0.24, 14, 150, 2.7, 2),
-        (0.10, 12, 140, 3, 4),
+        (0.10, 12, 140, 3, 3),
       ])
       it.clouds = [
         Cloud(x: 20, y: h * 0.86, r: 40, speed: 16), Cloud(x: 240, y: h * 0.9, r: 46, speed: 12),
       ]
+      it.lampAt = (w * 0.76, h * 0.72)
+      it.lampShines = { strikes($0) ? 1.6 : 0 }
       it.boats = [Boat(x: w * 0.5, size: min(36, h * 0.2), on: 1)]
+    case .film:
+      // (`Film` says where the water is)
+      seas([
+        (0, 12, 260, 1.3, 0), (0, 12, 220, 1.6, 1), (0, 12, 190, 2, 2), (0, 11, 170, 2.4, 3),
+        (0, 10, 160, 2.6, 4),
+      ])
+      for i in it.waters.indices { it.waters[i].y = -60 }
+      it.clouds = [
+        Cloud(x: 70, y: h * 0.8, r: 26, speed: 9), Cloud(x: 290, y: h * 0.88, r: 18, speed: 7),
+      ]
+      it.boats = [Boat(x: -110, size: 62, on: 2)]
+      it.boats[0].stiff = 700
     case .pull:
       seas([(0.50, 6, 260, 0.6, 1), (0.34, 7, 200, 0.8, 2), (0.15, 6, 170, 1, 4)])
       it.sun = V3(w * 0.76, h * 0.7, 20)
@@ -476,7 +550,11 @@ nonisolated struct SeaParts {
           pen, CGPoint(x: w * 0.8, y: size.height - h * 0.44), 0.85, t, night,
           0.6 + 0.4 * sin(t * 1.4))
       }
-    case .seen, .calm:
+    case .seen:
+      seas([(0.40, 2, 260, 0.3, 1), (0.28, 2.4, 200, 0.45, 2), (0.13, 3, 170, 0.6, 4)])
+      it.sun = V3(w * 0.72, h * 0.5, 30)
+      it.boats = [Boat(x: w * 0.5, size: 22, on: 0)]
+    case .calm:
       three(0.40)
       it.sun = V3(w * 0.72, h * 0.5, 30)
       it.boats = [Boat(x: w * 0.5, size: 22, on: 0)]
@@ -509,7 +587,9 @@ nonisolated struct SeaParts {
         Cloud(x: 20, y: h * 0.62, r: 30, speed: 7), Cloud(x: 190, y: h * 0.7, r: 36, speed: 5),
         Cloud(x: 330, y: h * 0.58, r: 26, speed: 8),
       ]
+      it.colours = [0, 1, 4]
       it.boats = [Boat(x: w * 0.6, size: 22, on: 0)]
+      it.boats[0].yaw = 0.5
     }
     return it
   }

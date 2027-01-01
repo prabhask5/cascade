@@ -57,6 +57,8 @@ import UIKit
 
 extension EnvironmentValues {
   @Entry var pictures: Album?
+  /// Whether anybody can see the page one is on: what moves by itself rests where not.
+  @Entry var isSeen = true
 }
 
 /// The cut paper of a story, filling its room. Until it is there its ground is the colour of its kind.

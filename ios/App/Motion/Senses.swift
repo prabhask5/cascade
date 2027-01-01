@@ -32,7 +32,9 @@ final class Sounds {
         let room = buffer.floatChannelData?[0]
       else { continue }
       buffer.frameLength = AVAudioFrameCount(samples.count)
-      for (i, sample) in samples.enumerated() { room[i] = sample }
+      samples.withUnsafeBufferPointer { from in
+        if let first = from.baseAddress { room.update(from: first, count: from.count) }
+      }
       made[sound] = buffer
     }
     for _ in 0..<5 {

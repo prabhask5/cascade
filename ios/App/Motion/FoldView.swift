@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// A card that is done with: it folds in half, becomes a boat and sails off, in 1.5 seconds. Backwards it is Undo.
+/// A card that is done with: it folds in half, becomes a boat and sails off, in 1.5 seconds. Backwards it is Undo,
+/// which takes the card up where it is, also half way.
 /// It lies over the whole screen and is taken away when it has ended.
 struct FoldView: View {
   let picture: UIImage?
@@ -11,16 +12,23 @@ struct FoldView: View {
   let waterTop: CGFloat
   let done: @MainActor () -> Void
   @State private var began = Date()
+  @State private var start = FoldView.air ?? 1
   @State private var hasLanded = false
+  /// How far the card that is in the air has come. Nil: none is.
+  private static var air: Double?
   @Environment(\.colorScheme) private var scheme
 
   private var length: Double { backwards ? FoldAway.length / 1.75 : FoldAway.length }
 
   var body: some View {
     TimelineView(.animation) { clock in
-      let time = clock.date.timeIntervalSince(began) / length
+      let gone = clock.date.timeIntervalSince(began) / length
+      // (1 when it has ended, whichever way it goes)
+      let time = backwards ? gone + 1 - start : gone
       Canvas { pen, size in
-        draw(pen, size, at: backwards ? 1 - min(1, time) : min(1, time))
+        let at = min(1, max(0, time))
+        Self.air = at < 1 ? (backwards ? 1 - at : at) : nil
+        draw(pen, size, at: backwards ? 1 - at : at)
       }
       .onChange(of: time >= 0.62) { _, landed in
         guard landed, !backwards, !hasLanded else { return }
@@ -30,6 +38,7 @@ struct FoldView: View {
       }
       .onChange(of: time >= 1) { _, over in if over { done() } }
     }
+    .onDisappear { if began.timeIntervalSinceNow < -length { Self.air = nil } }
     .allowsHitTesting(false)
     .accessibilityHidden(true)
     .ignoresSafeArea()
@@ -99,7 +108,7 @@ struct FoldView: View {
     }
     if let landed {
       for k in 0..<9 {
-        let x = boat.x - (landed > 0 ? 0 : 0) + (Double(k) - 4) / 4 * 100 * landed
+        let x = boat.x + (Double(k) - 4) / 4 * 100 * landed
         let y = (150 + 46 * Double(k % 3)) * landed - 620 * landed * landed
         guard y > -4, landed < 0.9 else { continue }
         pen.fill(
