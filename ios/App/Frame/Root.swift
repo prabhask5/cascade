@@ -52,19 +52,25 @@ struct Root: View {
         .zIndex(5)
       }
       if desk.lock.isLocked {
-        LockPage(lock: desk.lock) { withAnimation(Move.house(560)) { desk.lock.opened() } }.zIndex(6)
+        LockPage(lock: desk.lock) { withAnimation(Move.house(560)) { desk.lock.opened() } }.zIndex(
+          6)
       }
       IslandView(island: desk.island, top: top).zIndex(7)
       if opening {
         OpeningView(
-          land: desk.lock.isLocked ? nil : desk.landing.map { CGPoint(x: $0.frame.minX + 110, y: $0.frame.midY + 8) },
+          land: desk.lock.isLocked
+            ? nil : desk.landing.map { CGPoint(x: $0.frame.minX + 110, y: $0.frame.midY + 8) },
           waits: desk.store.stage == .opening
         ) { opening = false }
         .zIndex(8)
       }
       if isCovered { Cover().zIndex(9) }
     }
-    .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { top = $0 }
+    .onGeometryChange(for: CGFloat.self) {
+      $0.safeAreaInsets.top
+    } action: {
+      top = $0
+    }
     .environment(\.pictures, album)
     .preferredColorScheme(look)
     .onChange(of: system, initial: true) { if look == nil { desk.systemIsDark = system == .dark } }
@@ -84,7 +90,9 @@ struct Root: View {
         ChoosePasscode(desk: desk, changes: true) { done in
           let isNew = desk.sheet == .choosePasscode
           desk.sheet = done && isNew && desk.lock.hasFace ? .offerFace : nil
-          if done, isNew, !desk.lock.hasFace { desk.say("The lock is on.", "It asks for your passcode.") }
+          if done, isNew, !desk.lock.hasFace {
+            desk.say("The lock is on.", "It asks for your passcode.")
+          }
           if done, !isNew { desk.say("The passcode is changed.") }
         }
       }
@@ -141,7 +149,8 @@ struct Root: View {
   @State private var size = CGSize(width: 402, height: 874)
   private var waterTop: CGFloat { size.height - 85 }
   private var smallPlayer: CGRect {
-    CGRect(x: Measure.glass, y: size.height - 95 - 62, width: size.width - 2 * Measure.glass, height: 62)
+    CGRect(
+      x: Measure.glass, y: size.height - 95 - 62, width: size.width - 2 * Measure.glass, height: 62)
   }
 
   private var tabs: some View {
@@ -158,11 +167,16 @@ struct Root: View {
     .ignoresSafeArea(.keyboard)
     .onGeometryChange(for: CGSize.self) {
       CGSize(
-        width: $0.size.width, height: $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom)
-    } action: { size = $0 }
+        width: $0.size.width,
+        height: $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom)
+    } action: {
+      size = $0
+    }
   }
   /// Side by side, and each keeps its place while the app lives.
-  private func page(_ tab: Desk.Tab, _ wide: CGFloat, @ViewBuilder _ content: () -> some View) -> some View {
+  private func page(_ tab: Desk.Tab, _ wide: CGFloat, @ViewBuilder _ content: () -> some View)
+    -> some View
+  {
     let away = CGFloat(tab.rawValue - desk.tab.rawValue)
     return content()
       .offset(x: away * wide).opacity(away == 0 ? 1 : 0.45)
@@ -236,7 +250,11 @@ private struct DayNightWave: View {
         ForEach(0..<2, id: \.self) { at in
           ZStack(alignment: .top) {
             WaveShape(length: 260, height: 26, moved: CGFloat(at) * 120)
-              .fill(toNight ? [Color(hex: 0x35355A), Color(hex: 0x17172A)][at] : [Color(hex: 0xDADCE6), Color(hex: 0xF3F4F8)][at])
+              .fill(
+                toNight
+                  ? [Color(hex: 0x35355A), Color(hex: 0x17172A)][at]
+                  : [Color(hex: 0xDADCE6), Color(hex: 0xF3F4F8)][at]
+              )
               .shadow(color: .black.opacity(0.25), radius: 12, y: -6)
           }
           .frame(height: high)
@@ -246,7 +264,9 @@ private struct DayNightWave: View {
     }
     .ignoresSafeArea().opacity(gone ? 0 : 1).accessibilityHidden(true)
     .onAppear {
-      withAnimation(.timingCurve(0.45, 0, 0.35, 1, duration: 0.56)) { up = true } completion: {
+      withAnimation(.timingCurve(0.45, 0, 0.35, 1, duration: 0.56)) {
+        up = true
+      } completion: {
         changed()
       }
     }

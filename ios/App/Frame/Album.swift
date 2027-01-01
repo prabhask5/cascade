@@ -40,7 +40,8 @@ import UIKit
     ready.setObject(image, forKey: key(picture, side), cost: cost)
     return image
   }
-  @concurrent nonisolated private static func decoded(_ file: URL, _ pixels: Int) async -> UIImage? {
+  @concurrent nonisolated private static func decoded(_ file: URL, _ pixels: Int) async -> UIImage?
+  {
     let how: [CFString: Any] = [
       kCGImageSourceCreateThumbnailFromImageAlways: true,
       kCGImageSourceCreateThumbnailWithTransform: true,
@@ -77,7 +78,8 @@ struct ArtView: View {
         colour
         if let shown {
           let scale = max(
-            room.size.width / max(1, shown.size.width), room.size.height / max(1, shown.size.height))
+            room.size.width / max(1, shown.size.width), room.size.height / max(1, shown.size.height)
+          )
           let high = shown.size.height * scale
           Image(uiImage: shown).resizable()
             .frame(width: shown.size.width * scale, height: high)

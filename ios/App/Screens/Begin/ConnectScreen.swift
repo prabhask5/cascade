@@ -17,7 +17,7 @@ struct ConnectScreen: View {
   @State private var tries = false
   @State private var goes = false
   @State private var sea = SeaModel()
-  @State private var founding: Address?
+  @State private var founding: Founded?
   @FocusState private var writes: Field?
   private enum Field { case address, token }
 
@@ -34,12 +34,18 @@ struct ConnectScreen: View {
           }
           .padding(.bottom, 14)
           label("Address")
-          PaperField("cascade.example.com", text: $address) {} after: {
+          PaperField("cascade.example.com", text: $address) {
+          } after: {
             if found != nil, addressWrong == nil {
               Glyph(.check, 22, weight: 2.6).foregroundStyle(Tone.fine).frame(width: 44, height: 44)
                 .accessibilityLabel("It is there")
             } else if address.isEmpty {
-              SmallKey("Paste") { paste { address = $0; look() } }
+              SmallKey("Paste") {
+                paste {
+                  address = $0
+                  look()
+                }
+              }
             }
           }
           .keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never)
@@ -49,8 +55,16 @@ struct ConnectScreen: View {
           .accessibilityIdentifier("address")
           Wrong(addressWrong)
           label("Token")
-          PaperField("cr_…", text: $token) {} after: {
-            if token.isEmpty { SmallKey("Paste") { paste { token = $0; connect() } } }
+          PaperField("cr_…", text: $token) {
+          } after: {
+            if token.isEmpty {
+              SmallKey("Paste") {
+                paste {
+                  token = $0
+                  connect()
+                }
+              }
+            }
           }
           .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.go)
           .focused($writes, equals: .token).onSubmit { connect() }
@@ -86,8 +100,8 @@ struct ConnectScreen: View {
       }
     }
     .onChange(of: token) { tokenWrong = nil }
-    .fullScreenCover(item: $founding) { address in
-      FoundingScreen(desk: desk, address: address) { founding = nil }
+    .fullScreenCover(item: $founding) { new in
+      FoundingScreen(desk: desk, address: new.address) { founding = nil }
     }
   }
   private func label(_ text: String) -> some View {
@@ -95,7 +109,9 @@ struct ConnectScreen: View {
   }
   private func paste(_ take: (String) -> Void) {
     Haptics.shared.play(.tap)
-    if let text = UIPasteboard.general.string { take(text.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    if let text = UIPasteboard.general.string {
+      take(text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
   }
 
   private func look() {
@@ -126,7 +142,7 @@ struct ConnectScreen: View {
     } catch {
       guard asked == address else { return false }
       if case .server(.notSetUp) = error, let there = try? Address(typed: asked) {
-        founding = there
+        founding = Founded(address: there)
         return false
       }
       addressWrong = Self.why(error)
@@ -137,7 +153,10 @@ struct ConnectScreen: View {
   }
   private func connect() {
     guard !tries else { return }
-    guard !address.isEmpty else { return tokenWrong = "First, where your Cascade is." }
+    guard !address.isEmpty else {
+      tokenWrong = "First, where your Cascade is."
+      return
+    }
     let given = token
     Task {
       if found == nil {
@@ -179,7 +198,11 @@ struct ConnectScreen: View {
     }
   }
 }
-extension Address: @retroactive Identifiable { public var id: URL { origin } }
+/// What the page of a new Cascade is opened for.
+private struct Founded: Identifiable {
+  let address: Address
+  var id: URL { address.origin }
+}
 
 /// The first copy: a boat goes down one fall for each step of the work.
 struct FirstTime: View {
@@ -205,12 +228,15 @@ struct FirstTime: View {
       SeaView(.falls, model: sea).ignoresSafeArea()
       VStack(alignment: .leading, spacing: 4) {
         Text("Cascade").font(Face.name(54, .largeTitle)).accessibilityAddTraits(.isHeader)
-        Text(says).ui(18, .semibold).contentTransition(.opacity).accessibilityIdentifier("first-step")
+        Text(says).ui(18, .semibold).contentTransition(.opacity).accessibilityIdentifier(
+          "first-step")
         if case .filling(let got, let total) = desk.store.stage, got > 0 {
           Text("\(Words.number(got)) of \(Words.number(total))").ui(15, .medium).monospacedDigit()
             .foregroundStyle(Tone.soft)
         }
-        if !desk.store.hasSignal { Text("It goes on by itself when there is signal.").ui(15, .regular) }
+        if !desk.store.hasSignal {
+          Text("It goes on by itself when there is signal.").ui(15, .regular)
+        }
       }
       .foregroundStyle(Tone.ink)
       .padding(.horizontal, 24).padding(.top, 40)
@@ -237,7 +263,9 @@ struct FirstTime: View {
   }
   private func leave() {
     guard !goes else { return }
-    withAnimation(Move.or(.spring(response: 0.751, dampingFraction: 0.956))) { goes = true } completion: {
+    withAnimation(Move.or(.spring(response: 0.751, dampingFraction: 0.956))) {
+      goes = true
+    } completion: {
       done()
     }
   }

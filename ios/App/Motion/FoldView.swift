@@ -75,11 +75,15 @@ struct FoldView: View {
               // (the picture is turned with the sheet: three corners say how)
               inside.concatenate(Self.place(all, at))
               inside.opacity = isSail ? 1 : 1 - toBoat
-              let high = min(1, picture.size.height / max(1, picture.size.width) * boat.width / max(1, boat.height))
+              let high = min(
+                1,
+                picture.size.height / max(1, picture.size.width) * boat.width / max(1, boat.height))
               inside.draw(
                 Image(uiImage: picture).resizable(), in: CGRect(x: 0, y: 0, width: 1, height: high))
             }
-            pen.fill(path, with: .color((isSail ? sail : hull).opacity(toBoat * (isSail && printed ? 0.45 : 1))))
+            pen.fill(
+              path,
+              with: .color((isSail ? sail : hull).opacity(toBoat * (isSail && printed ? 0.45 : 1))))
             pen.fill(
               path,
               with: .color(

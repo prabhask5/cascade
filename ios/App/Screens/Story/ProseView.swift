@@ -42,7 +42,9 @@ struct Letters: Equatable {
     return Font(UIFont(descriptor: UIFontDescriptor(name: name, matrix: lean), size: side))
   }
 
-  func words(_ line: Line, _ base: Base = .text, bold: Bool = false, formulas: [String: UIImage] = [:])
+  func words(
+    _ line: Line, _ base: Base = .text, bold: Bool = false, formulas: [String: UIImage] = [:]
+  )
     -> Text
   {
     var out = Text(verbatim: "")
@@ -92,7 +94,9 @@ extension Link {
     switch self {
     case .away(let url): url
     case .within(let name):
-      URL(string: "cascade-place:" + (name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""))
+      URL(
+        string: "cascade-place:"
+          + (name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""))
     case .footnote(let number): URL(string: "cascade-note:\(number)")
     }
   }
@@ -106,8 +110,10 @@ struct ProseView: View {
   var body: some View {
     LazyVStack(alignment: .leading, spacing: 0) {
       ForEach(blocks) { block in
-        BlockView(block: block, letters: letters, colour: colour, isFirst: block.id == blocks.first?.id)
-          .id(block.id)
+        BlockView(
+          block: block, letters: letters, colour: colour, isFirst: block.id == blocks.first?.id
+        )
+        .id(block.id)
       }
     }
   }
@@ -142,9 +148,11 @@ private struct BlockView: View {
   var body: some View {
     switch block.what {
     case .heading(let level, let line):
-      LineView(line: line, letters: letters, base: level <= 2 && !small ? .name : .small, bold: level > 2)
-        .accessibilityAddTraits(.isHeader)
-        .padding(.top, isFirst ? 0 : 22).padding(.bottom, under(8))
+      LineView(
+        line: line, letters: letters, base: level <= 2 && !small ? .name : .small, bold: level > 2
+      )
+      .accessibilityAddTraits(.isHeader)
+      .padding(.top, isFirst ? 0 : 22).padding(.bottom, under(8))
     case .paragraph(let line, let manner):
       LineView(
         line: line, letters: letters,
@@ -308,7 +316,10 @@ struct ShotView: View {
         if !Task.isCancelled { failed = true }
       }
       defer { sign.cancel() }
-      guard let got = await pictures?.image(picture, side: 360) else { return failed = true }
+      guard let got = await pictures?.image(picture, side: 360) else {
+        failed = true
+        return
+      }
       withAnimation(Motion.isStill ? nil : .easeOut(duration: 0.3)) { self.image = got }
     }
   }
@@ -341,7 +352,11 @@ private struct TableView: View {
       }
       .frame(minWidth: wide, alignment: .leading)
     }
-    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wide = $0 }
+    .onGeometryChange(for: CGFloat.self) {
+      $0.size.width
+    } action: {
+      wide = $0
+    }
     .scrollIndicators(.hidden)
     .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     .background(Tone.sheet, in: .rect(cornerRadius: 16))

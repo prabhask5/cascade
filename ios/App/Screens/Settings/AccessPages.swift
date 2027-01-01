@@ -13,7 +13,10 @@ import Wire
   init(_ name: String) { self.name = name }
 
   func look(_ store: Store, _ ask: @MainActor (Server) async throws -> [One]) async {
-    guard let server = store.server, store.hasSignal else { return failed = all == nil }
+    guard let server = store.server, store.hasSignal else {
+      failed = all == nil
+      return
+    }
     do {
       let got = try await ask(server)
       withAnimation(Move.or(.easeOut(duration: 0.2))) { all = got }
@@ -21,7 +24,12 @@ import Wire
       store.keep(length: got.count, of: name)
     } catch { failed = all == nil }
   }
-  func gone(_ id: String) { withAnimation(Move.house(450)) { all?.removeAll { $0.id == id }; going.remove(id) } }
+  func gone(_ id: String) {
+    withAnimation(Move.house(450)) {
+      all?.removeAll { $0.id == id }
+      going.remove(id)
+    }
+  }
   #if STEPS
     func pretend(_ new: [One], going: Set<String> = []) {
       all = new
@@ -38,8 +46,11 @@ private struct BlankRows: View {
     } else {
       RowGroup {
         ForEach(0..<max(1, count), id: \.self) { _ in
-          VStack(alignment: .leading, spacing: 8) { Blank(width: 130); Blank(width: 210, height: 11) }
-            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading).padding(.horizontal, 16)
+          VStack(alignment: .leading, spacing: 8) {
+            Blank(width: 130)
+            Blank(width: 210, height: 11)
+          }
+          .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading).padding(.horizontal, 16)
         }
       }
       .accessibilityElement().accessibilityLabel("On the way")
@@ -57,7 +68,9 @@ struct PasscodePage: View {
     SettingsPage("Passcode") {
       Says("It opens Cascade on the web, on every device. This phone’s lock has one of its own.")
       RowGroup {
-        RowKey("Change it", "6 to 12 digits. It asks for the one you have first.") { desk.changing = true }
+        RowKey("Change it", "6 to 12 digits. It asks for the one you have first.") {
+          desk.changing = true
+        }
       }
       Heading("Passkeys")
       if let all = list.all {
@@ -87,7 +100,8 @@ struct PasscodePage: View {
           page = .init(url: address.appending(path: "settings"))
         }
       }
-      Note("A passkey belongs to the web address, so it is made there. The passcode always works too.")
+      Note(
+        "A passkey belongs to the web address, so it is made there. The passcode always works too.")
       Note("Forgotten your passcode? Start the container once with RESET_PASSCODE=1.")
     }
     .sheet(item: $page) { SafariSheet(url: $0.url).ignoresSafeArea() }
@@ -99,7 +113,9 @@ struct PasscodePage: View {
     return "\(made), \(used)\(other ? ", for \(key.host)" : "")"
   }
   private func remove(_ key: Passkey) {
-    desk.ask("Remove this passkey?", "It no longer opens Cascade. Your passcode does.", verb: "Remove it") {
+    desk.ask(
+      "Remove this passkey?", "It no longer opens Cascade. Your passcode does.", verb: "Remove it"
+    ) {
       desk.question = nil
       let done = await desk.withPasscode { code in
         guard let server = store.server else { throw Trouble.signedOut }
@@ -138,8 +154,10 @@ struct ChangeWebPasscode: View {
         }
         .padding(.horizontal, Measure.margin)
         Spacer()
-        Text("Your Cascade’s passcode").font(Face.name(24, .title2)).accessibilityAddTraits(.isHeader)
-        Text(step == .new ? "A new one. Six digits, or more" : "Once more").ui(15, .regular).padding(.top, 4)
+        Text("Your Cascade’s passcode").font(Face.name(24, .title2)).accessibilityAddTraits(
+          .isHeader)
+        Text(step == .new ? "A new one. Six digits, or more" : "Once more").ui(15, .regular)
+          .padding(.top, 4)
         Dots(filled: code.count, of: of, shaken: shaken).padding(.top, 22)
         Text(said.isEmpty ? " " : said).ui(15, .semibold).frame(minHeight: 44)
         Keypad(special: step == .new && long < 12 ? .word("Longer") : .none) {
@@ -149,7 +167,11 @@ struct ChangeWebPasscode: View {
         } delete: {
           _ = code.popLast()
         }
-        .typesDigits { type($0) } delete: { _ = code.popLast() }
+        .typesDigits {
+          type($0)
+        } delete: {
+          _ = code.popLast()
+        }
       }
       .foregroundStyle(.white).padding(.bottom, 24)
       FromBelow(desk: desk)
@@ -204,7 +226,8 @@ struct DevicesPage: View {
           ForEach(all) { device in
             let going = list.going.contains(device.id)
             Row(
-              device.name, device.seenAt.date.map { "Last seen \(Words.ago($0))" } ?? "Not seen yet",
+              device.name,
+              device.seenAt.date.map { "Last seen \(Words.ago($0))" } ?? "Not seen yet",
               struck: going
             ) { SmallKey("Sign out", waits: going) { signOut(device) } }
           }
@@ -214,11 +237,14 @@ struct DevicesPage: View {
       }
       Key("Sign out everywhere") {
         desk.ask(
-          "Sign out everywhere?", "Every browser is signed out. This phone stays: tokens go on working.",
+          "Sign out everywhere?",
+          "Every browser is signed out. This phone stays: tokens go on working.",
           verb: "Sign out"
         ) {
           desk.question = nil
-          let done = await desk.withPasscode("Your server can’t be reached. Nothing was signed out.") { code in
+          let done = await desk.withPasscode(
+            "Your server can’t be reached. Nothing was signed out."
+          ) { code in
             guard let server = store.server else { throw Trouble.signedOut }
             try await server.signOutEverywhere(passcode: code)
           }
@@ -239,7 +265,8 @@ struct DevicesPage: View {
   private func signOut(_ device: Device) {
     desk.ask("Sign out \(device.name)?", "It asks for the passcode again.", verb: "Sign out") {
       desk.question = nil
-      let done = await desk.withPasscode("Your server can’t be reached. Nothing was signed out.") { code in
+      let done = await desk.withPasscode("Your server can’t be reached. Nothing was signed out.") {
+        code in
         guard let server = store.server else { throw Trouble.signedOut }
         list.going.insert(device.id)
         defer { list.going.remove(device.id) }
@@ -255,7 +282,8 @@ struct DevicesPage: View {
     let waiting = store.waiting
     let lost =
       waiting == 0
-      ? "" : waiting == 1
+      ? ""
+      : waiting == 1
         ? " One thing has not been sent yet, and would be lost."
         : " \(Words.count(waiting)) things have not been sent yet, and would be lost."
     desk.ask(
@@ -264,7 +292,8 @@ struct DevicesPage: View {
     ) {
       desk.question = nil
       guard store.hasSignal, !store.isSignedOut else { return forget() }
-      let done = await desk.withPasscode("Your server can’t be reached. Nothing was signed out.") { code in
+      let done = await desk.withPasscode("Your server can’t be reached. Nothing was signed out.") {
+        code in
         try await store.disconnect(passcode: code)
       }
       if done { desk.left() }
@@ -294,11 +323,13 @@ struct TokensPage: View {
   private var store: Store { desk.store }
   var body: some View {
     SettingsPage("API tokens") {
-      Says("For an app, a Shortcut or a script. Whoever has one can read and change everything here.")
+      Says(
+        "For an app, a Shortcut or a script. Whoever has one can read and change everything here.")
       if let made, let token = made.token {
         VStack(alignment: .leading, spacing: 0) {
           Text("For \(made.name)").ui(16.5, .bold)
-          Text("The token is shown only now.").ui(14, .regular).foregroundStyle(Tone.soft).padding(.bottom, 12)
+          Text("The token is shown only now.").ui(14, .regular).foregroundStyle(Tone.soft).padding(
+            .bottom, 12)
           copied("Address", store.account?.address.name ?? "")
           copied("Token", token)
         }
@@ -311,7 +342,10 @@ struct TokensPage: View {
           ForEach(all) { token in
             let going = list.going.contains(token.id)
             let used = token.usedAt?.date.map { "used \(Words.day($0))" } ?? "never used"
-            Row(token.name, "\(token.hint)…, \(used)\(token.isMine ? ". This phone" : "")", struck: going) {
+            Row(
+              token.name, "\(token.hint)…, \(used)\(token.isMine ? ". This phone" : "")",
+              struck: going
+            ) {
               SmallKey("Stop it", waits: going) { stop(token) }
             }
           }
@@ -344,7 +378,8 @@ struct TokensPage: View {
   private func make() {
     let what = name.trimmingCharacters(in: .whitespaces)
     desk.presses.press("make") {
-      let done = await desk.withPasscode("Your server can’t be reached. No token was made.") { code in
+      let done = await desk.withPasscode("Your server can’t be reached. No token was made.") {
+        code in
         guard let server = store.server else { throw Trouble.signedOut }
         made = try await server.makeToken(what, passcode: code)
       }

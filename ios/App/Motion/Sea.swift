@@ -62,15 +62,15 @@ nonisolated struct Sea: Sendable {
   var waters: [Water], boats: [Boat], t = 3.1, tilt = (0.0, 0.0), lean = (0.0, 0.0)
   /// What a scene adds to a sheet's height (the falls, the swell of the opening).
   var shape: @Sendable (_ sheet: Int, _ x: Double) -> Double = { _, _ in 0 }
-  private var H: [[Double]], V: [[Double]]
+  private var heights: [[Double]], speeds: [[Double]]
 
   init(w: Double, h: Double, waters: [Water], boats: [Boat] = []) {
     self.w = w
     self.h = h
     self.waters = waters
     self.boats = boats
-    H = waters.map { _ in [Double](repeating: 0, count: Self.n) }
-    V = H
+    heights = waters.map { _ in [Double](repeating: 0, count: Self.n) }
+    speeds = heights
   }
   func x(of j: Int) -> Double { -w * 0.35 + Double(j) / Double(Self.n - 1) * w * 1.7 }
   /// What the falls take off a sheet's height.
@@ -92,23 +92,20 @@ nonisolated struct Sea: Sendable {
   func level(_ i: Int, _ x: Double) -> Double {
     let u = clamp((x + w * 0.35) / (w * 1.7)) * Double(Self.n - 1)
     let j = min(Self.n - 2, Int(u))
-    return waters[i].y + ambient(i, x) + shape(i, x) + fallen(i, x) + mix(H[i][j], H[i][j + 1], u - Double(j))
+    return waters[i].y + ambient(i, x) + shape(i, x) + fallen(i, x)
+      + mix(heights[i][j], heights[i][j + 1], u - Double(j))
   }
-  /// The heights of all sheets, row by row, for the texture. Writes into room that is there already.
-  func heights(into out: inout [Float]) {
-    for i in waters.indices {
-      for j in 0..<Self.n {
-        let x = x(of: j)
-        out[i * Self.n + j] = Float(waters[i].y + ambient(i, x) + shape(i, x) + fallen(i, x) + H[i][j])
-      }
-    }
+  /// The height of a sheet at one of its 72 points.
+  func height(_ i: Int, _ j: Int) -> Double {
+    let x = x(of: j)
+    return waters[i].y + ambient(i, x) + shape(i, x) + fallen(i, x) + heights[i][j]
   }
   mutating func splash(_ x: Double, _ p: Double = 9, sheet: Int? = nil, wide r: Double = 2.4) {
     let c = (x + w * 0.35) / (w * 1.7) * Double(Self.n - 1)
     for k in waters.indices where sheet == nil || sheet == k {
       for j in 0..<Self.n {
         let d = (Double(j) - c) / r
-        V[k][j] -= p * 18 * exp(-d * d)
+        speeds[k][j] -= p * 18 * exp(-d * d)
       }
     }
   }
@@ -123,13 +120,13 @@ nonisolated struct Sea: Sendable {
     for _ in 0..<n {
       for i in waters.indices {
         for j in 0...last {
-          let l = H[i][max(0, j - 1)]
-          let r = H[i][min(last, j + 1)]
-          let now = H[i][j]
+          let l = heights[i][max(0, j - 1)]
+          let r = heights[i][min(last, j + 1)]
+          let now = heights[i][j]
           let goal = tilt.0 * (Double(j) / Double(last) - 0.5) * -46 * (0.5 + Double(i) * 0.18)
-          V[i][j] += ((l + r - 2 * now) * 620 - (now - goal) * 26 - V[i][j] * 2.1) * h
+          speeds[i][j] += ((l + r - 2 * now) * 620 - (now - goal) * 26 - speeds[i][j] * 2.1) * h
         }
-        for j in 0...last { H[i][j] += V[i][j] * h }
+        for j in 0...last { heights[i][j] += speeds[i][j] * h }
       }
     }
     for q in boats.indices where !boats[q].held {
@@ -140,11 +137,11 @@ nonisolated struct Sea: Sendable {
           b.xv += ((goal - b.x) * 9 - b.xv * 5.2) * m
           b.x += b.xv * m
         }
-        let L = b.size * 0.6
-        let yl = level(b.on, b.x - L)
-        let yr = level(b.on, b.x + L)
+        let reach = b.size * 0.6
+        let yl = level(b.on, b.x - reach)
+        let yr = level(b.on, b.x + reach)
         let yt = (yl + yr + level(b.on, b.x)) / 3 + b.size * 0.24
-        let at = atan2(yr - yl, 2 * L) * 0.95 + clamp(b.xv * 0.0012, -0.18, 0.18)
+        let at = atan2(yr - yl, 2 * reach) * 0.95 + clamp(b.xv * 0.0012, -0.18, 0.18)
         if b.y.isNaN {
           b.y = yt
           b.angle = at
@@ -199,14 +196,14 @@ nonisolated enum PaperFold {
             ? V3(sx * w / 2, y0 * cos(a), y0 * sin(a) + down * 1.2) : V3(sx * w / 2, -y0, -0.6)
           let q = hat[k]!
           let b = ship[k]!
-          let Q = V3(q.0 * s, q.1 * s, side * (k.hasPrefix("T") ? 1.4 : 2.4))
-          let G = V3(b.x * s, b.y * s, b.z * side * s)
+          let asHat = V3(q.0 * s, q.1 * s, side * (k.hasPrefix("T") ? 1.4 : 2.4))
+          let asShip = V3(b.x * s, b.y * s, b.z * side * s)
           func to(_ v: Double, _ q: Double, _ g: Double) -> Double {
             mix(mix(v, q, crease), g, open)
           }
-          var x = to(p.x, Q.x, G.x)
-          var y = to(p.y, Q.y, G.y)
-          var z = to(p.z, Q.z, G.z)
+          var x = to(p.x, asHat.x, asShip.x)
+          var y = to(p.y, asHat.y, asShip.y)
+          var z = to(p.z, asHat.z, asShip.z)
           (x, z) = (x * cos(yaw) + z * sin(yaw), -x * sin(yaw) + z * cos(yaw))
           (y, z) = (y * cos(pitch) - z * sin(pitch), y * sin(pitch) + z * cos(pitch))
           out.append(
@@ -253,10 +250,10 @@ nonisolated enum FoldAway {
     var y = mix(cy + lift, cy + 34, eo(seg(t, 0.3, 0.44)))
     if drop > 0 { y = mix(cy + 34, wl, drop * drop) }
     let sail = ei(seg(t, 0.64, 1))
-    let T = seg(t, 0.62, 1) * length * 0.38
+    let since = seg(t, 0.62, 1) * length * 0.38
     let landed = t > 0.62
     b.x = (drop > 0 ? hop : cx) + sail * (screen.w + 90 - hop)
-    b.y = y + (landed ? -11 * exp(-T * 7) * cos(T * 19) + sin(T * 7) * 1.6 : 0)
+    b.y = y + (landed ? -11 * exp(-since * 7) * cos(since * 19) + sin(since * 7) * 1.6 : 0)
     b.held = true
     b.flat = t < 0.42
     b.bare = t > 0.6
@@ -264,8 +261,8 @@ nonisolated enum FoldAway {
     b.on = 0
     b.angle =
       sin(seg(t, 0.3, 0.62) * .pi) * -0.16
-      + (landed ? 0.12 * exp(-T * 5) * sin(T * 16) - 0.09 * min(1, sail * 3) : 0)
-    return landed ? T : nil
+      + (landed ? 0.12 * exp(-since * 5) * sin(since * 16) - 0.09 * min(1, sail * 3) : 0)
+    return landed ? since : nil
   }
 }
 

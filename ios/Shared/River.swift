@@ -96,7 +96,8 @@ struct StillRiver: View {
   let river: River
   init(_ river: River) { self.river = river }
   /// A small one of one thing, as on Carry on.
-  init(place: Double, boat: CGFloat = 13, line: CGFloat = 8, colour: Color = Tone.sea.opacity(0.55)) {
+  init(place: Double, boat: CGFloat = 13, line: CGFloat = 8, colour: Color = Tone.sea.opacity(0.55))
+  {
     river = River(
       place: place, swing: line * 0.9, line: line, heard: line * 0.34, boat: boat,
       inset: boat + 1, colours: [colour])

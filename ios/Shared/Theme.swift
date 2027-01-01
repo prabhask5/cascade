@@ -28,7 +28,8 @@ nonisolated enum Tone {
   static let shade = Color(
     uiColor: UIColor { look in
       look.userInterfaceStyle == .dark
-        ? UIColor(white: 0, alpha: 0.4) : UIColor(red: 0.145, green: 0.141, blue: 0.247, alpha: 0.14)
+        ? UIColor(white: 0, alpha: 0.4)
+        : UIColor(red: 0.145, green: 0.141, blue: 0.247, alpha: 0.14)
     })
 
   /// The colours of the parts of an episode on its river, brighter by night than the sheets.

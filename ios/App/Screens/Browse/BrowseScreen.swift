@@ -93,9 +93,10 @@ struct BrowseScreen: View {
       page
         .background {
           Tone.ground.clipShape(
-            .rect(cornerRadius: min(36, (pull.over + pull.held) / 3)))
-            .offset(y: pull.held > 0 ? 0 : pull.over)
-            .ignoresSafeArea()
+            .rect(cornerRadius: min(36, (pull.over + pull.held) / 3))
+          )
+          .offset(y: pull.held > 0 ? 0 : pull.over)
+          .ignoresSafeArea()
         }
         .offset(y: pull.held)
       FootWaves()
@@ -114,9 +115,14 @@ struct BrowseScreen: View {
           }
           .padding(.top, 4)
           LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
-            Section { content } header: {
+            Section {
+              content
+            } header: {
               Chips(
-                [(.all, "All"), (.wiki, "Wikipedia"), (.scp, "SCP"), (.tale, "Tales"), (.feed, "Feeds")],
+                [
+                  (.all, "All"), (.wiki, "Wikipedia"), (.scp, "SCP"), (.tale, "Tales"),
+                  (.feed, "Feeds"),
+                ],
                 chosen: model.filter
               ) { new in
                 Haptics.shared.play(.tick)
@@ -131,18 +137,26 @@ struct BrowseScreen: View {
         .padding(.bottom, Measure.foot)
       }
       .scrollIndicators(.hidden)
-      .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: {
-        _, y in scrolled(y)
+      .onScrollGeometryChange(for: CGFloat.self) {
+        $0.contentOffset.y + $0.contentInsets.top
+      } action: {
+        _, y in
+        scrolled(y)
       }
       .onScrollPhaseChange { was, now in
-        if was == .interacting, now != .interacting { let go = pull.over > 104; if go { fetch() } }
+        if was == .interacting, now != .interacting {
+          let go = pull.over > 104
+          if go { fetch() }
+        }
       }
       .onChange(of: desk.bar.tops) {
         if desk.tab == .browse { withAnimation(Move.page) { to.scrollTo("top", anchor: .top) } }
       }
       .onScrollGeometryChange(for: Bool.self) {
         $0.contentSize.height - $0.visibleRect.maxY < $0.containerSize.height * 1.5
-      } action: { _, near in if near { nearTheEnd() } }
+      } action: { _, near in
+        if near { nearTheEnd() }
+      }
     }
   }
 
@@ -166,7 +180,8 @@ struct BrowseScreen: View {
       BlankTable()
     } else if !library.hasSource {
       EmptyPage(
-        .sources, "What do you like?", "Nothing is switched on yet, so there is nothing to put on the table.",
+        .sources, "What do you like?",
+        "Nothing is switched on yet, so there is nothing to put on the table.",
         "Choose"
       ) { desk.show(.sources) }
     } else if stories.isEmpty {
@@ -198,8 +213,11 @@ struct BrowseScreen: View {
         model.counts?.of(kind).map { " " + Words.number($0) } ?? ""
       }
       Chips(
-        [(Kind.scp, "Pages" + count(.scp)), (.tale, "Tales" + count(.tale)), (.group, "Groups" + count(.group))]
-          .map { (Optional($0.0), $0.1) },
+        [
+          (Kind.scp, "Pages" + count(.scp)), (.tale, "Tales" + count(.tale)),
+          (.group, "Groups" + count(.group)),
+        ]
+        .map { (Optional($0.0), $0.1) },
         chosen: model.library, small: true
       ) { new in
         Haptics.shared.play(.tick)
@@ -307,7 +325,8 @@ private struct LibraryList: View {
           EmptyPage(
             .nothing, "The list did not come",
             desk.store.hasSignal
-              ? "Your server can’t be reached." : "There is no signal. Search finds every name of it.", "Try again",
+              ? "Your server can’t be reached."
+              : "There is no signal. Search finds every name of it.", "Try again",
             waits: model.isLooking
           ) { Task { await model.more(desk.store, first: true) } }
         } else {
@@ -335,7 +354,9 @@ struct EntryCard: View {
   let desk: Desk
   @State private var spot = Spot()
   var body: some View {
-    Button { desk.openEntry(entry, from: spot.frame) } label: {
+    Button {
+      desk.openEntry(entry, from: spot.frame)
+    } label: {
       VStack(alignment: .leading, spacing: 0) {
         Text(entry.says).ui(13, .semibold, like: .footnote).opacity(0.8)
         Text(entry.title).font(Face.name(24, .title2)).padding(.top, 2)
@@ -367,7 +388,8 @@ extension Entry {
     return out
   }
   var guessedHeight: CGFloat {
-    70 + (CGFloat(title.count) / 12).rounded(.up) * 28 + (CGFloat(blurb?.count ?? 0) / 22).rounded(.up) * 20
+    70 + (CGFloat(title.count) / 12).rounded(.up) * 28 + (CGFloat(blurb?.count ?? 0) / 22).rounded(
+      .up) * 20
   }
 }
 
@@ -379,7 +401,8 @@ struct BlankTable: View {
       ForEach(0..<2, id: \.self) { side in
         VStack(spacing: 12) {
           ForEach(0..<3, id: \.self) { at in
-            Blank(height: [[210, 250, 190], [250, 190, 230]][side][at], colour: Tone.sheet, radius: 20)
+            Blank(
+              height: [[210, 250, 190], [250, 190, 230]][side][at], colour: Tone.sheet, radius: 20)
           }
         }
       }

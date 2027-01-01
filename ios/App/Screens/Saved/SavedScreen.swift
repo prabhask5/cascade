@@ -20,9 +20,14 @@ struct SavedScreen: View {
             }
             .padding(.top, 4)
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
-              Section { content } header: {
+              Section {
+                content
+              } header: {
                 Chips(
-                  [(false, "Saved \(library.savedCount)"), (true, "Finished \(library.finishedCount)")],
+                  [
+                    (false, "Saved \(library.savedCount)"),
+                    (true, "Finished \(library.finishedCount)"),
+                  ],
                   chosen: model.showsFinished
                 ) { new in
                   Haptics.shared.play(.tick)
@@ -36,8 +41,11 @@ struct SavedScreen: View {
           .padding(.horizontal, Measure.margin).padding(.bottom, Measure.foot)
         }
         .scrollIndicators(.hidden)
-        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: {
-          _, y in desk.bar.scrolled(to: y)
+        .onScrollGeometryChange(for: CGFloat.self) {
+          $0.contentOffset.y + $0.contentInsets.top
+        } action: {
+          _, y in
+          desk.bar.scrolled(to: y)
         }
         .onChange(of: desk.bar.tops) {
           if desk.tab == .saved { withAnimation(Move.page) { to.scrollTo("top", anchor: .top) } }
@@ -53,7 +61,9 @@ struct SavedScreen: View {
       BlankTable()
     } else if all.isEmpty {
       if model.showsFinished {
-        EmptyPage(.finished, "Nothing is finished yet", "What you are done with lives here and nowhere else.")
+        EmptyPage(
+          .finished, "Nothing is finished yet",
+          "What you are done with lives here and nowhere else.")
       } else {
         EmptyPage(
           .saved, "Nothing is saved yet",

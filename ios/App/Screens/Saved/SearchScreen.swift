@@ -22,7 +22,9 @@ import SwiftUI
     if Task.isCancelled { return }
     isLooking = true
     defer { isLooking = false }
-    guard let got = try? await server.catalogue(words: text, limit: 60), !Task.isCancelled else { return }
+    guard let got = try? await server.catalogue(words: text, limit: 60), !Task.isCancelled else {
+      return
+    }
     (entries, asked) = (got, text)
     found = await store.find(text, which, entries: got, asked: text)
   }
@@ -91,7 +93,8 @@ struct SearchScreen: View {
           Note(
             desk.store.hasSignal
               ? "Searches the whole SCP library and every episode, not only what is on the table."
-              : "No signal: this searches what is on this phone, and the names of the whole SCP library.")
+              : "No signal: this searches what is on this phone, and the names of the whole SCP library."
+          )
         }
         .padding(.horizontal, Measure.margin).padding(.top, 2).padding(.bottom, 40)
       }
@@ -180,7 +183,9 @@ private struct FoundRow: View {
   }
   /// It is fetched, and lies on the table.
   private func get(_ entry: Entry) {
-    guard desk.store.hasSignal else { return desk.say("Not on this phone. It opens when there is signal.") }
+    guard desk.store.hasSignal else {
+      return desk.say("Not on this phone. It opens when there is signal.")
+    }
     desk.presses.press(key) {
       do {
         let (story, _) = try await desk.store.fetch(entry.key)

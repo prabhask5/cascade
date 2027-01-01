@@ -39,7 +39,8 @@ struct StoryScreen: View {
     if let story = desk.library.stories[id] {
       page(story)
     } else {
-      EmptyPage(.nothing, "It is not here any more", "It was taken away on another device.", "Back") {
+      EmptyPage(.nothing, "It is not here any more", "It was taken away on another device.", "Back")
+      {
         desk.page.close()
       }
       .padding(Measure.margin).frame(maxHeight: .infinity).background(Tone.ground)
@@ -86,14 +87,20 @@ struct StoryScreen: View {
         .onScrollGeometryChange(for: Scrolled.self) {
           Scrolled(
             y: ($0.contentOffset.y + $0.contentInsets.top).rounded(),
-            content: $0.contentSize.height + $0.contentInsets.bottom, screen: $0.containerSize.height)
-        } action: { _, now in scrolled(now, story) }
+            content: $0.contentSize.height + $0.contentInsets.bottom,
+            screen: $0.containerSize.height)
+        } action: { _, now in
+          scrolled(now, story)
+        }
       }
-      LinearGradient(colors: [ground, ground.opacity(0)], startPoint: .init(x: 0.5, y: 0.35), endPoint: .bottom)
-        .frame(height: 118).opacity(isScrolled ? 1 : 0)
-        .animation(.easeOut(duration: 0.25), value: isScrolled).allowsHitTesting(false)
+      LinearGradient(
+        colors: [ground, ground.opacity(0)], startPoint: .init(x: 0.5, y: 0.35), endPoint: .bottom
+      )
+      .frame(height: 118).opacity(isScrolled ? 1 : 0)
+      .animation(.easeOut(duration: 0.25), value: isScrolled).allowsHitTesting(false)
       FootWaves(
-        colours: [story.kind.colour, story.kind.colour, story.kind.colour], height: 92, ground: ground,
+        colours: [story.kind.colour, story.kind.colour, story.kind.colour], height: 92,
+        ground: ground,
         rests: desk.page.q < 1)
       keys(story).modifier(Comes(q: desk.page.q, from: 0.45, to: 0.9, scale: 0.8))
       foot(story).modifier(Comes(q: desk.page.q, from: 0.45, to: 0.9, scale: 0.8))
@@ -125,7 +132,9 @@ struct StoryScreen: View {
 
   // MARK: The page
 
-  @ViewBuilder private func words(_ story: Story, _ ground: Color, _ to: ScrollViewProxy) -> some View {
+  @ViewBuilder private func words(_ story: Story, _ ground: Color, _ to: ScrollViewProxy)
+    -> some View
+  {
     VStack(alignment: .leading, spacing: 0) {
       Text("\(from(story)), \(story.minutes) min").ui(14, .semibold, like: .footnote)
         .foregroundStyle(Tone.soft)
@@ -169,7 +178,8 @@ struct StoryScreen: View {
       story.grade.map { ($0, Self.colour(ofGrade: $0)) },
       story.kind == .scp ? ("SCP page", Tone.sheet) : nil,
       series?.series.map { ($0, Tone.sheet) },
-      story.kind != .wiki && story.kind != .feed ? story.author.map { ("by \($0)", Tone.sheet) } : nil,
+      story.kind != .wiki && story.kind != .feed
+        ? story.author.map { ("by \($0)", Tone.sheet) } : nil,
     ].compactMap(\.self)
     if !all.isEmpty {
       Flow(spacing: 8) {
@@ -197,10 +207,13 @@ struct StoryScreen: View {
   @ViewBuilder private func end(_ story: Story, _ ground: Color) -> some View {
     VStack(alignment: .leading, spacing: 12) {
       if let next = series?.next {
-        Button { desk.goOn(to: next) } label: {
+        Button {
+          desk.goOn(to: next)
+        } label: {
           HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-              Text("Next in this series").ui(13, .semibold, like: .footnote).foregroundStyle(Tone.soft)
+              Text("Next in this series").ui(13, .semibold, like: .footnote).foregroundStyle(
+                Tone.soft)
               Text(next.title).font(Face.name(19)).foregroundStyle(Tone.ink)
                 .multilineTextAlignment(.leading)
             }
@@ -229,7 +242,8 @@ struct StoryScreen: View {
     switch why {
     case .notHere:
       EmptyPage(
-        .nothing, "Not on this phone yet", "It was picked on another device. It opens when there is signal.",
+        .nothing, "Not on this phone yet",
+        "It was picked on another device. It opens when there is signal.",
         story.isSaved ? nil : "Save it"
       ) { desk.keep(story, true) }
     case .notCome(let text):
@@ -257,7 +271,9 @@ struct StoryScreen: View {
             .frame(width: 44, height: 44).glassy(in: .circle)
         }
         .buttonStyle(Gives()).accessibilityLabel("Text size")
-        RoundKey(.bookmark, story.isSaved ? "Take it out of Saved" : "Save it", filled: story.isSaved) {
+        RoundKey(
+          .bookmark, story.isSaved ? "Take it out of Saved" : "Save it", filled: story.isSaved
+        ) {
           desk.keep(story, !story.isSaved)
         }
         .accessibilityIdentifier("bookmark")
@@ -267,8 +283,10 @@ struct StoryScreen: View {
   }
   private func foot(_ story: Story) -> some View {
     HStack(spacing: 10) {
-      StillRiver(place: text == nil ? story.place : place, boat: 12, line: 8, colour: Tone.ink.opacity(0.22))
-        .frame(width: 96, height: 40)
+      StillRiver(
+        place: text == nil ? story.place : place, boat: 12, line: 8, colour: Tone.ink.opacity(0.22)
+      )
+      .frame(width: 96, height: 40)
       let left = story.minutesLeft(at: story.isFinished ? 0 : place)
       Text(place > 0.03 && !story.isFinished ? "\(left) min left" : "\(story.minutes) min")
         .ui(14, .semibold, like: .footnote).monospacedDigit().lineLimit(1).fixedSize()
@@ -301,7 +319,10 @@ struct StoryScreen: View {
     }
   }
   private func hang(_ saved: Bool) {
-    guard !still, !Motion.isStill else { return ribbon = saved ? .hangs : nil }
+    guard !still, !Motion.isStill else {
+      ribbon = saved ? .hangs : nil
+      return
+    }
     ribbon = saved ? .falls : .leaves
     guard !saved else { return }
     Task {
@@ -327,7 +348,10 @@ struct StoryScreen: View {
   }
   /// Opens where one was.
   private func goThere(_ to: ScrollViewProxy) {
-    guard let text, let start = reading?.start, start > 0, !isAtPlace else { return isAtPlace = true }
+    guard let text, let start = reading?.start, start > 0, !isAtPlace else {
+      isAtPlace = true
+      return
+    }
     Task {
       // (once it is laid out, its height is known)
       try? await Task.sleep(for: .milliseconds(30))
@@ -338,7 +362,10 @@ struct StoryScreen: View {
         var sum = 0
         for block in text.blocks {
           sum += block.text.count + 40
-          if Double(sum) >= start * Double(all) { to.scrollTo(block.id, anchor: .top); break }
+          if Double(sum) >= start * Double(all) {
+            to.scrollTo(block.id, anchor: .top)
+            break
+          }
         }
       }
       try? await Task.sleep(for: .milliseconds(120))
@@ -376,15 +403,19 @@ struct StoryScreen: View {
   private func open(_ url: URL) -> OpenURLAction.Result {
     switch url.scheme {
     case "cascade-note":
-      footnote = text?.footnotes.first { "\($0.id)" == url.absoluteString.dropFirst("cascade-note:".count) }
+      footnote = text?.footnotes.first {
+        "\($0.id)" == url.absoluteString.dropFirst("cascade-note:".count)
+      }
     case "cascade-place":
-      let name = String(url.absoluteString.dropFirst("cascade-place:".count)).removingPercentEncoding ?? ""
+      let name =
+        String(url.absoluteString.dropFirst("cascade-place:".count)).removingPercentEncoding ?? ""
       if let block = text?.places[name], let all = text {
         // (to the part of the text where it is)
         let before = all.blocks.prefix { $0.id < block }.reduce(0) { $0 + $1.text.count + 40 }
         let whole = max(1, all.blocks.reduce(0) { $0 + $1.text.count + 40 })
         withAnimation(Move.page) {
-          at.scrollTo(y: Double(before) / Double(whole) * max(0, measured.content - measured.screen))
+          at.scrollTo(
+            y: Double(before) / Double(whole) * max(0, measured.content - measured.screen))
         }
       }
     case "http", "https": away = AwayLink(url: url)
@@ -450,10 +481,13 @@ struct Flow: SwiftUI.Layout {
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
     place(in: proposal.width ?? .infinity, subviews).1
   }
-  func placeSubviews(in box: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+  func placeSubviews(
+    in box: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void
+  ) {
     for (view, at) in zip(subviews, place(in: box.width, subviews).0) {
       view.place(
-        at: CGPoint(x: box.minX + at.x, y: box.minY + at.y), proposal: .init(width: box.width, height: nil))
+        at: CGPoint(x: box.minX + at.x, y: box.minY + at.y),
+        proposal: .init(width: box.width, height: nil))
     }
   }
   private func place(in width: CGFloat, _ views: Subviews) -> ([CGPoint], CGSize) {

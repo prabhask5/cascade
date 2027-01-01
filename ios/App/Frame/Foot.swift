@@ -46,7 +46,8 @@ struct FootWaves: View {
       // (slid by the system; nothing is drawn again)
       .animation(
         drifts
-          ? .easeInOut(duration: seconds).repeatForever(autoreverses: true) : .easeOut(duration: 0.6),
+          ? .easeInOut(duration: seconds).repeatForever(autoreverses: true)
+          : .easeOut(duration: 0.6),
         value: drifts)
   }
   /// The nearer, the deeper.
@@ -91,7 +92,9 @@ struct FootBar: View {
           if small {
             if hasMini { mini } else { Spacer(minLength: 0) }
           }
-          Button { desk.search(true) } label: {
+          Button {
+            desk.search(true)
+          } label: {
             Glyph(.search, 25, weight: 2).foregroundStyle(Tone.ink)
               .frame(width: small ? 58 : 64, height: small ? 58 : 64)
               .glassy(in: .circle)
@@ -188,7 +191,9 @@ struct MiniPlayer: View {
         .accessibilityLabel("\(episode.title), \(Words.clock(player.second))")
         .accessibilityHint("Opens the player")
         .accessibilityIdentifier("mini")
-        Button { player.toggle() } label: {
+        Button {
+          player.toggle()
+        } label: {
           Glyph(player.wantsToPlay ? .pause : .play, 26).foregroundStyle(Tone.ink)
             .frame(width: 44, height: 44).waits(player.waits, in: .circle)
         }
@@ -229,7 +234,9 @@ struct LiveRiver: View {
     }
   }
   var body: some View {
-    TimelineView(.animation(minimumInterval: line > 12 ? nil : 1 / 30, paused: still || Motion.isStill)) {
+    TimelineView(
+      .animation(minimumInterval: line > 12 ? nil : 1 / 30, paused: still || Motion.isStill)
+    ) {
       clock in
       let now = clock.date
       Canvas { pen, size in
@@ -281,8 +288,10 @@ struct DoneMessage: View {
     .animation(Move.house(450), value: over)
     .onChange(of: messages.shown?.text) {
       if let shown = messages.shown {
-        AccessibilityNotification.Announcement([shown.text, shown.about ?? ""].joined(separator: " "))
-          .post()
+        AccessibilityNotification.Announcement(
+          [shown.text, shown.about ?? ""].joined(separator: " ")
+        )
+        .post()
       }
     }
   }
@@ -295,7 +304,9 @@ struct DoneMessage: View {
       .fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: .infinity, alignment: .leading)
       if let button = message.button {
-        Button { messages.pressButton() } label: {
+        Button {
+          messages.pressButton()
+        } label: {
           Text(button.label).ui(15, .bold).foregroundStyle(Tone.onDeep).fixedSize()
             .padding(.horizontal, 17).frame(minHeight: 42)
             .waits(messages.isWorking)
@@ -324,7 +335,10 @@ private struct RunsOut: View {
       .scaleEffect(x: left, anchor: .leading)
       .padding(.horizontal, 22)
       .onAppear {
-        guard !Motion.isStill else { return left = 0.62 }
+        guard !Motion.isStill else {
+          left = 0.62
+          return
+        }
         let time = ContinuousClock.now.duration(to: until) / .seconds(1)
         left = min(1, max(0, time / 6))
         withAnimation(.linear(duration: max(0, time))) { left = 0 }

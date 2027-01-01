@@ -6,7 +6,11 @@ import SwiftUI
 
 extension View {
   func spot(_ spot: Spot) -> some View {
-    onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { spot.frame = $0 }
+    onGeometryChange(for: CGRect.self) {
+      $0.frame(in: .global)
+    } action: {
+      spot.frame = $0
+    }
   }
 }
 
@@ -47,7 +51,8 @@ struct Card: View {
         Pushes(
           pushed: $pushed, heldBelow: $heldBelow, isGone: $isGone, height: { spot.frame.height },
           width: { spot.frame.width }, isOn: !read && story.state != .finished
-        ) { desk.remove(story) })
+        ) { desk.remove(story) }
+      )
       .spot(spot)
       .onChange(of: story) { was, now in
         if isGone, now.state != .removed {
@@ -62,34 +67,36 @@ struct Card: View {
 
   private var front: some View {
     VStack(alignment: .leading, spacing: 0) {
-        ArtView(picture: .card(story.art), colour: story.kind.colour, position: ArtView.position(story.art))
-          .frame(height: pictureHeight)
-        VStack(alignment: .leading, spacing: 0) {
-          Text(story.label).ui(13, .semibold, like: .footnote).foregroundStyle(Tone.soft)
-            .lineLimit(size.isAccessibilitySize ? nil : 1)
-          Text(story.title).font(Face.name(19)).foregroundStyle(Tone.ink).lineSpacing(-1)
-          if !story.blurb.isEmpty {
-            Text(story.blurb).font(Face.read(15, .subheadline)).foregroundStyle(Tone.ink)
-              .lineSpacing(1).padding(.top, 5)
-          }
-          Text("\(story.minutes) min").ui(13, .medium, like: .footnote).foregroundStyle(Tone.soft)
-            .padding(.top, 5)
+      ArtView(
+        picture: .card(story.art), colour: story.kind.colour, position: ArtView.position(story.art)
+      )
+      .frame(height: pictureHeight)
+      VStack(alignment: .leading, spacing: 0) {
+        Text(story.label).ui(13, .semibold, like: .footnote).foregroundStyle(Tone.soft)
+          .lineLimit(size.isAccessibilitySize ? nil : 1)
+        Text(story.title).font(Face.name(19)).foregroundStyle(Tone.ink).lineSpacing(-1)
+        if !story.blurb.isEmpty {
+          Text(story.blurb).font(Face.read(15, .subheadline)).foregroundStyle(Tone.ink)
+            .lineSpacing(1).padding(.top, 5)
         }
-        .multilineTextAlignment(story.title.isRightToLeft ? .trailing : .leading)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: story.title.isRightToLeft ? .trailing : .leading)
-        .padding(EdgeInsets(top: 10, leading: 13, bottom: 15, trailing: 13))
+        Text("\(story.minutes) min").ui(13, .medium, like: .footnote).foregroundStyle(Tone.soft)
+          .padding(.top, 5)
       }
-      .background(Tone.sheet)
-      .overlay { if lit { Light() } }
-      .clipShape(.rect(cornerRadius: 20))
-      .overlay(alignment: .topLeading) {
-        if ribbon { Ribbon().frame(width: 18, height: 44).padding(.leading, 14).offset(y: -2) }
-      }
-      .compositingGroup()
-      .shadow(color: Color(hex: 0x141432).opacity(0.14), radius: 11, y: 8)
-      .shadow(color: Color(hex: 0x141432).opacity(0.10), radius: 1.5, y: 2)
-      .contentShape(.rect(cornerRadius: 20))
+      .multilineTextAlignment(story.title.isRightToLeft ? .trailing : .leading)
+      .fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: .infinity, alignment: story.title.isRightToLeft ? .trailing : .leading)
+      .padding(EdgeInsets(top: 10, leading: 13, bottom: 15, trailing: 13))
+    }
+    .background(Tone.sheet)
+    .overlay { if lit { Light() } }
+    .clipShape(.rect(cornerRadius: 20))
+    .overlay(alignment: .topLeading) {
+      if ribbon { Ribbon().frame(width: 18, height: 44).padding(.leading, 14).offset(y: -2) }
+    }
+    .compositingGroup()
+    .shadow(color: Color(hex: 0x141432).opacity(0.14), radius: 11, y: 8)
+    .shadow(color: Color(hex: 0x141432).opacity(0.10), radius: 1.5, y: 2)
+    .contentShape(.rect(cornerRadius: 20))
     .onTapGesture { desk.open(story.id, from: spot.frame) }
     .onLongPressGesture(minimumDuration: 0.43) {
       hold()
@@ -119,7 +126,9 @@ struct Card: View {
       .foregroundStyle(Tone.ink).padding(.horizontal, 10).frame(minHeight: 28)
       .background(Tone.pis, in: .capsule).padding(8)
     } else if story.state != .removed {
-      Button { desk.finish(story, from: spot.frame) } label: {
+      Button {
+        desk.finish(story, from: spot.frame)
+      } label: {
         Glyph(.check, 17, weight: 2.3).dynamicTypeSize(...DynamicTypeSize.xLarge)
           .foregroundStyle(Tone.ink).frame(width: 32, height: 32).glassy(in: .circle)
           .padding(7).contentShape(.rect)
@@ -215,7 +224,9 @@ private struct Pushes: ViewModifier {
           isFar = false
           let flicked = abs(speed) > 550 && abs(x) > 24 && speed.sign == x.sign
           guard abs(x) > width() * 0.35 || flicked else {
-            return withAnimation(Move.or(.spring(response: 0.351, dampingFraction: 0.475))) { pushed = .zero }
+            return withAnimation(Move.or(.spring(response: 0.351, dampingFraction: 0.475))) {
+              pushed = .zero
+            }
           }
           let way: CGFloat = x < 0 ? -1 : 1
           let fast = max(620, abs(speed))
@@ -238,7 +249,9 @@ struct SidewaysPan: UIGestureRecognizerRepresentable {
 
   final class Coordinator: NSObject, UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-      guard let pan = recognizer as? UIPanGestureRecognizer, let view = pan.view else { return false }
+      guard let pan = recognizer as? UIPanGestureRecognizer, let view = pan.view else {
+        return false
+      }
       let speed = pan.velocity(in: view)
       // (the edge of the screen is the way back's)
       return abs(speed.x) > abs(speed.y) * 1.4 && pan.location(in: view.window).x > 24
@@ -251,7 +264,9 @@ struct SidewaysPan: UIGestureRecognizerRepresentable {
     pan.delegate = context.coordinator
     return pan
   }
-  func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) { pan.isEnabled = isOn }
+  func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
+    pan.isEnabled = isOn
+  }
   func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
     let x = pan.translation(in: pan.view).x
     switch pan.state {

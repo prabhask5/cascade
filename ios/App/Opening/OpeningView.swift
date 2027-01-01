@@ -44,7 +44,11 @@ struct OpeningView: View {
   }
   private func skip() {
     guard !skipped else { return }
-    withAnimation(.easeOut(duration: 0.2)) { skipped = true } completion: { done() }
+    withAnimation(.easeOut(duration: 0.2)) {
+      skipped = true
+    } completion: {
+      done()
+    }
   }
   private func end() { if !skipped { done() } }
 }
@@ -80,7 +84,9 @@ struct OpeningView: View {
   func step(ms: Double, _ size: CGSize, _ land: CGPoint?) {
     guard size.width > 1 else { return }
     if sea == nil {
-      let (a, p, s) = ([12.0, 12, 12, 11, 10], [260.0, 220, 190, 170, 160], [1.3, 1.6, 2, 2.4, 2.6])
+      let (a, p, s) = (
+        [12.0, 12, 12, 11, 10], [260.0, 220, 190, 170, 160], [1.3, 1.6, 2, 2.4, 2.6]
+      )
       var boat = Boat(x: -110, size: 62, on: 2)
       boat.stiff = 700
       sea = Sea(
@@ -106,9 +112,12 @@ struct OpeningView: View {
     pen.scaleBy(x: zoom, y: zoom)
     pen.translateBy(x: -size.width / 2, y: -high / 2)
     if let sun {
-      pen.fill(Path(CGRect(x: -80, y: -120, width: size.width + 160, height: high + 240)), with: .color(Color(hex: look.sky)))
       pen.fill(
-        Path(ellipseIn: CGRect(x: size.width * 0.71 - 46, y: high - sun - 46, width: 92, height: 92)),
+        Path(CGRect(x: -80, y: -120, width: size.width + 160, height: high + 240)),
+        with: .color(Color(hex: look.sky)))
+      pen.fill(
+        Path(
+          ellipseIn: CGRect(x: size.width * 0.71 - 46, y: high - sun - 46, width: 92, height: 92)),
         with: .color(Color(hex: look.sun)))
     }
     for i in sea.waters.indices where sea.waters[i].y > -60 {
@@ -125,15 +134,18 @@ struct OpeningView: View {
         shade.fill(water, with: .color(Color(hex: 0x14132C).opacity(dark)))
       }
       pen.fill(water, with: .color(Color(hex: look.waters[i])))
-      pen.stroke(water, with: .color(.white.opacity(i == 4 ? 0.6 : 0.35)), lineWidth: i == 4 ? 1.6 : 1)
+      pen.stroke(
+        water, with: .color(.white.opacity(i == 4 ? 0.6 : 0.35)), lineWidth: i == 4 ? 1.6 : 1)
       if i == 4 { bubbles(pen, size, sea) }
       for boat in sea.boats where boat.on == i && !boat.hidden {
-        River.boat(in: pen, at: CGPoint(x: boat.x, y: high - boat.y), half: boat.size, lean: -boat.angle)
+        River.boat(
+          in: pen, at: CGPoint(x: boat.x, y: high - boat.y), half: boat.size, lean: -boat.angle)
       }
     }
     // (the boat in the air, when its sheet has run off already)
     for boat in sea.boats where !boat.hidden && sea.waters[boat.on].y <= -60 {
-      River.boat(in: pen, at: CGPoint(x: boat.x, y: high - boat.y), half: boat.size, lean: -boat.angle)
+      River.boat(
+        in: pen, at: CGPoint(x: boat.x, y: high - boat.y), half: boat.size, lean: -boat.angle)
     }
   }
   private func bubbles(_ pen: GraphicsContext, _ size: CGSize, _ sea: Sea) {
@@ -141,9 +153,12 @@ struct OpeningView: View {
     guard on > 0 else { return }
     for k in 0..<34 {
       let r = 2 + Double((k * 7) % 9) * 1.1
-      let p = (sea.t * (0.55 + Double(k % 5) * 0.12) + Double(k) * 0.137).truncatingRemainder(dividingBy: 1)
+      let p = (sea.t * (0.55 + Double(k % 5) * 0.12) + Double(k) * 0.137).truncatingRemainder(
+        dividingBy: 1)
       let y = p * (sea.waters[4].y + 20) - 10
-      let x = (Double(k) * 83.7).truncatingRemainder(dividingBy: size.width) + sin(sea.t * 3 + Double(k)) * 7
+      let x =
+        (Double(k) * 83.7).truncatingRemainder(dividingBy: size.width) + sin(sea.t * 3 + Double(k))
+        * 7
       guard y < sea.level(4, x) - 8 else { continue }
       pen.stroke(
         Path(ellipseIn: CGRect(x: x - r, y: size.height - y - r, width: 2 * r, height: 2 * r)),

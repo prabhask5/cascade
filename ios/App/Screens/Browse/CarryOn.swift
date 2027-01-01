@@ -29,7 +29,9 @@ struct CarryOnRow: View {
     .fixedSize(horizontal: false, vertical: true)
     .padding(.bottom, 18)
     .onChange(of: carry.episode?.number.description ?? carry.stories.first?.id) {
-      withAnimation(Move.house(450)) { at = carry.episode == nil ? carry.stories.first?.id : "episode" }
+      withAnimation(Move.house(450)) {
+        at = carry.episode == nil ? carry.stories.first?.id : "episode"
+      }
     }
   }
   private struct Wide: ViewModifier {
@@ -120,7 +122,9 @@ private struct CarryStory: View {
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      Button { hold() } label: {
+      Button {
+        hold()
+      } label: {
         Glyph(.dots).foregroundStyle(Tone.ink).frame(width: 44, height: 44)
       }
       .buttonStyle(Gives())

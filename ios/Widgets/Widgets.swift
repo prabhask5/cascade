@@ -46,11 +46,13 @@ extension Outlook.Begun {
 /// What was begun last: an episode plays at a touch of its key, a story opens at its line.
 struct GoOnWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "go-on", provider: Provider()) { entry in GoOnView(outlook: entry.outlook) }
-      .configurationDisplayName("Go on")
-      .description("What you began last, and how far it is.")
-      .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
-      .contentMarginsDisabled()
+    StaticConfiguration(kind: "go-on", provider: Provider()) { entry in
+      GoOnView(outlook: entry.outlook)
+    }
+    .configurationDisplayName("Go on")
+    .description("What you began last, and how far it is.")
+    .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
+    .contentMarginsDisabled()
   }
 }
 private struct GoOnView: View {
@@ -63,8 +65,10 @@ private struct GoOnView: View {
       ZStack {
         AccessoryWidgetBackground()
         if let first {
-          Circle().trim(from: 0, to: first.place).stroke(.white, style: .init(lineWidth: 4, lineCap: .round))
-            .rotationEffect(.degrees(-90)).padding(4)
+          Circle().trim(from: 0, to: first.place).stroke(
+            .white, style: .init(lineWidth: 4, lineCap: .round)
+          )
+          .rotationEffect(.degrees(-90)).padding(4)
         }
         SmallBoat(size: 26)
       }
@@ -75,7 +79,8 @@ private struct GoOnView: View {
       VStack(alignment: .leading, spacing: 2) {
         Text(first?.title ?? nothing).font(.headline).lineLimit(1)
         if let first {
-          StillRiver(place: first.place, boat: 8, line: 4, colour: .white.opacity(0.4)).frame(height: 22)
+          StillRiver(place: first.place, boat: 8, line: 4, colour: .white.opacity(0.4)).frame(
+            height: 22)
           Text("\(first.minutesLeft) min left").font(.caption)
         }
       }
@@ -103,13 +108,17 @@ private struct GoOnView: View {
   private func small(_ one: Outlook.Begun) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       Picture(one: one).frame(height: 62).clipped()
-        .overlay(alignment: .bottomTrailing) { if one.isEpisode { PlayKey(isOn: outlook.isPlaying).padding(8).offset(y: 24) } }
+        .overlay(alignment: .bottomTrailing) {
+          if one.isEpisode { PlayKey(isOn: outlook.isPlaying).padding(8).offset(y: 24) }
+        }
         .zIndex(1)
       VStack(alignment: .leading, spacing: 0) {
         Text(one.title).font(Face.name(16)).lineLimit(2).foregroundStyle(Tone.ink)
         Spacer(minLength: 0)
-        StillRiver(place: one.place, boat: 10, line: 6, colour: Tone.ink.opacity(0.2)).frame(height: 26)
-        Text("\(one.minutesLeft) min left").font(.system(size: 12, weight: .semibold)).foregroundStyle(Tone.soft)
+        StillRiver(place: one.place, boat: 10, line: 6, colour: Tone.ink.opacity(0.2)).frame(
+          height: 26)
+        Text("\(one.minutesLeft) min left").font(.system(size: 12, weight: .semibold))
+          .foregroundStyle(Tone.soft)
       }
       .padding(EdgeInsets(top: 10, leading: 14, bottom: 12, trailing: 14))
       .padding(.trailing, one.isEpisode ? 20 : 0)
@@ -192,7 +201,9 @@ struct RideWidget: Widget {
       .foregroundStyle(Tone.ink).padding(16)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       .background(alignment: .bottom) { WidgetSea() }
-      .background(alignment: .bottomTrailing) { SmallBoat(size: 42).padding(.trailing, 22).padding(.bottom, 28) }
+      .background(alignment: .bottomTrailing) {
+        SmallBoat(size: 42).padding(.trailing, 22).padding(.bottom, 28)
+      }
       .widgetURL(URL(string: "cascade://here"))
       .containerBackground(Tone.ground, for: .widget)
     }
@@ -221,8 +232,10 @@ struct PlayingWidget: Widget {
       } minimal: {
         ZStack {
           Circle().stroke(.white.opacity(0.22), lineWidth: 2.5)
-          Circle().trim(from: 0, to: state.place).stroke(Color(hex: 0xF5E8B2), style: .init(lineWidth: 2.5, lineCap: .round))
-            .rotationEffect(.degrees(-90))
+          Circle().trim(from: 0, to: state.place).stroke(
+            Color(hex: 0xF5E8B2), style: .init(lineWidth: 2.5, lineCap: .round)
+          )
+          .rotationEffect(.degrees(-90))
           SmallBoat(size: 12)
         }
       }
@@ -239,13 +252,16 @@ private struct PlayingFace: View {
         SmallBoat(size: 30)
         VStack(alignment: .leading, spacing: 0) {
           Text(state.title).font(Face.name(16)).lineLimit(1)
-          if let part = state.part { Text(part).font(.system(size: 13, weight: .medium)).opacity(0.75).lineLimit(1) }
+          if let part = state.part {
+            Text(part).font(.system(size: 13, weight: .medium)).opacity(0.75).lineLimit(1)
+          }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
       }
       StillRiver(
         River(
-          parts: state.parts.isEmpty ? [1] : state.parts, place: state.place, swing: 7, line: 9, heard: 3,
+          parts: state.parts.isEmpty ? [1] : state.parts, place: state.place, swing: 7, line: 9,
+          heard: 3,
           boat: 12, inset: 12, ink: .white)
       )
       .frame(height: 36)
@@ -254,9 +270,11 @@ private struct PlayingFace: View {
         Spacer()
         key("gobackward.15", "Back 15 seconds", Skip(-15))
         Button(intent: GoOn()) {
-          GlyphShape(sign: state.isPlaying ? .pause : .play, filled: true).fill(Color(hex: 0x25243F))
-            .frame(width: 20, height: 20).frame(width: 42, height: 42)
-            .background(Color(hex: 0xF5E8B2), in: .circle)
+          GlyphShape(sign: state.isPlaying ? .pause : .play, filled: true).fill(
+            Color(hex: 0x25243F)
+          )
+          .frame(width: 20, height: 20).frame(width: 42, height: 42)
+          .background(Color(hex: 0xF5E8B2), in: .circle)
         }
         .buttonStyle(.plain).accessibilityLabel(state.isPlaying ? "Pause" : "Play")
         key("goforward.30", "Forward 30 seconds", Skip(30))
@@ -268,7 +286,9 @@ private struct PlayingFace: View {
     .foregroundStyle(.white)
   }
   private var begun: Date { state.at.addingTimeInterval(-state.second / max(0.5, state.speed)) }
-  private var ends: Date { state.at.addingTimeInterval((state.duration - state.second) / max(0.5, state.speed)) }
+  private var ends: Date {
+    state.at.addingTimeInterval((state.duration - state.second) / max(0.5, state.speed))
+  }
   @ViewBuilder private var times: some View {
     if state.isPlaying, state.speed == 1, ends > begun {
       Text(timerInterval: begun...ends, countsDown: false)
@@ -289,8 +309,10 @@ private struct PlayingFace: View {
     return "\(all / 60):\(rest < 10 ? "0" : "")\(rest)"
   }
   private func key(_ sign: String, _ name: String, _ intent: Skip) -> some View {
-    Button(intent: intent) { Image(systemName: sign).font(.system(size: 20, weight: .medium)).frame(width: 44, height: 42) }
-      .buttonStyle(.plain).accessibilityLabel(name)
+    Button(intent: intent) {
+      Image(systemName: sign).font(.system(size: 20, weight: .medium)).frame(width: 44, height: 42)
+    }
+    .buttonStyle(.plain).accessibilityLabel(name)
   }
 }
 
@@ -319,8 +341,10 @@ private struct Ring: View {
   var body: some View {
     ZStack {
       Circle().stroke(.white.opacity(0.22), lineWidth: 3)
-      Circle().trim(from: 0, to: part).stroke(Color(hex: 0xB9C8F1), style: .init(lineWidth: 3, lineCap: .round))
-        .rotationEffect(.degrees(-90))
+      Circle().trim(from: 0, to: part).stroke(
+        Color(hex: 0xB9C8F1), style: .init(lineWidth: 3, lineCap: .round)
+      )
+      .rotationEffect(.degrees(-90))
     }
     .padding(1.5).accessibilityLabel("\(Int(part * 100)) percent")
   }
@@ -334,7 +358,8 @@ private struct ComingFace: View {
         state.isHere
           ? "On this phone"
           : "Coming to this phone, \(Int(state.part * 100))%"
-            + (state.more > 0 ? ". \(state.more == 1 ? "One more" : "\(state.more) more") after it" : "")
+            + (state.more > 0
+              ? ". \(state.more == 1 ? "One more" : "\(state.more) more") after it" : "")
       )
       .font(.system(size: 13, weight: .medium)).opacity(0.75)
       GeometryReader { room in
@@ -362,7 +387,9 @@ struct GoOnControl: ControlWidget {
 struct RideControl: ControlWidget {
   var body: some ControlWidgetConfiguration {
     StaticControlConfiguration(kind: "control-ride") {
-      ControlWidgetButton(action: FetchForRide()) { Label("Fetch for a ride", systemImage: "arrow.down.circle") }
+      ControlWidgetButton(action: FetchForRide()) {
+        Label("Fetch for a ride", systemImage: "arrow.down.circle")
+      }
     }
     .displayName("Fetch for a ride").description("Brings new stories and episodes to this phone.")
   }

@@ -67,7 +67,9 @@ private struct SettingsList: View {
     SettingsPage("Settings") {
       if !store.notTaken.isEmpty {
         RowGroup {
-          RowKey("Not taken", "Your server refused \(Words.plural(store.notTaken.count, "change")).") {
+          RowKey(
+            "Not taken", "Your server refused \(Words.plural(store.notTaken.count, "change"))."
+          ) {
             desk.show(.refused)
           }
         }
@@ -87,11 +89,15 @@ private struct SettingsList: View {
         RowSwitch(
           "Lock",
           desk.lock.isOn
-            ? desk.lock.after.says : "Off. This phone asks for a passcode of its own.", isOn: desk.lock.isOn
+            ? desk.lock.after.says : "Off. This phone asks for a passcode of its own.",
+          isOn: desk.lock.isOn
         ) { desk.switchLock() }
         .accessibilityIdentifier("lock")
         if desk.lock.isOn {
-          RowKey("How it opens", desk.lock.usesFace ? "Face ID first, then the passcode" : "With its passcode") {
+          RowKey(
+            "How it opens",
+            desk.lock.usesFace ? "Face ID first, then the passcode" : "With its passcode"
+          ) {
             desk.show(.lock)
           }
         }
@@ -109,14 +115,26 @@ private struct SettingsList: View {
       }
       RowGroup {
         RowKey("Passcode", "The one of the web app, and its passkeys") { desk.show(.passcode) }
-        RowKey("Devices", store.length(of: "devices").map { $0 > 0 ? Words.plural($0, "browser") : "None but this one" } ?? "Who is signed in") {
+        RowKey(
+          "Devices",
+          store.length(of: "devices").map {
+            $0 > 0 ? Words.plural($0, "browser") : "None but this one"
+          } ?? "Who is signed in"
+        ) {
           desk.show(.devices)
         }
-        RowKey("API tokens", store.length(of: "tokens").map { "\($0) in use" } ?? "For an app or a script") {
+        RowKey(
+          "API tokens",
+          store.length(of: "tokens").map { "\($0) in use" } ?? "For an app or a script"
+        ) {
           desk.show(.tokens)
         }
-        RowKey("Connection", "Your Supabase, and what goes over the wire") { desk.show(.connection) }
-        RowKey("Bring in and take out", "Feeds as OPML, and everything as one file") { desk.show(.files) }
+        RowKey("Connection", "Your Supabase, and what goes over the wire") {
+          desk.show(.connection)
+        }
+        RowKey("Bring in and take out", "Feeds as OPML, and everything as one file") {
+          desk.show(.files)
+        }
         RowKey("About", "Version \(Standards.version), API") { desk.show(.about) }
       }
     }
@@ -124,7 +142,8 @@ private struct SettingsList: View {
   }
   private var here: String {
     let (stories, episodes) = store.ready
-    let words = "\(Words.plural(stories, "story", "stories")) and \(Words.plural(episodes, "episode"))"
+    let words =
+      "\(Words.plural(stories, "story", "stories")) and \(Words.plural(episodes, "episode"))"
     return bytes.map { "\(words), \(Words.size($0 + store.episodes.bytes))" } ?? words
   }
 }
@@ -155,7 +174,8 @@ private struct LooksPage: View {
   var body: some View {
     let settings = desk.library.settings
     SettingsPage("Looks") {
-      Chips([(.system, "As the phone"), (.day, "Day"), (.night, "Night")], chosen: settings.theme) { new in
+      Chips([(.system, "As the phone"), (.day, "Day"), (.night, "Night")], chosen: settings.theme) {
+        new in
         Haptics.shared.play(.rise)
         Sounds.shared.play(.wave)
         desk.turn(to: new)
@@ -196,7 +216,10 @@ private struct LockSettings: View {
               Task {
                 let done = await lock.useFace(on, why: "Opens Cascade")
                 asks = false
-                if on, !done { desk.say("Face ID was not allowed.", "It is in Settings of this iPhone, under Cascade.") }
+                if on, !done {
+                  desk.say(
+                    "Face ID was not allowed.", "It is in Settings of this iPhone, under Cascade.")
+                }
               }
             }
           }
@@ -208,7 +231,10 @@ private struct LockSettings: View {
               ForEach(Lock.After.allCases, id: \.self) { Text($0.name).tag($0) }
             }
           } label: {
-            Row("Ask for it", lock.after == .never ? "When the app is started" : "When you come back after") {
+            Row(
+              "Ask for it",
+              lock.after == .never ? "When the app is started" : "When you come back after"
+            ) {
               Text(lock.after.name).ui(14, .bold).foregroundStyle(Tone.ink).padding(.horizontal, 14)
                 .frame(minHeight: 40).background(Tone.ink.opacity(0.10), in: .capsule)
             }
@@ -292,7 +318,8 @@ private struct AboutPage: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(20)
       }
-      .foregroundStyle(Tone.ink).background(Tone.sheet).clipShape(.rect(cornerRadius: 28)).padding(.bottom, 14)
+      .foregroundStyle(Tone.ink).background(Tone.sheet).clipShape(.rect(cornerRadius: 28)).padding(
+        .bottom, 14)
       RowGroup {
         Fact("This app", Standards.version)
         Fact("Your server", desk.store.about?.version ?? "Not known")
@@ -314,8 +341,10 @@ private struct AboutPage: View {
     .sheet(isPresented: $showsLetters) {
       VStack(alignment: .leading, spacing: 14) {
         Text("The letters").font(Face.name(24, .title2))
-        Text("Caprasimo, by Phaedra Charles and Flavia Zimbardi, and Newsreader, by Production Type, are under the SIL Open Font License 1.1.")
-          .ui(15, .regular)
+        Text(
+          "Caprasimo, by Phaedra Charles and Flavia Zimbardi, and Newsreader, by Production Type, are under the SIL Open Font License 1.1."
+        )
+        .ui(15, .regular)
         Spacer()
       }
       .foregroundStyle(Tone.ink).padding(24).frame(maxWidth: .infinity, alignment: .leading)

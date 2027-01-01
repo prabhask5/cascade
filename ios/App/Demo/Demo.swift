@@ -78,9 +78,11 @@
       let day = Self.day
       world = World.invented(now: { day })
       world.with { $0.fill(step) }
-      let folder = FileManager.default.temporaryDirectory.appending(path: "step-\(UUID().uuidString)")
+      let folder = FileManager.default.temporaryDirectory.appending(
+        path: "step-\(UUID().uuidString)")
       var parts = Store.Parts(
-        folder: folder, vault: Pocket(), transport: world, carrier: PlainCarrier(world), device: "iPhone #demo")
+        folder: folder, vault: Pocket(), transport: world, carrier: PlainCarrier(world),
+        device: "iPhone #demo")
       parts.now = { day }
       let store = Store(parts)
       let player = Player()
@@ -94,7 +96,11 @@
       album = Album(store.pictures)
       album.invented = Self.picture
       desk = Desk(store: store, lock: lock, player: player)
-      if step != "opening", step != "loading" { await store.open() } else { Task { await store.open() } }
+      if step != "opening", step != "loading" {
+        await store.open()
+      } else {
+        Task { await store.open() }
+      }
       if !["connect", "founding", "founding-supabase", "loading", "first-time"].contains(step) {
         try? await store.connect(World.address, token: World.token)
         for _ in 0..<300 where store.stage != .ready || store.library.texts.count < 3 {
@@ -109,9 +115,13 @@
     private func episode(_ number: Int) -> Episode {
       store.library.episodes[number] ?? Episode(number: number, title: "There’s a Word for That")
     }
-    private func plays(_ second: Double = 1390, paused: Bool = false, waits: Bool = false, trouble: String? = nil, ask: Playing.Ask? = nil, sleep: Playing.Sleep? = nil) {
+    private func plays(
+      _ second: Double = 1390, paused: Bool = false, waits: Bool = false, trouble: String? = nil,
+      ask: Playing.Ask? = nil, sleep: Playing.Sleep? = nil
+    ) {
       desk.player.pretend(
-        episode(904), second: second, plays: !paused && trouble == nil && !waits, waits: waits, trouble: trouble, ask: ask, sleep: sleep)
+        episode(904), second: second, plays: !paused && trouble == nil && !waits, waits: waits,
+        trouble: trouble, ask: ask, sleep: sleep)
     }
     private func reads(_ id: String) {
       desk.open(id)
@@ -139,7 +149,8 @@
         let id = step == "held" ? "w-blood" : "w-emu"
         if step == "held-finished" { store.done(id) }
         if let story = store.library.stories[id] {
-          desk.held = .init(what: .story(story), from: CGRect(x: 16, y: 300, width: 179, height: 246))
+          desk.held = .init(
+            what: .story(story), from: CGRect(x: 16, y: 300, width: 179, height: 246))
         }
       case "story", "story-waits", "story-failed", "story-offline", "text-size":
         if step == "story-offline" { store.signal(false) }
@@ -156,7 +167,8 @@
       case "story-finished":
         store.done("w-emu")
         reads("w-emu")
-      case "listen", "listen-year", "listen-find", "listen-nothing", "listen-empty", "listen-none-here",
+      case "listen", "listen-year", "listen-find", "listen-nothing", "listen-empty",
+        "listen-none-here",
         "listen-archive", "listen-states", "listen-held":
         desk.go(.listen)
         switch step {
@@ -171,14 +183,17 @@
           for number in [550, 109, 487, 218] { store.episodes.get(number) }
           try? await Task.sleep(for: .milliseconds(1500))
         case "listen-held":
-          desk.held = .init(what: .episode(episode(550)), from: CGRect(x: 16, y: 330, width: 370, height: 72))
+          desk.held = .init(
+            what: .episode(episode(550)), from: CGRect(x: 16, y: 330, width: 370, height: 72))
         default: break
         }
-      case "player", "player-paused", "player-further", "player-away", "player-stopped", "player-waits", "sleep", "sleep-on":
+      case "player", "player-paused", "player-further", "player-away", "player-stopped",
+        "player-waits", "sleep", "sleep-on":
         switch step {
         case "player-paused": plays(paused: true)
         case "player-further": plays(paused: true, ask: .init(here: 1390, there: 2465))
-        case "player-away": plays(paused: true, trouble: "It is not on this phone, and there is no signal.")
+        case "player-away":
+          plays(paused: true, trouble: "It is not on this phone, and there is no signal.")
         case "player-stopped": plays(trouble: "The sound stopped. Press play to go on.")
         case "player-waits": plays(waits: true)
         case "sleep-on": plays(sleep: .at(Date().addingTimeInterval(24 * 60)))
@@ -199,7 +214,8 @@
         switch step {
         case "search-found":
           store.done("w-emu")
-          let found = await store.find("th", entries: (try? await store.server?.catalogue(words: "th")) ?? [], asked: "th")
+          let found = await store.find(
+            "th", entries: (try? await store.server?.catalogue(words: "th")) ?? [], asked: "th")
           models.search.pretend("th", found)
         case "search-looks": models.search.pretend("glacier", [], isLooking: true)
         case "search-none": models.search.pretend("xyzzy", [])
@@ -212,7 +228,10 @@
       case "sources": desk.path = [.list, .sources]
       case "source-takes":
         desk.path = [.list, .sources]
-        desk.ask("Take away Slow Signals?", "No new stories come from it. What came stays.", verb: "Take it away") {}
+        desk.ask(
+          "Take away Slow Signals?", "No new stories come from it. What came stays.",
+          verb: "Take it away"
+        ) {}
       case "here": desk.path = [.list, .here]
       case "looks": desk.path = [.list, .looks]
       case "lock-settings": desk.path = [.list, .lock]
@@ -220,7 +239,10 @@
       case "devices", "disconnect":
         desk.path = [.list, .devices]
         if step == "disconnect" {
-          desk.ask("Disconnect this phone?", "Your stories are taken off it. They stay in your Supabase.", verb: "Disconnect") {}
+          desk.ask(
+            "Disconnect this phone?", "Your stories are taken off it. They stay in your Supabase.",
+            verb: "Disconnect"
+          ) {}
         }
       case "tokens", "token-made", "proof":
         desk.path = [.list, .tokens]
@@ -257,7 +279,8 @@
     static func picture(_ picture: Picture) -> UIImage? {
       let name: String
       switch picture {
-      case .card(let art), .wide(let art): name = art.split(separator: "/").last.map(String.init) ?? ""
+      case .card(let art), .wide(let art):
+        name = art.split(separator: "/").last.map(String.init) ?? ""
       case .episode(let number): name = number == 904 ? "e-904" : "e-550"
       case .inText: name = "x-3"
       }
@@ -299,39 +322,59 @@
         episode: 904, "There’s a Word for That", minutes: 53,
         more: [
           "aired": "2026-02-13",
-          "summary": "Stories about the words we have, the ones we borrow, and the moments when none of them is right.",
+          "summary":
+            "Stories about the words we have, the ones we borrow, and the moments when none of them is right.",
           "acts": [
-            ["title": "Prologue", "minutes": 6], ["title": "Act One: Grandmother Tongue", "minutes": 24],
+            ["title": "Prologue", "minutes": 6],
+            ["title": "Act One: Grandmother Tongue", "minutes": 24],
             ["title": "Act Two: Homo se Dice?", "minutes": 12],
             ["title": "Act Three: The Details Are Left Up to the Reader", "minutes": 11],
           ],
         ])
       var notes: [Row] = [
-        ["kind": "listen", "number": 904, "second": 1390, "duration": 3180, "device": "iPhone #demo", "at": at(300)],
-        ["kind": "listen", "number": 513, "second": 3300, "duration": 4380, "device": "iPhone #demo", "at": at(90000)],
+        [
+          "kind": "listen", "number": 904, "second": 1390, "duration": 3180,
+          "device": "iPhone #demo", "at": at(300),
+        ],
+        [
+          "kind": "listen", "number": 513, "second": 3300, "duration": 4380,
+          "device": "iPhone #demo", "at": at(90000),
+        ],
         ["kind": "heard", "number": 355, "heard": true, "at": at(7200)],
-        ["kind": "open", "item": "w-emu", "at": at(3600)], ["kind": "place", "item": "w-emu", "place": 0.35, "at": at(3500)],
-        ["kind": "open", "item": "t-intro", "at": at(7200)], ["kind": "place", "item": "t-intro", "place": 0.7, "at": at(7100)],
+        ["kind": "open", "item": "w-emu", "at": at(3600)],
+        ["kind": "place", "item": "w-emu", "place": 0.35, "at": at(3500)],
+        ["kind": "open", "item": "t-intro", "at": at(7200)],
+        ["kind": "place", "item": "t-intro", "place": 0.7, "at": at(7100)],
       ]
       switch step {
       case "one-begun": notes = [notes[0]]
-      case "seen-all", "seen-all-offline": notes.append(["kind": "done", "item": "f-keeper", "at": at(100)])
+      case "seen-all", "seen-all-offline":
+        notes.append(["kind": "done", "item": "f-keeper", "at": at(100)])
       case "listen-archive": episodes = [:]
       case "no-source": for id in sources.keys { sources[id]?["enabled"] = false }
       case "feed-quiet", "sources":
         sources["s-slow"]?["last_error"] = "Nothing answered at example.com"
       case "long-names":
-        add("l-1", "scp", "SCP-████-J, or: What Happened to the Sleeping Wing of Site-19", more: ["label": "SCP page, Safe", "blurb": "A long account in eleven parts.", "dealt": 900])
-        add("l-2", "feed", "Donaudampfschifffahrtsgesellschaft", more: ["blurb": "One word, and it is a company.", "dealt": 901])
+        add(
+          "l-1", "scp", "SCP-████-J, or: What Happened to the Sleeping Wing of Site-19",
+          more: [
+            "label": "SCP page, Safe", "blurb": "A long account in eleven parts.", "dealt": 900,
+          ])
+        add(
+          "l-2", "feed", "Donaudampfschifffahrtsgesellschaft",
+          more: ["blurb": "One word, and it is a company.", "dealt": 901])
         add("l-3", "feed", "מדוע הים צויר בפסים", more: ["label": "Feeds", "dealt": 902])
       case "story-waits", "story-failed":
         let fails = step == "story-failed"
         moods.append { _, path in
           guard path.hasPrefix("items") else { return nil }
-          return fails ? .says(503, "upstream_error", "The source does not answer just now.", retryAfter: nil) : nil
+          return fails
+            ? .says(503, "upstream_error", "The source does not answer just now.", retryAfter: nil)
+            : nil
         }
         if !fails { slow = .seconds(3) }
-      case "story-offline", "not-here": moods.append { _, path in path.hasPrefix("items") ? .notAnswering : nil }
+      case "story-offline", "not-here":
+        moods.append { _, path in path.hasPrefix("items") ? .notAnswering : nil }
       case "connection-bad": moods.append { _, path in path == "connection" ? .notAnswering : nil }
       case "refused":
         break

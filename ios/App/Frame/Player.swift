@@ -34,7 +34,9 @@ import Wire
     var away: @MainActor (Int) -> AVURLAsset? = { _ in nil }
     var hasSignal: @MainActor () -> Bool = { true }
     var listen: @MainActor (Int) -> Listen? = { _ in nil }
-    var keeps: @MainActor (_ number: Int, _ second: Double, _ duration: Double) -> Void = { _, _, _ in }
+    var keeps: @MainActor (_ number: Int, _ second: Double, _ duration: Double) -> Void = {
+      _, _, _ in
+    }
     var heard: @MainActor (Int) -> Void = { _ in }
     /// Has the server get it, and brings it here.
     var fetch: @MainActor (Int) -> Void = { _ in }
@@ -99,7 +101,9 @@ import Wire
   @discardableResult private func take() -> Bool {
     guard let number = episode?.number else { return false }
     let file = hooks.file(number)
-    guard let asset = file.map({ AVURLAsset(url: $0) }) ?? (hooks.hasSignal() ? hooks.away(number) : nil)
+    guard
+      let asset = file.map({ AVURLAsset(url: $0) })
+        ?? (hooks.hasSignal() ? hooks.away(number) : nil)
     else { return false }
     let item = AVPlayerItem(asset: asset)
     item.audioTimePitchAlgorithm = .timeDomain
@@ -120,7 +124,8 @@ import Wire
       (AVPlayerItem.failedToPlayToEndTimeNotification, #selector(broke)),
     ] { NotificationCenter.default.addObserver(self, selector: what, name: name, object: item) }
     NotificationCenter.default.addObserver(
-      self, selector: #selector(interrupted), name: AVAudioSession.interruptionNotification, object: nil)
+      self, selector: #selector(interrupted), name: AVAudioSession.interruptionNotification,
+      object: nil)
     sound.replaceCurrentItem(with: item)
     sound.defaultRate = Float(speed)
     if second > 0 { seekSound(to: second) }
@@ -357,7 +362,8 @@ import Wire
     guard !hasControls else { return }
     hasControls = true
     let all = MPRemoteCommandCenter.shared()
-    func on(_ command: MPRemoteCommand, _ run: @escaping @MainActor (MPRemoteCommandEvent) -> Void) {
+    func on(_ command: MPRemoteCommand, _ run: @escaping @MainActor (MPRemoteCommandEvent) -> Void)
+    {
       command.isEnabled = true
       command.addTarget { event in
         MainActor.assumeIsolated { run(event) }
@@ -469,7 +475,8 @@ nonisolated final class Meter: @unchecked Sendable {
       var tap: MTAudioProcessingTap?
       guard
         MTAudioProcessingTapCreate(
-          kCFAllocatorDefault, &calls, kMTAudioProcessingTapCreationFlag_PostEffects, &tap) == noErr,
+          kCFAllocatorDefault, &calls, kMTAudioProcessingTapCreationFlag_PostEffects, &tap)
+          == noErr,
         let tap
       else { return }
       let input = AVMutableAudioMixInputParameters(track: track)

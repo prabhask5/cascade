@@ -53,7 +53,7 @@ private struct LiveApp: View {
   let carrier: BackgroundCarrier
   private let path = NWPathMonitor()
   private var hasOpened = false
-  private var start_: Task<Void, Never>?
+  private var starting: Task<Void, Never>?
 
   private init() {
     let folder = URL.applicationSupportDirectory.appending(path: "cascade")
@@ -112,7 +112,7 @@ private struct LiveApp: View {
   }
 
   func start() async {
-    if let start_ { return await start_.value }
+    if let starting { return await starting.value }
     let work = Task {
       path.pathUpdateHandler = { path in
         let has = path.status == .satisfied
@@ -139,7 +139,7 @@ private struct LiveApp: View {
       if let wish = waitingLink { open(wish) }
       waitingLink = nil
     }
-    start_ = work
+    starting = work
     await work.value
   }
   private func listen() {
@@ -175,7 +175,10 @@ private struct LiveApp: View {
   /// A widget, a control or Siri: `cascade://story/ID`, `episode/NUMBER`, `play`, `here`, `browse`, `ride`.
   func open(_ url: URL) {
     guard url.scheme == "cascade" else { return }
-    guard store.stage != .opening else { return waitingLink = url }
+    guard store.stage != .opening else {
+      waitingLink = url
+      return
+    }
     desk.clear()
     let what = url.pathComponents.dropFirst().first
     switch url.host() {
@@ -219,7 +222,8 @@ final class Delegate: NSObject, UIApplicationDelegate {
   static var refresh: String { (Bundle.main.bundleIdentifier ?? "cascade") + ".refresh" }
 
   func application(
-    _ app: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil
+    _ app: UIApplication,
+    didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
     _ = Face.ready
     return true

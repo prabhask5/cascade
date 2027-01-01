@@ -24,8 +24,11 @@ struct ConnectionPage: View {
     let _ = clock
     SettingsPage("Connection") {
       Says(sentence)
-      Shores(here: tape.usual, there: traffic?.supabase.recent.last.map { Int($0.ms) }, serverAnswers: store.hasSignal && !failed, supabaseAnswers: traffic?.supabase.answers)
-        .frame(height: 150).clipShape(.rect(cornerRadius: 28)).padding(.bottom, 10)
+      Shores(
+        here: tape.usual, there: traffic?.supabase.recent.last.map { Int($0.ms) },
+        serverAnswers: store.hasSignal && !failed, supabaseAnswers: traffic?.supabase.answers
+      )
+      .frame(height: 150).clipShape(.rect(cornerRadius: 28)).padding(.bottom, 10)
       dials
       speed
       Heading("The tape")
@@ -82,12 +85,18 @@ struct ConnectionPage: View {
 
   private var sentence: String {
     let refused = store.notTaken.count
-    if store.reach.state == .noSignal { return "No signal. What you do is kept here, and sent when there is." }
+    if store.reach.state == .noSignal {
+      return "No signal. What you do is kept here, and sent when there is."
+    }
     if store.isSignedOut { return "The token was stopped. What is here can be read." }
-    if failed || store.reach.state == .notAnswering { return "Your server does not answer. What you do is kept." }
+    if failed || store.reach.state == .notAnswering {
+      return "Your server does not answer. What you do is kept."
+    }
     guard let traffic else { return "Having a look." }
     if !traffic.supabase.answers { return "Your Supabase does not answer. What you do is kept." }
-    if place?.resetPasscodeIsSet == true { return "RESET_PASSCODE is still set on your server. Take it away." }
+    if place?.resetPasscodeIsSet == true {
+      return "RESET_PASSCODE is still set on your server. Take it away."
+    }
     if traffic.tables.areOld { return "The tables are older than this Cascade. Update them below." }
     if refused > 0 { return "Your server refused \(Words.plural(refused, "change"))." }
     if !store.isLive { return "Live updates are not heard. Cascade asks by itself instead." }
@@ -98,26 +107,39 @@ struct ConnectionPage: View {
     let supabase = traffic?.supabase
     return Grid(horizontalSpacing: 10, verticalSpacing: 10) {
       GridRow {
-        dial("Database", supabase.map { $0.answers ? "Answers" : "No answer" } ?? "Not known",
-          supabase?.recent.last.map { "in \(Int($0.ms)) ms, usually" } ?? " ", supabase?.answers, Tone.peri)
-        dial("Live updates", store.isLive ? "Listening" : "Not heard",
-          store.isLive ? "\(tape.heard) heard\(tape.heardAt.map { ", " + Words.ago($0) } ?? "")" : "it asks by itself",
+        dial(
+          "Database", supabase.map { $0.answers ? "Answers" : "No answer" } ?? "Not known",
+          supabase?.recent.last.map { "in \(Int($0.ms)) ms, usually" } ?? " ", supabase?.answers,
+          Tone.peri)
+        dial(
+          "Live updates", store.isLive ? "Listening" : "Not heard",
+          store.isLive
+            ? "\(tape.heard) heard\(tape.heardAt.map { ", " + Words.ago($0) } ?? "")"
+            : "it asks by itself",
           store.isLive, Tone.lil)
       }
       GridRow {
-        dial("To send", store.waiting == 0 ? "Nothing" : "\(store.waiting) waiting",
-          store.waiting == 0 ? "\(store.sent) sent\(store.sentAt.map { ", " + Words.ago($0) } ?? "")" : "kept on this phone",
+        dial(
+          "To send", store.waiting == 0 ? "Nothing" : "\(store.waiting) waiting",
+          store.waiting == 0
+            ? "\(store.sent) sent\(store.sentAt.map { ", " + Words.ago($0) } ?? "")"
+            : "kept on this phone",
           store.waiting == 0, Tone.but)
-        dial("Devices", traffic?.devices.map { "\($0.signedIn) in all" } ?? "Not known", "signed in to it",
+        dial(
+          "Devices", traffic?.devices.map { "\($0.signedIn) in all" } ?? "Not known",
+          "signed in to it",
           traffic?.devices != nil, Tone.pis)
       }
     }
     .padding(.bottom, 10)
   }
-  private func dial(_ name: String, _ value: String, _ about: String, _ well: Bool?, _ colour: Color) -> some View {
+  private func dial(
+    _ name: String, _ value: String, _ about: String, _ well: Bool?, _ colour: Color
+  ) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 7) {
-        Circle().fill(well == nil ? Tone.soft : well == true ? Tone.fine : Tone.warn).frame(width: 8, height: 8)
+        Circle().fill(well == nil ? Tone.soft : well == true ? Tone.fine : Tone.warn).frame(
+          width: 8, height: 8)
         Text(name)
       }
       .ui(13, .medium, like: .footnote).foregroundStyle(Tone.soft)
@@ -147,8 +169,12 @@ struct ConnectionPage: View {
     .overlay(alignment: .bottom) { Tone.line.frame(height: 2).offset(y: 2) }
     .animation(Move.house(450), value: times)
     .accessibilityElement().accessibilityLabel("How long the last answers took")
-    .accessibilityValue(times.isEmpty ? "None yet" : "From \(times.min() ?? 0) to \(most) milliseconds")
-    Note(times.isEmpty ? "Nothing was asked yet." : "From \(times.min() ?? 0) to \(most) ms, the last \(times.count).")
+    .accessibilityValue(
+      times.isEmpty ? "None yet" : "From \(times.min() ?? 0) to \(most) milliseconds")
+    Note(
+      times.isEmpty
+        ? "Nothing was asked yet."
+        : "From \(times.min() ?? 0) to \(most) ms, the last \(times.count).")
     HStack(alignment: .top) {
       sum("Requests", Words.number(tape.requests))
       sum("Failed", "\(tape.failed)")
@@ -172,10 +198,14 @@ struct ConnectionPage: View {
       if tape.lines.isEmpty { Text("Nothing yet.") }
       ForEach(tape.lines.suffix(12).reversed()) { line in
         HStack(spacing: 8) {
-          Text(line.at.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits)))
+          Text(
+            line.at.formatted(
+              .dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits)))
           Text(line.method)
           Text(line.what).frame(maxWidth: .infinity, alignment: .leading)
-          Text([line.status.map(String.init), line.milliseconds.map { "\($0) ms" }].compactMap(\.self).joined(separator: " "))
+          Text(
+            [line.status.map(String.init), line.milliseconds.map { "\($0) ms" }].compactMap(\.self)
+              .joined(separator: " "))
         }
         .foregroundStyle(line.isWell ? Tone.ink : Tone.wrong).lineLimit(1)
         .accessibilityElement(children: .combine)
@@ -192,19 +222,38 @@ struct ConnectionPage: View {
     let drift = traffic.map { abs($0.now / 1000 - clock.timeIntervalSince1970) }
     return RowGroup {
       Fact("Where it is", place.map { URL(string: $0.supabaseURL)?.host() ?? $0.supabaseURL })
-      Fact("From your server", traffic?.supabase.recent.last.map { "Answers in \(Int($0.ms)) ms" } ?? (traffic == nil ? nil : "No answer"))
-      Fact("Its tables", traffic.map { t in
-        t.tables.version.map { t.tables.areOld ? "Version \($0) of \(t.tables.latest)" : "Version \($0), the newest" } ?? "Not known"
-      })
-      Fact("Kept up to date", place.map { $0.hasDatabaseURL ? "By itself, in Postgres" : "By hand" })
-      Fact("The key to its keys", place.map { $0.secretFrom == "env" ? "APP_SECRET" : "A file in /data" })
-      Fact("This phone’s clock", drift.map { $0 < 30 ? "As your server’s" : "\(Int($0)) s from your server’s" })
-      Fact("Your server", traffic.map { t in
-        "Version \(store.about?.version ?? place?.version ?? "?"), up since \(Words.ago(Date(timeIntervalSince1970: t.since / 1000)))"
-      })
-      Fact("Your feeds", traffic.map { t in
-        t.jobs.first { $0.name == "feeds" }.map { $0.at > 0 ? "Asked \(Words.ago(Date(timeIntervalSince1970: $0.at / 1000)))" : "Not asked yet" } ?? "Not asked yet"
-      })
+      Fact(
+        "From your server",
+        traffic?.supabase.recent.last.map { "Answers in \(Int($0.ms)) ms" }
+          ?? (traffic == nil ? nil : "No answer"))
+      Fact(
+        "Its tables",
+        traffic.map { t in
+          t.tables.version.map {
+            t.tables.areOld ? "Version \($0) of \(t.tables.latest)" : "Version \($0), the newest"
+          } ?? "Not known"
+        })
+      Fact(
+        "Kept up to date", place.map { $0.hasDatabaseURL ? "By itself, in Postgres" : "By hand" })
+      Fact(
+        "The key to its keys",
+        place.map { $0.secretFrom == "env" ? "APP_SECRET" : "A file in /data" })
+      Fact(
+        "This phone’s clock",
+        drift.map { $0 < 30 ? "As your server’s" : "\(Int($0)) s from your server’s" })
+      Fact(
+        "Your server",
+        traffic.map { t in
+          "Version \(store.about?.version ?? place?.version ?? "?"), up since \(Words.ago(Date(timeIntervalSince1970: t.since / 1000)))"
+        })
+      Fact(
+        "Your feeds",
+        traffic.map { t in
+          t.jobs.first { $0.name == "feeds" }.map {
+            $0.at > 0
+              ? "Asked \(Words.ago(Date(timeIntervalSince1970: $0.at / 1000)))" : "Not asked yet"
+          } ?? "Not asked yet"
+        })
     }
   }
   @ViewBuilder private var test: some View {
@@ -219,15 +268,24 @@ struct ConnectionPage: View {
       }
       .shakes(shaken)
     }
-    if let said { Text(said).ui(15, .semibold).foregroundStyle(Tone.ink).padding(.horizontal, 6).padding(.bottom, 10) }
-    Key("Test it", .main, waits: desk.presses.shows("test")) { tryIt() }.accessibilityIdentifier("test-it")
+    if let said {
+      Text(said).ui(15, .semibold).foregroundStyle(Tone.ink).padding(.horizontal, 6).padding(
+        .bottom, 10)
+    }
+    Key("Test it", .main, waits: desk.presses.shows("test")) { tryIt() }.accessibilityIdentifier(
+      "test-it")
     Key("Update the tables", waits: desk.presses.shows("tables")) { update() }.padding(.top, 8)
     if let sql {
       VStack(alignment: .leading, spacing: 10) {
-        Text("Your server has no way in to do it by itself. Run this in Supabase’s SQL editor, then come back.")
-          .ui(14.5, .regular)
-        ScrollView { Text(sql).font(.system(size: 12, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
-          .frame(maxHeight: 180)
+        Text(
+          "Your server has no way in to do it by itself. Run this in Supabase’s SQL editor, then come back."
+        )
+        .ui(14.5, .regular)
+        ScrollView {
+          Text(sql).font(.system(size: 12, design: .monospaced)).textSelection(.enabled).frame(
+            maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxHeight: 180)
         HStack(spacing: 8) {
           Key("Copy it", height: 44) {
             UIPasteboard.general.string = sql
@@ -299,10 +357,18 @@ struct ConnectionPage: View {
       "Waiting: \(store.waiting), \(store.sent) sent, \(store.notTaken.count) refused",
     ]
     if let t {
-      all.append("Server: up since \(Date(timeIntervalSince1970: t.since / 1000).formatted(.iso8601)), \(t.listening) listening, \(t.supabase.requests) requests to Supabase, \(t.supabase.failed) failed")
-      for job in t.jobs { all.append("Job \(job.name): \(job.at > 0 ? Date(timeIntervalSince1970: job.at / 1000).formatted(.iso8601) : "never"), \(job.ok ? "well" : "failed")") }
+      all.append(
+        "Server: up since \(Date(timeIntervalSince1970: t.since / 1000).formatted(.iso8601)), \(t.listening) listening, \(t.supabase.requests) requests to Supabase, \(t.supabase.failed) failed"
+      )
+      for job in t.jobs {
+        all.append(
+          "Job \(job.name): \(job.at > 0 ? Date(timeIntervalSince1970: job.at / 1000).formatted(.iso8601) : "never"), \(job.ok ? "well" : "failed")"
+        )
+      }
     }
-    if let last = tape.lines.last(where: { !$0.isWell }) { all.append("Last trouble: \(last.what), \(last.status.map(String.init) ?? "no answer")") }
+    if let last = tape.lines.last(where: { !$0.isWell }) {
+      all.append("Last trouble: \(last.what), \(last.status.map(String.init) ?? "no answer")")
+    }
     return all.joined(separator: "\n")
   }
 }
@@ -323,8 +389,10 @@ private struct Shores: View {
         }
       }
       HStack {
-        Text(serverAnswers ? here.map { "\($0) ms" } ?? " " : "No answer").frame(maxWidth: .infinity)
-        Text(supabaseAnswers == false ? "No answer" : there.map { "\($0) ms" } ?? " ").frame(maxWidth: .infinity)
+        Text(serverAnswers ? here.map { "\($0) ms" } ?? " " : "No answer").frame(
+          maxWidth: .infinity)
+        Text(supabaseAnswers == false ? "No answer" : there.map { "\($0) ms" } ?? " ").frame(
+          maxWidth: .infinity)
       }
       .ui(13, .bold, like: .footnote).monospacedDigit().padding(.horizontal, 60).padding(.top, 16)
       HStack {
@@ -334,7 +402,9 @@ private struct Shores: View {
         Spacer()
         Text("Supabase").frame(width: 90)
       }
-      .ui(13, .bold, like: .footnote).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 10)
+      .ui(13, .bold, like: .footnote).frame(maxHeight: .infinity, alignment: .bottom).padding(
+        .bottom, 10
+      )
       .foregroundStyle(.white)
     }
     .foregroundStyle(Tone.ink)
@@ -347,16 +417,23 @@ private struct Shores: View {
     pen.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(hex: look.sky)))
     let w = size.width
     let level = { (x: Double) in size.height * 0.62 + sin(x / 60 * .pi + time * 1.4) * 3 }
-    for (x, s, day, dark) in [(0.125, 0.62, 0xC8E1BF, 0x3A5744), (0.5, 0.74, 0xF5E8B2, 0x5E5232), (0.875, 0.68, 0xD3C4EC, 0x4B3F70)] as [(Double, Double, UInt32, UInt32)] {
+    for (x, s, day, dark) in [
+      (0.125, 0.62, 0xC8E1BF, 0x3A5744), (0.5, 0.74, 0xF5E8B2, 0x5E5232),
+      (0.875, 0.68, 0xD3C4EC, 0x4B3F70),
+    ] as [(Double, Double, UInt32, UInt32)] {
       SeaParts.island(pen, CGPoint(x: w * x, y: size.height * 0.6), s, night, day, dark)
     }
-    for (strait, answer, well) in [(0, here, serverAnswers), (1, there, supabaseAnswers != false && serverAnswers)] {
+    for (strait, answer, well) in [
+      (0, here, serverAnswers), (1, there, supabaseAnswers != false && serverAnswers),
+    ] {
       let begin = (strait == 0 ? 0.24 : 0.61) * w
       let end = (strait == 0 ? 0.39 : 0.76) * w
       // (the round is 40 times the real answer, between 0.9 and 6 seconds)
       let round = min(6, max(0.9, Double(answer ?? 60) * 40 / 1000))
       let p = (time + Double(strait) * 0.9).truncatingRemainder(dividingBy: round) / round
-      let go = !well ? 0.3 : p < 0.42 ? eio(p / 0.42) : p < 0.52 ? 1 : p < 0.94 ? 1 - eio((p - 0.52) / 0.42) : 0
+      let go =
+        !well
+        ? 0.3 : p < 0.42 ? eio(p / 0.42) : p < 0.52 ? 1 : p < 0.94 ? 1 - eio((p - 0.52) / 0.42) : 0
       let x = begin + (end - begin) * go
       let back = well && p > 0.47 && p < 0.97
       var boat = pen
@@ -366,7 +443,9 @@ private struct Shores: View {
     }
     var water = Path()
     water.move(to: CGPoint(x: 0, y: size.height))
-    for x in stride(from: 0.0, through: w + 5, by: 5) { water.addLine(to: CGPoint(x: x, y: level(x))) }
+    for x in stride(from: 0.0, through: w + 5, by: 5) {
+      water.addLine(to: CGPoint(x: x, y: level(x)))
+    }
     water.addLine(to: CGPoint(x: w, y: size.height))
     pen.fill(water, with: .color(Color(hex: night ? 0x35477D : 0x5E79C4).opacity(0.94)))
     pen.stroke(water, with: .color(.white.opacity(0.5)), lineWidth: 1.4)

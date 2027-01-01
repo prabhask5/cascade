@@ -16,7 +16,9 @@ struct Dots: View {
           .animation(Move.house(350), value: filled)
           .phaseAnimator([0.0, -6.0], trigger: checks) { view, y in
             view.offset(y: checks && !Motion.isStill ? y : 0)
-          } animation: { _ in .easeInOut(duration: 0.26).delay(Double(at) * 0.06) }
+          } animation: { _ in
+            .easeInOut(duration: 0.26).delay(Double(at) * 0.06)
+          }
       }
     }
     .shakes(shaken)
@@ -27,7 +29,11 @@ struct Dots: View {
 
 /// Ten keys of glass and two beside the 0, over water.
 struct Keypad: View {
-  enum Special: Equatable { case none, word(String), face }
+  enum Special: Equatable {
+    case none
+    case word(String)
+    case face
+  }
   var special = Special.none
   /// On the sheet they are lower.
   var low = false
@@ -43,11 +49,16 @@ struct Keypad: View {
         GridRow {
           switch special {
           case .none: Color.clear.frame(width: 92, height: 1)
-          case .word(let word): word_(word) { other() }
-          case .face: button { Glyph(.face, 30) } action: { other() }.accessibilityLabel("Face ID")
+          case .word(let word): say(word) { other() }
+          case .face:
+            button {
+              Glyph(.face, 30)
+            } action: {
+              other()
+            }.accessibilityLabel("Face ID")
           }
           number(0)
-          word_("Delete") { delete() }
+          say("Delete") { delete() }
         }
       }
     }
@@ -55,12 +66,20 @@ struct Keypad: View {
     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
   }
   private func number(_ digit: Int) -> some View {
-    button { Text(String(digit)).font(.system(size: low ? 27 : 30)) } action: { self.digit(digit) }
-      .disabled(rests).opacity(rests ? 0.4 : 1)
-      .accessibilityIdentifier("digit-\(digit)")
+    button {
+      Text(String(digit)).font(.system(size: low ? 27 : 30))
+    } action: {
+      self.digit(digit)
+    }
+    .disabled(rests).opacity(rests ? 0.4 : 1)
+    .accessibilityIdentifier("digit-\(digit)")
   }
-  private func word_(_ word: String, action: @escaping @MainActor () -> Void) -> some View {
-    button { Text(word).font(.system(size: 16, weight: .semibold)).lineLimit(1) } action: { action() }
+  private func say(_ word: String, action: @escaping @MainActor () -> Void) -> some View {
+    button {
+      Text(word).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+    } action: {
+      action()
+    }
   }
   private func button(@ViewBuilder label: () -> some View, action: @escaping @MainActor () -> Void)
     -> some View
@@ -78,7 +97,9 @@ struct Keypad: View {
 
 /// A keyboard types digits, too.
 extension View {
-  func typesDigits(_ digit: @escaping @MainActor (Int) -> Void, delete: @escaping @MainActor () -> Void)
+  func typesDigits(
+    _ digit: @escaping @MainActor (Int) -> Void, delete: @escaping @MainActor () -> Void
+  )
     -> some View
   { modifier(TypesDigits(digit: digit, delete: delete)) }
 }

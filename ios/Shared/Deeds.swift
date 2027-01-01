@@ -14,7 +14,6 @@ import Foundation
 struct GoOn: AudioPlaybackIntent {
   static let title: LocalizedStringResource = "Go on with my episode"
   static let description = IntentDescription("Plays what you began last, or pauses it.")
-  init() {}
   func perform() async throws -> some IntentResult {
     await Deeds.goOn()
     return .result()
@@ -33,8 +32,8 @@ struct Skip: AudioPlaybackIntent {
 }
 struct FetchForRide: AppIntent {
   static let title: LocalizedStringResource = "Fetch for a ride"
-  static let description = IntentDescription("Brings new stories and the next episodes of My list to this phone.")
-  init() {}
+  static let description = IntentDescription(
+    "Brings new stories and the next episodes of My list to this phone.")
   func perform() async throws -> some IntentResult {
     await Deeds.ride()
     return .result()
@@ -42,9 +41,9 @@ struct FetchForRide: AppIntent {
 }
 struct StopByItself: AppIntent {
   static let title: LocalizedStringResource = "Stop by itself"
-  static let description = IntentDescription("Stops the episode after so many minutes. Your place is kept.")
+  static let description = IntentDescription(
+    "Stops the episode after so many minutes. Your place is kept.")
   @Parameter(title: "Minutes", default: 30, inclusiveRange: (1, 180)) var minutes: Int
-  init() {}
   func perform() async throws -> some IntentResult {
     await Deeds.stopIn(minutes)
     return .result()

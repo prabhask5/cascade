@@ -51,7 +51,10 @@ import Wire
       case .anonKey: keys.anonKey
       case .serviceRoleKey: keys.serviceRoleKey
       }
-    guard !text.isEmpty else { return looks[field] = nil }
+    guard !text.isEmpty else {
+      looks[field] = nil
+      return
+    }
     looks[field] = try? await founding.look(at: field, of: keys)
   }
   /// Connects, and makes the tables.
@@ -65,14 +68,18 @@ import Wire
       let got = try await founding.connect(keys)
       withAnimation(Move.house(350)) { checks = got.checks }
       state = got.state
-      guard got.ok else { return wrong = got.checks.first { !$0.ok }.map { $0.hint ?? $0.message } }
+      guard got.ok else {
+        wrong = got.checks.first { !$0.ok }.map { $0.hint ?? $0.message }
+        return
+      }
       for try await word in founding.makeTables() {
         switch word {
         case .steps(let all): steps = all
         case .ended(let tables):
           if tables.ok {
             Haptics.shared.play(.success)
-            return page = .passcode
+            page = .passcode
+            return
           }
           if tables.isByHand { sql = try await founding.sql() } else { wrong = tables.message }
         }
@@ -87,7 +94,11 @@ import Wire
     do {
       let now = try await founding.state()
       state = now
-      if now.stage == .passcode { page = .passcode } else { wrong = "The tables are not there yet." }
+      if now.stage == .passcode {
+        page = .passcode
+      } else {
+        wrong = "The tables are not there yet."
+      }
     } catch { wrong = Self.why(error) }
   }
   /// The passcode is chosen; the phone signs in once with it, for what comes next.
@@ -104,8 +115,10 @@ import Wire
     works = true
     wrong = nil
     defer { works = false }
-    likes.feeds = feeds.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-      .filter { $0.count > 2 }
+    likes.feeds = feeds.split(whereSeparator: \.isNewline).map {
+      $0.trimmingCharacters(in: .whitespaces)
+    }
+    .filter { $0.count > 2 }
     do {
       filling = try await founding.start(likes, as: guest)
       let token = try await founding.token(named: "iPhone app", as: guest)
@@ -119,7 +132,8 @@ import Wire
   #if STEPS
     func pretend(_ page: Page) {
       self.page = page
-      let body = #"{"stage":"connect","unreadable":false,"from_env":{"supabase_url":false,"anon_key":false,"service_role_key":false,"database_url":false},"supabase_url":null,"passcode_reset":false}"#
+      let body =
+        #"{"stage":"connect","unreadable":false,"from_env":{"supabase_url":false,"anon_key":false,"service_role_key":false,"database_url":false},"supabase_url":null,"passcode_reset":false}"#
       state = try? JSONDecoder().decode(Founding.State.self, from: Data(body.utf8))
     }
   #endif
@@ -172,8 +186,10 @@ struct FoundingScreen: View {
     return ZStack(alignment: .bottom) {
       SeaView(.connect).ignoresSafeArea()
       VStack(alignment: .leading, spacing: 6) {
-        Text(starting ? "Looking for your server" : "Nobody lives here yet").font(Face.name(28, .title))
-          .accessibilityAddTraits(.isHeader)
+        Text(starting ? "Looking for your server" : "Nobody lives here yet").font(
+          Face.name(28, .title)
+        )
+        .accessibilityAddTraits(.isHeader)
         Text(
           starting
             ? "It is still starting. It is tried again by itself."
@@ -187,7 +203,8 @@ struct FoundingScreen: View {
         Key("Not now") { done() }.padding(.top, 2)
       }
       .fixedSize(horizontal: false, vertical: true)
-      .padding(22).wordGlass(in: .rect(cornerRadius: 38)).padding(.horizontal, Measure.margin).padding(.bottom, 20)
+      .padding(22).wordGlass(in: .rect(cornerRadius: 38)).padding(.horizontal, Measure.margin)
+      .padding(.bottom, 20)
     }
     .task(id: starting) {
       while starting, !Task.isCancelled {
@@ -238,13 +255,21 @@ private struct SupabasePage: View {
     FoundingPage(number: 1, title: "Where does your table stand?") {
       Says("Cascade keeps everything in your own Supabase.")
       if model.state?.unreadable == true {
-        Text("The saved settings can’t be read with this APP_SECRET. Put the old one back, or connect again to start over.")
-          .ui(14, .medium).foregroundStyle(Tone.wrong).padding(.horizontal, 4).padding(.bottom, 14)
+        Text(
+          "The saved settings can’t be read with this APP_SECRET. Put the old one back, or connect again to start over."
+        )
+        .ui(14, .medium).foregroundStyle(Tone.wrong).padding(.horizontal, 4).padding(.bottom, 14)
       }
       let env = model.state?.fromEnv
-      field("Supabase address", "https://database.example.com", $model.keys.supabaseURL, .supabaseURL, env?.supabaseURL ?? false)
-      field("Publishable key (anon)", "sb_publishable_…", $model.keys.anonKey, .anonKey, env?.anonKey ?? false)
-      field("Secret key (service role)", "sb_secret_…", $model.keys.serviceRoleKey, .serviceRoleKey, env?.serviceRoleKey ?? false)
+      field(
+        "Supabase address", "https://database.example.com", $model.keys.supabaseURL, .supabaseURL,
+        env?.supabaseURL ?? false)
+      field(
+        "Publishable key (anon)", "sb_publishable_…", $model.keys.anonKey, .anonKey,
+        env?.anonKey ?? false)
+      field(
+        "Secret key (service role)", "sb_secret_…", $model.keys.serviceRoleKey, .serviceRoleKey,
+        env?.serviceRoleKey ?? false)
       Button {
         withAnimation(Move.house(400)) { showsDatabase.toggle() }
       } label: {
@@ -256,7 +281,9 @@ private struct SupabasePage: View {
       }
       .buttonStyle(.plain)
       if showsDatabase {
-        Note("Then give it the Postgres connection string of your Supabase. Without it you run the SQL by hand.")
+        Note(
+          "Then give it the Postgres connection string of your Supabase. Without it you run the SQL by hand."
+        )
         PaperField("postgres://…", text: $model.keys.databaseURL)
           .textInputAutocapitalization(.never).autocorrectionDisabled().padding(.bottom, 14)
       }
@@ -273,8 +300,10 @@ private struct SupabasePage: View {
       }
       if let sql = model.sql {
         VStack(alignment: .leading, spacing: 10) {
-          Text("Copy the SQL. Paste it into the SQL editor of your Supabase, and run it. Come back here.")
-            .ui(14.5, .regular)
+          Text(
+            "Copy the SQL. Paste it into the SQL editor of your Supabase, and run it. Come back here."
+          )
+          .ui(14.5, .regular)
           Key("Copy the SQL", sign: .copy) {
             UIPasteboard.general.string = sql
             Haptics.shared.play(.success)
@@ -297,8 +326,16 @@ private struct SupabasePage: View {
     return [
       ("Reached it", ok("url") || ok("auth")),
       ("Both keys work", ok("rest") && ok("service")),
-      (live?.ok == false ? "No live updates. Cascade asks by itself instead" : "Live updates are on", live?.ok ?? false),
-      ("Tables are ready", !model.steps.isEmpty && model.steps.allSatisfy { $0.status == .done || $0.status == .skipped }),
+      (
+        live?.ok == false
+          ? "No live updates. Cascade asks by itself instead" : "Live updates are on",
+        live?.ok ?? false
+      ),
+      (
+        "Tables are ready",
+        !model.steps.isEmpty
+          && model.steps.allSatisfy { $0.status == .done || $0.status == .skipped }
+      ),
     ]
   }
   private func field(
@@ -308,11 +345,14 @@ private struct SupabasePage: View {
     return VStack(alignment: .leading, spacing: 0) {
       Text(name).ui(14, .semibold).padding(.leading, 20).padding(.bottom, 6)
       if isSet {
-        Text("Set by the server").ui(16.5, .medium).foregroundStyle(Tone.soft).padding(.horizontal, 20)
-          .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-          .background(Tone.sheet.opacity(0.7), in: .capsule).padding(.bottom, 24)
+        Text("Set by the server").ui(16.5, .medium).foregroundStyle(Tone.soft).padding(
+          .horizontal, 20
+        )
+        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+        .background(Tone.sheet.opacity(0.7), in: .capsule).padding(.bottom, 24)
       } else {
-        PaperField(hint, text: text) {} after: {
+        PaperField(hint, text: text) {
+        } after: {
           if look?.ok == true {
             Glyph(.check, 22, weight: 2.6).foregroundStyle(Tone.fine).frame(width: 44, height: 44)
           } else if text.wrappedValue.isEmpty {
@@ -351,8 +391,10 @@ private struct FirstPasscode: View {
       SeaView(.lock, model: sea).ignoresSafeArea()
       VStack(spacing: 0) {
         Spacer()
-        Text("A passcode for the web app").font(Face.name(28, .title)).accessibilityAddTraits(.isHeader)
-        Text(first == nil ? "It opens Cascade in every browser. Six digits, or more" : "Once more").ui(15, .regular)
+        Text("A passcode for the web app").font(Face.name(28, .title)).accessibilityAddTraits(
+          .isHeader)
+        Text(first == nil ? "It opens Cascade in every browser. Six digits, or more" : "Once more")
+          .ui(15, .regular)
           .multilineTextAlignment(.center).padding(.top, 4).padding(.horizontal, 30)
         Dots(filled: code.count, of: of, shaken: shaken, checks: works).padding(.top, 22)
         Text(said.isEmpty ? " " : said).ui(15, .semibold).multilineTextAlignment(.center)
@@ -409,8 +451,10 @@ private struct LikesPage: View {
       like("SCP pages", "The whole library", Tone.rose, $model.likes.scp)
       like("SCP tales", "Stories, by their authors", Tone.lil, $model.likes.tales)
       like("This American Life", "Every episode since 1995", Tone.but, $model.likes.episodes)
-      Text("Your own feeds, one on each line").ui(14, .semibold).padding(.leading, 20).padding(.top, 14)
-        .padding(.bottom, 6)
+      Text("Your own feeds, one on each line").ui(14, .semibold).padding(.leading, 20).padding(
+        .top, 14
+      )
+      .padding(.bottom, 6)
       TextField("example.com", text: $model.feeds, axis: .vertical).lineLimit(1...6)
         .ui(16.5, .medium).tint(Tone.deep)
         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -420,8 +464,10 @@ private struct LikesPage: View {
         .padding(.top, 8).padding(.bottom, 14)
       VStack(alignment: .leading, spacing: 4) {
         Text("Two things to do on your server").ui(15, .bold)
-        Text("Switch off sign-ups in Supabase: GOTRUE_DISABLE_SIGNUP=true. Back up the /data folder.")
-          .ui(14.5, .regular).foregroundStyle(Tone.soft)
+        Text(
+          "Switch off sign-ups in Supabase: GOTRUE_DISABLE_SIGNUP=true. Back up the /data folder."
+        )
+        .ui(14.5, .regular).foregroundStyle(Tone.soft)
       }
       .padding(16).frame(maxWidth: .infinity, alignment: .leading)
       .background(Tone.sheet, in: .rect(cornerRadius: 26)).padding(.bottom, 8)
@@ -439,7 +485,9 @@ private struct LikesPage: View {
       opmlName = model.likes.opml == nil ? nil : url.lastPathComponent
     }
   }
-  private func like(_ name: String, _ about: String, _ colour: Color, _ on: Binding<Bool>) -> some View {
+  private func like(_ name: String, _ about: String, _ colour: Color, _ on: Binding<Bool>)
+    -> some View
+  {
     Button {
       Haptics.shared.play(.tick)
       on.wrappedValue.toggle()
@@ -469,14 +517,17 @@ private struct SettingTable: View {
     let now = model.filling
     VStack(alignment: .leading, spacing: 0) {
       Text("Setting your table").font(Face.name(36, .largeTitle)).accessibilityAddTraits(.isHeader)
-      Text(now?.done == true ? "The rest goes on by itself." : "About a minute, the first time only.")
-        .ui(15, .regular).foregroundStyle(Tone.soft).padding(.bottom, 20)
+      Text(
+        now?.done == true ? "The rest goes on by itself." : "About a minute, the first time only."
+      )
+      .ui(15, .regular).foregroundStyle(Tone.soft).padding(.bottom, 20)
       SeaView(.passing).frame(height: 44).padding(.horizontal, -24)
       ForEach(now?.steps ?? []) { step in
         HStack(spacing: 12) {
           VStack(alignment: .leading, spacing: 1) {
             Text(name(step)).font(Face.name(18))
-            Text(says(step)).ui(14, .regular).foregroundStyle(Tone.soft).contentTransition(.numericText())
+            Text(says(step)).ui(14, .regular).foregroundStyle(Tone.soft).contentTransition(
+              .numericText())
           }
           .frame(maxWidth: .infinity, alignment: .leading)
           if step.state == .done { Glyph(.check, 24, weight: 2.6) }
@@ -498,7 +549,9 @@ private struct SettingTable: View {
         try? await Task.sleep(for: .seconds(1))
         if let connection = desk.store.server?.connection,
           let new = try? await Founding.filling(connection)
-        { model.filling = new }
+        {
+          model.filling = new
+        }
       }
     }
   }

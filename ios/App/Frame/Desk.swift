@@ -30,7 +30,8 @@ import Wire
     case filling
   }
   enum Setting: Hashable {
-    case list, sources, here, looks, lock, passcode, devices, tokens, connection, files, about, refused
+    case list, sources, here, looks, lock, passcode, devices, tokens, connection, files, about,
+      refused
   }
 
   let store: Store
@@ -87,7 +88,10 @@ import Wire
     let from: CGRect?
   }
   struct Held: Identifiable {
-    enum What { case story(Story), episode(Episode) }
+    enum What {
+      case story(Story)
+      case episode(Episode)
+    }
     let what: What
     /// Where it lies on the screen.
     let from: CGRect
@@ -442,13 +446,19 @@ import Wire
   func sayIfNewer() {
     if let newer = Updates.shared.newer {
       island.say(
-        .init("version", "A new Cascade is ready", "Version \(newer.version)", sea: .calm, verb: "Get it") {
+        .init(
+          "version", "A new Cascade is ready", "Version \(newer.version)", sea: .calm,
+          verb: "Get it"
+        ) {
           Updates.shared.install()
           return true
         })
     } else if let end = Updates.shared.runsOut {
       island.say(
-        .init("version", "Cascade has to be renewed", "It opens until \(Words.day(end)).", sea: .calm, verb: "Renew") {
+        .init(
+          "version", "Cascade has to be renewed", "It opens until \(Words.day(end)).", sea: .calm,
+          verb: "Renew"
+        ) {
           Updates.shared.install()
           return true
         })

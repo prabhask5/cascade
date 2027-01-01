@@ -161,7 +161,9 @@ struct IslandView: View {
       .fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: .infinity, alignment: .leading)
       if let verb = word.verb {
-        Button { island.press() } label: {
+        Button {
+          island.press()
+        } label: {
           Text(verb).ui(14.5, .bold).lineLimit(1).fixedSize()
             .padding(.horizontal, 13).frame(minHeight: 38)
             .waits(island.waits)
@@ -206,13 +208,15 @@ struct SmallSeaView: View {
   private func draw(_ pen: GraphicsContext, _ size: CGSize, _ time: Double) {
     let storm = sea == .storm
     pen.fill(
-      Path(CGRect(origin: .zero, size: size)), with: .color(Color(hex: storm ? 0x191A33 : 0x202140)))
+      Path(CGRect(origin: .zero, size: size)), with: .color(Color(hex: storm ? 0x191A33 : 0x202140))
+    )
     if !storm {
       pen.fill(
         Path(ellipseIn: CGRect(x: size.width * 0.62, y: size.height * 0.12, width: 11, height: 11)),
         with: .color(Color(hex: 0xD8CC9A)))
     }
-    let colours: [UInt32] = storm ? [0x4A4569, 0x344672, 0x213058] : [0x746883, 0x495A83, 0x35477D]
+    let colours: [UInt32] =
+      storm ? [0x4A4569, 0x344672, 0x213058] : [0x746883, 0x495A83, 0x35477D]
     let high = storm ? 4.2 : sea == .lost ? 1.2 : 2.2
     func level(_ i: Int, _ x: Double) -> Double {
       size.height * (0.52 + Double(i) * 0.16)
@@ -225,7 +229,8 @@ struct SmallSeaView: View {
           let x = size.width * at
           let lean = atan2(level(1, x + 5) - level(1, x - 5), 10) * 0.8
           River.boat(
-            in: pen, at: CGPoint(x: x, y: level(1, x) - 2), half: sea == .fleet ? 7 : 11, lean: lean)
+            in: pen, at: CGPoint(x: x, y: level(1, x) - 2), half: sea == .fleet ? 7 : 11, lean: lean
+          )
         }
       }
       var water = Path()

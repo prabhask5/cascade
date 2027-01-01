@@ -65,15 +65,20 @@ import WidgetKit
       second: player.second, duration: player.duration, isPlaying: player.isPlaying, at: Date(),
       speed: player.speed, parts: player.parts.map(\.minutes))
     if let was = lastTold, playing != nil, was.isPlaying == state.isPlaying, was.part == state.part,
-      abs(was.second + (was.isPlaying ? state.at.timeIntervalSince(was.at) * was.speed : 0) - state.second) < 4
-    { return }
+      abs(
+        was.second + (was.isPlaying ? state.at.timeIntervalSince(was.at) * was.speed : 0)
+          - state.second) < 4
+    {
+      return
+    }
     lastTold = state
     let content = ActivityContent(
       state: state, staleDate: player.isPlaying ? Date().addingTimeInterval(8 * 3600) : nil)
     if let playing {
       Task { await playing.update(content) }
     } else {
-      playing = try? Activity.request(attributes: PlayingActivity(number: episode.number), content: content)
+      playing = try? Activity.request(
+        attributes: PlayingActivity(number: episode.number), content: content)
     }
     pause?.cancel()
     guard !player.isPlaying else { return }
@@ -92,8 +97,12 @@ import WidgetKit
   /// What was left over when the app was ended.
   static func tidy() {
     Task {
-      for one in Activity<PlayingActivity>.activities { await one.end(nil, dismissalPolicy: .immediate) }
-      for one in Activity<ComingActivity>.activities { await one.end(nil, dismissalPolicy: .immediate) }
+      for one in Activity<PlayingActivity>.activities {
+        await one.end(nil, dismissalPolicy: .immediate)
+      }
+      for one in Activity<ComingActivity>.activities {
+        await one.end(nil, dismissalPolicy: .immediate)
+      }
     }
   }
   static func tell(_ episodes: Episodes, _ library: Library) {
@@ -105,7 +114,9 @@ import WidgetKit
       let title = library.episodes[number]?.title ?? "Episode \(number)"
       Task {
         await one.end(
-          .init(state: .init(title: title, part: isHere ? 1 : 0, more: 0, isHere: isHere), staleDate: nil),
+          .init(
+            state: .init(title: title, part: isHere ? 1 : 0, more: 0, isHere: isHere),
+            staleDate: nil),
           dismissalPolicy: isHere ? .after(.now + 4) : .immediate)
       }
     }
@@ -115,10 +126,13 @@ import WidgetKit
       title: library.episodes[first.number]?.title ?? "Episode \(first.number)",
       part: (first.part * 50).rounded() / 50, more: all.count - 1, isHere: false)
     if let there = coming[first.number] {
-      if there.content.state != state { Task { await there.update(.init(state: state, staleDate: nil)) } }
+      if there.content.state != state {
+        Task { await there.update(.init(state: state, staleDate: nil)) }
+      }
     } else if coming.isEmpty {
       coming[first.number] = try? Activity.request(
-        attributes: ComingActivity(number: first.number), content: .init(state: state, staleDate: nil))
+        attributes: ComingActivity(number: first.number),
+        content: .init(state: state, staleDate: nil))
     }
   }
 
@@ -147,13 +161,15 @@ import WidgetKit
 struct Phrases: AppShortcutsProvider {
   static var appShortcuts: [AppShortcut] {
     AppShortcut(
-      intent: GoOn(), phrases: ["Go on with my episode in \(.applicationName)", "Pause \(.applicationName)"],
+      intent: GoOn(),
+      phrases: ["Go on with my episode in \(.applicationName)", "Pause \(.applicationName)"],
       shortTitle: "Go on", systemImageName: "play.fill")
     AppShortcut(
       intent: FetchForRide(), phrases: ["Fetch for a ride with \(.applicationName)"],
       shortTitle: "Fetch for a ride", systemImageName: "arrow.down.circle")
     AppShortcut(
-      intent: StopByItself(), phrases: ["Stop \(.applicationName) by itself"], shortTitle: "Stop by itself",
+      intent: StopByItself(), phrases: ["Stop \(.applicationName) by itself"],
+      shortTitle: "Stop by itself",
       systemImageName: "moon")
   }
 }

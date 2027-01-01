@@ -22,7 +22,8 @@ struct SourcesPage: View {
       MixBar(store: store)
       ForEach(store.library.activeSources) { source in row(source) }
       if adds {
-        PaperField("example.com", text: $address) {} after: {
+        PaperField("example.com", text: $address) {
+        } after: {
           SmallKey("Add", waits: desk.presses.shows("add")) { add() }
         }
         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -65,15 +66,21 @@ struct SourcesPage: View {
         } label: {
           VStack(alignment: .leading, spacing: 1) {
             Text(source.title).strikethrough(isGoing).font(Face.name(18))
-            Text(source.kind == .feed ? Words.checked(source) : source.subtitle ?? Words.checked(source))
-              .ui(14, .regular).foregroundStyle(Tone.soft)
+            Text(
+              source.kind == .feed
+                ? Words.checked(source) : source.subtitle ?? Words.checked(source)
+            )
+            .ui(14, .regular).foregroundStyle(Tone.soft)
           }
           .multilineTextAlignment(.leading)
           .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
         }
         .buttonStyle(.plain).accessibilityHint("Shows more")
-        Button { turn(source) } label: {
-          PaperSwitch(isOn: isOn, waits: desk.presses.shows("turn-\(source.id)")).frame(minHeight: 44)
+        Button {
+          turn(source)
+        } label: {
+          PaperSwitch(isOn: isOn, waits: desk.presses.shows("turn-\(source.id)")).frame(
+            minHeight: 44)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(source.title).accessibilityAddTraits(.isToggle)
@@ -129,7 +136,8 @@ struct SourcesPage: View {
   }
   private func take(_ source: Source) {
     desk.ask(
-      "Take away \(source.title)?", "No new stories come from it. What came stays.", verb: "Take it away"
+      "Take away \(source.title)?", "No new stories come from it. What came stays.",
+      verb: "Take it away"
     ) {
       going.insert(source.id)
       desk.question = nil
@@ -145,7 +153,10 @@ struct SourcesPage: View {
   }
   private func add() {
     let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard text.count > 2 else { return addWrong = "Where is it? Such as example.com." }
+    guard text.count > 2 else {
+      addWrong = "Where is it? Such as example.com."
+      return
+    }
     addWrong = nil
     desk.presses.press("add") {
       do {
@@ -162,7 +173,10 @@ struct SourcesPage: View {
   }
   private func list() {
     let all = numbers.split { !$0.isNumber }.compactMap { Int($0) }.filter { $0 > 0 }
-    guard !all.isEmpty else { return numbersWrong = "Numbers, such as 550, 513." }
+    guard !all.isEmpty else {
+      numbersWrong = "Numbers, such as 550, 513."
+      return
+    }
     numbersWrong = nil
     desk.presses.press("numbers") {
       do {
@@ -173,8 +187,13 @@ struct SourcesPage: View {
         let not = done.unknown.map(String.init).joined(separator: ", ")
         desk.say(
           "\(done.added) \(done.added == 1 ? "is" : "are") on My list.",
-          not.isEmpty ? nil : "\(not) \(done.unknown.count == 1 ? "is" : "are") not in the archive.")
-        if done.unknown.isEmpty { numbers = "" } else { numbersWrong = "\(not) not in the archive." }
+          not.isEmpty ? nil : "\(not) \(done.unknown.count == 1 ? "is" : "are") not in the archive."
+        )
+        if done.unknown.isEmpty {
+          numbers = ""
+        } else {
+          numbersWrong = "\(not) not in the archive."
+        }
       } catch {
         Haptics.shared.play(.error)
         numbersWrong = Desk.why(error)
@@ -217,7 +236,8 @@ struct MixBar: View {
           VStack(alignment: .leading) {
             Text(name).font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
             Spacer()
-            Text("\(share)%").font(.custom("Caprasimo-Regular", fixedSize: 23)).contentTransition(.numericText())
+            Text("\(share)%").font(.custom("Caprasimo-Regular", fixedSize: 23)).contentTransition(
+              .numericText())
           }
           .foregroundStyle(Tone.ink).padding(12)
         } else if share >= 5 {
@@ -316,7 +336,8 @@ struct HerePage: View {
       }
       Key("Clear its episodes", waits: desk.presses.shows("storage")) {
         desk.ask(
-          "Clear its episodes?", "Your server fetches one again when you play it. What is here stays.",
+          "Clear its episodes?",
+          "Your server fetches one again when you play it. What is here stays.",
           verb: "Clear them"
         ) {
           do {
@@ -401,17 +422,23 @@ struct FilesPage: View {
       let isMine = url.startAccessingSecurityScopedResource()
       defer { if isMine { url.stopAccessingSecurityScopedResource() } }
       guard let server = desk.store.server else { throw Trouble.signedOut }
-      guard let data = try? Data(contentsOf: url) else { return said = "That file could not be read." }
+      guard let data = try? Data(contentsOf: url) else {
+        said = "That file could not be read."
+        return
+      }
       if what == .feeds {
         let got = try await server.bring(feeds: String(decoding: data, as: UTF8.self))
         var text = "\(got.added) added, \(got.already) were here already."
         if !got.failed.isEmpty {
-          text += " Not added: " + got.failed.map { "\($0.address) (\($0.message))" }.joined(separator: ", ")
+          text +=
+            " Not added: "
+            + got.failed.map { "\($0.address) (\($0.message))" }.joined(separator: ", ")
         }
         said = text
       } else {
         guard (try? JSONSerialization.jsonObject(with: data)) is [String: Any] else {
-          return said = "That is not a file from here."
+          said = "That is not a file from here."
+          return
         }
         let got = try await server.bring(everything: data)
         said =

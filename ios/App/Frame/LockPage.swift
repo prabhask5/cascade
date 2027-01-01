@@ -31,9 +31,16 @@ struct LockPage: View {
           } other: {
             Task { await look() }
           } delete: {
-            if !checks { _ = code.popLast(); sea.digits(code.count) }
+            if !checks {
+              _ = code.popLast()
+              sea.digits(code.count)
+            }
           }
-          .typesDigits { type($0) } delete: { if !checks { _ = code.popLast() } }
+          .typesDigits {
+            type($0)
+          } delete: {
+            if !checks { _ = code.popLast() }
+          }
         }
         .frame(maxWidth: .infinity)
         .padding(.top, top)
@@ -64,8 +71,11 @@ struct LockPage: View {
       .frame(width: 150, height: 150)
       .background(.black, in: .rect(cornerRadius: 44))
       .phaseAnimator([-28.0, 28.0]) { view, turn in
-        view.rotation3DEffect(.degrees(lock.face == .looks && !Motion.isStill ? turn : 0), axis: (0, 1, 0))
-      } animation: { _ in .easeInOut(duration: 0.9) }
+        view.rotation3DEffect(
+          .degrees(lock.face == .looks && !Motion.isStill ? turn : 0), axis: (0, 1, 0))
+      } animation: { _ in
+        .easeInOut(duration: 0.9)
+      }
       .padding(.top, 13).ignoresSafeArea()
       .transition(.scale(scale: 0.4, anchor: .top).combined(with: .opacity))
       .accessibilityLabel("Face ID looks")
@@ -99,7 +109,9 @@ struct LockPage: View {
     Task {
       let began = ContinuousClock.now
       let answer = await lock.enter(code)
-      if !Motion.isStill { try? await Task.sleep(until: began + .milliseconds(420), clock: .continuous) }
+      if !Motion.isStill {
+        try? await Task.sleep(until: began + .milliseconds(420), clock: .continuous)
+      }
       checks = false
       switch answer {
       case .right: right()
@@ -129,7 +141,11 @@ struct LockPage: View {
     blocked = true
     Task {
       if !Move.isLess, !Motion.isStill { try? await Task.sleep(for: .milliseconds(620)) }
-      withAnimation(Move.or(.easeIn(duration: 0.36))) { goes = true } completion: { opened() }
+      withAnimation(Move.or(.easeIn(duration: 0.36))) {
+        goes = true
+      } completion: {
+        opened()
+      }
     }
   }
   private func count() async {
@@ -142,7 +158,10 @@ struct LockPage: View {
     if said.hasPrefix("Too many") { said = "" }
   }
   #if STEPS
-    init(lock: Lock, pretend code: String, said: String = "", opened: @escaping @MainActor () -> Void = {}) {
+    init(
+      lock: Lock, pretend code: String, said: String = "",
+      opened: @escaping @MainActor () -> Void = {}
+    ) {
       self.lock = lock
       self.opened = opened
       _code = State(initialValue: code)
@@ -209,16 +228,25 @@ struct ChoosePasscode: View {
           .multilineTextAlignment(.center).padding(.horizontal, 30)
           .accessibilityAddTraits(.isHeader)
         Dots(filled: code.count, of: of, shaken: shaken, checks: checks).padding(.top, 22)
-        Text(said.isEmpty ? " " : said).ui(15, .semibold).foregroundStyle(.white).frame(minHeight: 44)
-          .accessibilityIdentifier("choose-said")
+        Text(said.isEmpty ? " " : said).ui(15, .semibold).foregroundStyle(.white).frame(
+          minHeight: 44
+        )
+        .accessibilityIdentifier("choose-said")
         Keypad(special: step == .new && long < Lock.longest ? .word("Longer") : .none) {
           type($0)
         } other: {
           long += 2
         } delete: {
-          if !checks { _ = code.popLast(); sea.digits(min(6, code.count)) }
+          if !checks {
+            _ = code.popLast()
+            sea.digits(min(6, code.count))
+          }
         }
-        .typesDigits { type($0) } delete: { if !checks { _ = code.popLast() } }
+        .typesDigits {
+          type($0)
+        } delete: {
+          if !checks { _ = code.popLast() }
+        }
       }
       .padding(.bottom, 24)
     }
@@ -292,8 +320,10 @@ struct OfferFace: View {
     ZStack(alignment: .top) {
       SeaView(.lock).ignoresSafeArea()
       VStack(spacing: 0) {
-        Text("Open it with your face?").font(Face.name(34, .largeTitle)).multilineTextAlignment(.center)
-          .accessibilityAddTraits(.isHeader)
+        Text("Open it with your face?").font(Face.name(34, .largeTitle)).multilineTextAlignment(
+          .center
+        )
+        .accessibilityAddTraits(.isHeader)
         Text("Face ID then looks first, whenever Cascade is locked. The passcode always works too.")
           .ui(15, .regular).foregroundStyle(Tone.soft).multilineTextAlignment(.center)
           .padding(.top, 8).padding(.bottom, 26)
@@ -302,7 +332,8 @@ struct OfferFace: View {
           Task {
             let used = await desk.lock.useFace(true, why: "Opens Cascade")
             asks = false
-            desk.say("The lock is on.", used ? "Face ID looks first." : "It asks for your passcode.")
+            desk.say(
+              "The lock is on.", used ? "Face ID looks first." : "It asks for your passcode.")
             done()
           }
         }
@@ -311,7 +342,8 @@ struct OfferFace: View {
           done()
         }
         .padding(.top, 10)
-        Note("It is in Settings, under Lock, at any time.").multilineTextAlignment(.center).padding(.top, 6)
+        Note("It is in Settings, under Lock, at any time.").multilineTextAlignment(.center).padding(
+          .top, 6)
       }
       .foregroundStyle(Tone.ink)
       .fixedSize(horizontal: false, vertical: true)

@@ -491,7 +491,8 @@ struct Blank: View {
   var body: some View {
     RoundedRectangle(cornerRadius: radius ?? (height ?? 32) / 2).fill(colour)
       .overlay {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: still || Motion.isStill)) { clock in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: still || Motion.isStill)) {
+          clock in
           let time = clock.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.9)
           GeometryReader { room in
             LinearGradient(
@@ -516,7 +517,8 @@ struct PaperField<Before: View, After: View>: View {
   @ViewBuilder let before: () -> Before
   @ViewBuilder let after: () -> After
   init(
-    _ hint: String, text: Binding<String>, @ViewBuilder before: @escaping () -> Before = { EmptyView() },
+    _ hint: String, text: Binding<String>,
+    @ViewBuilder before: @escaping () -> Before = { EmptyView() },
     @ViewBuilder after: @escaping () -> After = { EmptyView() }
   ) {
     self.hint = hint

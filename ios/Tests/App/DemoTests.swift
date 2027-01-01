@@ -48,7 +48,8 @@ import Testing
     for frame in 0...180 {
       var boat = Boat(x: 0, size: 40)
       _ = FoldAway.place(
-        &boat, at: Double(frame) / 180, card: .init(x: 16, y: 300, w: 179, h: 240), screen: (402, 874),
+        &boat, at: Double(frame) / 180, card: .init(x: 16, y: 300, w: 179, h: 240),
+        screen: (402, 874),
         waterTop: 85)
       let now = CGPoint(x: boat.x, y: boat.y)
       if let last { #expect(hypot(now.x - last.x, now.y - last.y) < 24, "frame \(frame)") }

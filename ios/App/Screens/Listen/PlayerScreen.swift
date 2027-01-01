@@ -29,7 +29,8 @@ struct PlayerScreen: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .padding(.top, 226)
-        FootWaves(colours: [Tone.apr, Tone.rose, Tone.aqua], height: 122, rests: desk.playing.q < 1)
+        FootWaves(
+          colours: [Tone.apr, Tone.rose, Tone.aqua], height: 122, rests: desk.playing.q < 1)
         keys
         controls
       }
@@ -47,7 +48,8 @@ struct PlayerScreen: View {
     let player: Player
     let sea: SeaModel
     var body: some View {
-      TimelineView(.animation(minimumInterval: 1 / 15, paused: !player.isPlaying || Motion.isStill)) { _ in
+      TimelineView(.animation(minimumInterval: 1 / 15, paused: !player.isPlaying || Motion.isStill))
+      { _ in
         let _ = { sea.loudness = player.isPlaying ? 0.4 + player.loudness * 0.6 : 0.1 }()
         Color.clear
       }
@@ -120,7 +122,8 @@ struct PlayerScreen: View {
           DragGesture(minimumDistance: 0)
             .onChanged { drag in
               if under == nil { Haptics.shared.play(.tick) }
-              under = River(boat: 27, inset: 16).place(under: drag.location.x, in: CGSize(width: riverWidth, height: 104))
+              under = River(boat: 27, inset: 16).place(
+                under: drag.location.x, in: CGSize(width: riverWidth, height: 104))
             }
             .onEnded { _ in
               if let under { player.seek(to: under * length) }
@@ -129,7 +132,11 @@ struct PlayerScreen: View {
               Sounds.shared.play(.plop)
             }
         )
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { riverWidth = $0 }
+        .onGeometryChange(for: CGFloat.self) {
+          $0.size.width
+        } action: {
+          riverWidth = $0
+        }
         .accessibilityElement().accessibilityLabel("Where it is")
         .accessibilityValue("\(Words.clock(player.second)) of \(Words.clock(player.duration))")
         .accessibilityAdjustableAction { player.by($0 == .increment ? 30 : -15) }
@@ -187,7 +194,9 @@ struct PlayerScreen: View {
               if on {
                 GeometryReader { room in
                   Tone.ink.opacity(0.13)
-                    .frame(width: room.size.width * min(1, max(0, (player.second - part.from) / max(1, part.to - part.from))))
+                    .frame(
+                      width: room.size.width
+                        * min(1, max(0, (player.second - part.from) / max(1, part.to - part.from))))
                 }
               }
             }
@@ -205,17 +214,23 @@ struct PlayerScreen: View {
     return Group {
       switch download?.step {
       case .here:
-        Line(.download, "On this phone", "\(Words.size(download?.size ?? 0)), plays with no signal", "Remove") {
+        Line(
+          .download, "On this phone", "\(Words.size(download?.size ?? 0)), plays with no signal",
+          "Remove"
+        ) {
           desk.letGo(episode)
         }
       case .wanted, .server, .coming:
         let part = Int(((download?.part ?? 0) * 100).rounded())
         Line(
           .download, "Coming to this phone",
-          download?.step == .coming ? "\(part)%. It plays meanwhile" : "Your server is getting it", "Stop"
+          download?.step == .coming ? "\(part)%. It plays meanwhile" : "Your server is getting it",
+          "Stop"
         ) { desk.episodes.drop(episode.number) }
       case .failed:
-        Line(.download, "Not on this phone", download?.message ?? "", "Try again") { desk.episodes.get(episode.number) }
+        Line(.download, "Not on this phone", download?.message ?? "", "Try again") {
+          desk.episodes.get(episode.number)
+        }
       case nil:
         Line(.download, "Not on this phone", "Plays while there is signal", "Download") {
           desk.episodes.get(episode.number)
@@ -244,7 +259,8 @@ struct PlayerScreen: View {
     let verb: String
     let action: @MainActor () -> Void
     init(
-      _ sign: Sign, _ name: String, _ about: String, _ verb: String, action: @escaping @MainActor () -> Void
+      _ sign: Sign, _ name: String, _ about: String, _ verb: String,
+      action: @escaping @MainActor () -> Void
     ) {
       self.sign = sign
       self.name = name
@@ -289,7 +305,9 @@ struct PlayerScreen: View {
             .foregroundStyle(Tone.ink).padding(.horizontal, 16).frame(height: 44)
             .contentTransition(.numericText()).glassy(in: .capsule)
         }
-        .buttonStyle(Gives()).accessibilityLabel("Speed").accessibilityValue(Self.said(player.speed))
+        .buttonStyle(Gives()).accessibilityLabel("Speed").accessibilityValue(
+          Self.said(player.speed)
+        )
         .accessibilityIdentifier("speed")
         RoundKey(.moon, "Sleep timer", filled: player.sleep != nil) {
           Haptics.shared.play(.tap)
@@ -308,7 +326,9 @@ struct PlayerScreen: View {
     HStack {
       skip(15, "Back 15 seconds", forward: false) { player.by(-15) }
       Spacer()
-      Button { player.toggle() } label: {
+      Button {
+        player.toggle()
+      } label: {
         Glyph(player.wantsToPlay ? .pause : .play, 33).foregroundStyle(Color(hex: 0x25243F))
           .frame(width: 76, height: 76)
           .waits(player.waits, in: .rect(cornerRadius: 38))
@@ -316,7 +336,8 @@ struct PlayerScreen: View {
             RoundedRectangle(cornerRadius: player.wantsToPlay ? 38 : 28).fill(Color(hex: 0xF5E8B2))
               .overlay {
                 RoundedRectangle(cornerRadius: player.wantsToPlay ? 38 : 28).fill(
-                  LinearGradient(colors: [.white.opacity(0.7), .clear], startPoint: .top, endPoint: .center))
+                  LinearGradient(
+                    colors: [.white.opacity(0.7), .clear], startPoint: .top, endPoint: .center))
               }
               .shadow(color: .black.opacity(0.22), radius: 7, y: 6)
           }
@@ -334,7 +355,9 @@ struct PlayerScreen: View {
     .padding(.horizontal, Measure.glass).padding(.bottom, Measure.glass)
     .frame(maxHeight: .infinity, alignment: .bottom)
   }
-  private func skip(_ seconds: Int, _ name: String, forward: Bool, action: @escaping @MainActor () -> Void)
+  private func skip(
+    _ seconds: Int, _ name: String, forward: Bool, action: @escaping @MainActor () -> Void
+  )
     -> some View
   {
     Button {

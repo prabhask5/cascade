@@ -106,7 +106,9 @@ struct Under: ViewModifier {
     func body(content: Content) -> some View {
       let t = min(1, max(0, q))
       content
-        .overlay { Color(hex: 0x0A0A1C).opacity(0.55 * t).ignoresSafeArea().allowsHitTesting(false) }
+        .overlay {
+          Color(hex: 0x0A0A1C).opacity(0.55 * t).ignoresSafeArea().allowsHitTesting(false)
+        }
         .clipShape(.rect(cornerRadius: t > 0 ? 55 : 0))
         .scaleEffect(1 - (1 - to) * t)
         .accessibilityHidden(t > 0.5)

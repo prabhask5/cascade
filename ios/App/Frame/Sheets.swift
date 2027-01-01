@@ -25,8 +25,11 @@ struct FromBelow: View {
       switch small {
       case .sleep: SleepSheet(desk: desk).transition(rise)
       case .textSize:
-        GlassFromBelow(away: { desk.sheet = nil }) {
-          SizeRiver(store: desk.store).padding(EdgeInsets(top: 20, leading: 20, bottom: 26, trailing: 20))
+        GlassFromBelow {
+          desk.sheet = nil
+        } content: {
+          SizeRiver(store: desk.store).padding(
+            EdgeInsets(top: 20, leading: 20, bottom: 26, trailing: 20))
         }
         .transition(rise)
       default: EmptyView()
@@ -53,7 +56,8 @@ struct GlassFromBelow<Content: View>: View {
 
   var body: some View {
     let shape = UnevenRoundedRectangle(
-      topLeadingRadius: 40, bottomLeadingRadius: 50, bottomTrailingRadius: 50, topTrailingRadius: 40)
+      topLeadingRadius: 40, bottomLeadingRadius: 50, bottomTrailingRadius: 50, topTrailingRadius: 40
+    )
     VStack(spacing: 0) {
       Capsule().fill(Tone.ink.opacity(0.28)).frame(width: 36, height: 5).padding(.top, 8)
         .accessibilityHidden(true)
@@ -93,14 +97,17 @@ private struct QuestionSheet: View {
   @State private var waits = false
   @Environment(\.dynamicTypeSize) private var size
   var body: some View {
-    GlassFromBelow(away: { if !runs { stay() } }) {
+    GlassFromBelow {
+      if !runs { stay() }
+    } content: {
       VStack(alignment: .leading, spacing: 0) {
         Text(question.title).font(Face.name(24, .title2)).accessibilityAddTraits(.isHeader)
           .padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 8)
         Text(question.line).ui(15, .regular).foregroundStyle(Tone.soft)
           .padding(.horizontal, 10).padding(.bottom, 16)
         let layout =
-          size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+          size.isAccessibilitySize
+          ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         layout {
           Key(question.verb, .red, waits: waits) { go() }.accessibilityIdentifier("yes")
           Key("Stay") { if !runs { stay() } }.accessibilityIdentifier("stay")
@@ -141,20 +148,32 @@ private struct ProofSheet: View {
   private var length: Int { store.about?.passcode?.length ?? 6 }
 
   var body: some View {
-    GlassFromBelow(away: { if !asks { proof.done(false) } }) {
+    GlassFromBelow {
+      if !asks { proof.done(false) }
+    } content: {
       VStack(spacing: 0) {
         Text("Your Cascade’s passcode").font(Face.name(24, .title2)).padding(.top, 16)
           .accessibilityAddTraits(.isHeader)
-        Text("The web app’s. Asked each time, never kept.").ui(14, .regular).opacity(0.85).padding(.top, 2)
+        Text("The web app’s. Asked each time, never kept.").ui(14, .regular).opacity(0.85).padding(
+          .top, 2)
         Dots(filled: code.count, of: length, shaken: shaken, checks: waits).padding(.top, 20)
         Text(said.isEmpty ? " " : said).ui(15, .semibold).frame(minHeight: 30)
           .accessibilityIdentifier("proof-said")
-        Keypad(special: .word("Cancel"), low: true, rests: rests != nil) { type($0) } other: {
+        Keypad(special: .word("Cancel"), low: true, rests: rests != nil) {
+          type($0)
+        } other: {
           if !asks { proof.done(false) }
         } delete: {
-          if !asks { _ = code.popLast(); sea.digits(code.count) }
+          if !asks {
+            _ = code.popLast()
+            sea.digits(code.count)
+          }
         }
-        .typesDigits { type($0) } delete: { if !asks { _ = code.popLast() } }
+        .typesDigits {
+          type($0)
+        } delete: {
+          if !asks { _ = code.popLast() }
+        }
       }
       .foregroundStyle(.white)
       .padding(.bottom, 24)
@@ -164,7 +183,8 @@ private struct ProofSheet: View {
       SeaView(.ask, model: sea)
         .clipShape(
           UnevenRoundedRectangle(
-            topLeadingRadius: 40, bottomLeadingRadius: 50, bottomTrailingRadius: 50, topTrailingRadius: 40)
+            topLeadingRadius: 40, bottomLeadingRadius: 50, bottomTrailingRadius: 50,
+            topTrailingRadius: 40)
         )
         .padding(8).ignoresSafeArea()
     }
@@ -184,7 +204,10 @@ private struct ProofSheet: View {
   }
   private func type(_ digit: Int) {
     guard !asks, rests == nil, code.count < length else { return }
-    guard store.hasSignal else { return said = "Only your server knows it. It needs signal." }
+    guard store.hasSignal else {
+      said = "Only your server knows it. It needs signal."
+      return
+    }
     said = ""
     code.append(String(digit))
     sea.digits(code.count)
@@ -240,22 +263,30 @@ private struct SleepSheet: View {
   let desk: Desk
   private var player: Player { desk.player }
   var body: some View {
-    GlassFromBelow(away: { desk.sheet = nil }) {
+    GlassFromBelow {
+      desk.sheet = nil
+    } content: {
       VStack(alignment: .leading, spacing: 8) {
-        Text(player.sleep == nil ? "Stop by itself" : "Stops by itself").font(Face.name(24, .title2))
-          .accessibilityAddTraits(.isHeader).padding(.horizontal, 10).padding(.top, 14)
-          .padding(.bottom, 4)
+        Text(player.sleep == nil ? "Stop by itself" : "Stops by itself").font(
+          Face.name(24, .title2)
+        )
+        .accessibilityAddTraits(.isHeader).padding(.horizontal, 10).padding(.top, 14)
+        .padding(.bottom, 4)
         if let sleep = player.sleep {
           row("Do not stop", says(sleep), Tone.sheet) { player.sleep = nil }
         }
         ForEach([15, 30, 45], id: \.self) { minutes in
-          row("In \(minutes) minutes", "Your place is kept", [15: Tone.peri, 30: Tone.lil][minutes] ?? Tone.rose) {
+          row(
+            "In \(minutes) minutes", "Your place is kept",
+            [15: Tone.peri, 30: Tone.lil][minutes] ?? Tone.rose
+          ) {
             player.sleep = .at(Date().addingTimeInterval(Double(minutes) * 60))
           }
         }
         let part = Playing.part(at: player.second, in: player.parts)
         row(
-          part == nil ? "At the end" : "At the end of this part", part?.title ?? "Of the episode", Tone.but
+          part == nil ? "At the end" : "At the end of this part", part?.title ?? "Of the episode",
+          Tone.but
         ) { player.sleep = .end(part?.to ?? max(0, player.duration - 1)) }
       }
       .padding(EdgeInsets(top: 0, leading: 14, bottom: 22, trailing: 14))
@@ -263,11 +294,14 @@ private struct SleepSheet: View {
   }
   private func says(_ sleep: Playing.Sleep) -> String {
     switch sleep {
-    case .at(let date): "It would in \(max(1, Int((date.timeIntervalSinceNow / 60).rounded(.up)))) min"
+    case .at(let date):
+      "It would in \(max(1, Int((date.timeIntervalSinceNow / 60).rounded(.up)))) min"
     case .end: "It would at the end of this part"
     }
   }
-  private func row(_ name: String, _ about: String, _ colour: Color, action: @escaping @MainActor () -> Void)
+  private func row(
+    _ name: String, _ about: String, _ colour: Color, action: @escaping @MainActor () -> Void
+  )
     -> some View
   {
     Button {
@@ -411,7 +445,9 @@ struct HeldMenu: View {
     .onAppear { withAnimation(Move.house(480)) { isOpen = true } }
   }
   private func close() {
-    withAnimation(Move.or(.easeIn(duration: 0.18))) { isOpen = false } completion: {
+    withAnimation(Move.or(.easeIn(duration: 0.18))) {
+      isOpen = false
+    } completion: {
       if desk.held?.id == held.id { desk.held = nil }
     }
   }
@@ -438,18 +474,21 @@ struct HeldMenu: View {
         desk.keep(story, true)
       }
       let take = Item(
-        name: "Take it out of Saved", about: story.isFinished ? "Stays under Finished" : "Goes back to Browse",
+        name: "Take it out of Saved",
+        about: story.isFinished ? "Stays under Finished" : "Goes back to Browse",
         sign: .bookmark
       ) { desk.keep(story, false) }
       let back = Item(name: "Put it back", about: "On the table again, on top", sign: .undo) {
         desk.putBack(story)
       }
       let done = Item(
-        name: "Done with it", about: story.isSaved ? "Goes to Finished, and stays here" : "Goes to Finished",
+        name: "Done with it",
+        about: story.isSaved ? "Goes to Finished, and stays here" : "Goes to Finished",
         sign: .check
       ) { desk.finish(story, from: self.held.from) }
       let remove = Item(
-        name: story.isSaved ? "Remove it" : "Remove from Browse", about: "Only search finds it after this",
+        name: story.isSaved ? "Remove it" : "Remove from Browse",
+        about: "Only search finds it after this",
         sign: .bin
       ) { desk.remove(story) }
       if story.isFinished { return [back, story.isSaved ? take : save] }
@@ -478,7 +517,9 @@ struct HeldMenu: View {
           })
       }
       out.append(
-        Item(name: "Remove from this phone", about: "Your place is kept", sign: .bin) { desk.letGo(episode) })
+        Item(name: "Remove from this phone", about: "Your place is kept", sign: .bin) {
+          desk.letGo(episode)
+        })
     case .wanted, .server, .coming:
       out.append(
         Item(name: "Stop the download", about: "What came of it is let go", sign: .cross) {
@@ -497,7 +538,9 @@ struct HeldMenu: View {
         })
     } else {
       out.append(
-        Item(name: "Heard it", about: "Marks it, on every device", sign: .check) { desk.store.heard(number) })
+        Item(name: "Heard it", about: "Marks it, on every device", sign: .check) {
+          desk.store.heard(number)
+        })
     }
     if listen?.onList == true {
       out.append(
@@ -506,7 +549,9 @@ struct HeldMenu: View {
         })
     } else {
       out.append(
-        Item(name: "Put on My list", about: "At the end of it", sign: .list) { desk.store.list(number, true) })
+        Item(name: "Put on My list", about: "At the end of it", sign: .list) {
+          desk.store.list(number, true)
+        })
     }
     return out
   }

@@ -20,7 +20,11 @@ struct ListenScreen: View {
           VStack(spacing: 0) {
             head.id("top")
             LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
-              Section { strips } header: { shelves }
+              Section {
+                strips
+              } header: {
+                shelves
+              }
             }
             .padding(.horizontal, Measure.margin)
             .padding(.bottom, 170)
@@ -31,8 +35,11 @@ struct ListenScreen: View {
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
         .ignoresSafeArea(edges: .top)
-        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: {
-          _, y in desk.bar.scrolled(to: y)
+        .onScrollGeometryChange(for: CGFloat.self) {
+          $0.contentOffset.y + $0.contentInsets.top
+        } action: {
+          _, y in
+          desk.bar.scrolled(to: y)
         }
         .onChange(of: desk.bar.tops) {
           if desk.tab == .listen { withAnimation(Move.page) { to.scrollTo("top", anchor: .top) } }
@@ -56,8 +63,10 @@ struct ListenScreen: View {
     }
     .frame(height: 212, alignment: .top)
     .overlay(alignment: .bottom) {
-      CutEdge(turn: 1).fill(Tone.ground).frame(height: 35).shadow(color: Tone.shade, radius: 5, y: -5)
-        .offset(y: 1)
+      CutEdge(turn: 1).fill(Tone.ground).frame(height: 35).shadow(
+        color: Tone.shade, radius: 5, y: -5
+      )
+      .offset(y: 1)
     }
   }
   private var shelves: some View {
@@ -72,7 +81,9 @@ struct ListenScreen: View {
         .autocorrectionDisabled().submitLabel(.search).focused($writes)
         .accessibilityIdentifier("find-episode")
         if !model.words.isEmpty {
-          Button { model.words = "" } label: {
+          Button {
+            model.words = ""
+          } label: {
             Glyph(.cross, 18, weight: 2).foregroundStyle(Tone.soft).frame(width: 44, height: 44)
           }
           .accessibilityLabel("Clear")
@@ -82,7 +93,8 @@ struct ListenScreen: View {
       .glassy(in: .capsule)
       Chips(
         [
-          (.mine, "My list \(library.myListCount)"), (.here, "On this phone \(desk.episodes.here.count)"),
+          (.mine, "My list \(library.myListCount)"),
+          (.here, "On this phone \(desk.episodes.here.count)"),
           (.unheard, "Not heard"), (.year, "By year"),
         ], chosen: model.shelf, small: true
       ) { new in
@@ -96,7 +108,9 @@ struct ListenScreen: View {
 
   @ViewBuilder private var strips: some View {
     if desk.store.stage == .opening {
-      VStack(spacing: 8) { ForEach(0..<7, id: \.self) { _ in Blank(height: 72, colour: Tone.sheet, radius: 20) } }
+      VStack(spacing: 8) {
+        ForEach(0..<7, id: \.self) { _ in Blank(height: 72, colour: Tone.sheet, radius: 20) }
+      }
     } else if library.episodes.isEmpty {
       EmptyPage(
         .archive, "The archive is on its way",
@@ -120,7 +134,9 @@ struct ListenScreen: View {
       if all.isEmpty {
         switch model.shelf {
         case .mine:
-          EmptyPage(.list, "Your list is empty", "Hold any episode to put it here.", "See every episode") { every() }
+          EmptyPage(
+            .list, "Your list is empty", "Hold any episode to put it here.", "See every episode"
+          ) { every() }
         case .here:
           EmptyPage(
             .here, "Nothing is on this phone", "Download an episode, and it plays with no signal.",
@@ -263,7 +279,9 @@ struct StripView: View {
     }
   }
   private var playKey: some View {
-    Button { if isMine { desk.player.toggle() } else { desk.play(episode) } } label: {
+    Button {
+      if isMine { desk.player.toggle() } else { desk.play(episode) }
+    } label: {
       Glyph(plays ? .pause : .play, 22).foregroundStyle(Tone.ink).frame(width: 44, height: 44)
         .waits(isMine && desk.player.waits, in: .circle)
     }
@@ -318,7 +336,8 @@ struct Pill: ButtonStyle {
 private struct Jump: ViewModifier {
   let times: Int
   func body(content: Content) -> some View {
-    content.keyframeAnimator(initialValue: CGSize(width: 1, height: 1), trigger: times) { view, at in
+    content.keyframeAnimator(initialValue: CGSize(width: 1, height: 1), trigger: times) {
+      view, at in
       view.scaleEffect(x: at.width, y: at.height)
     } keyframes: { _ in
       KeyframeTrack(\.width) {
@@ -378,7 +397,8 @@ struct TideView: View {
         pen.stroke(water, with: .color(.white.opacity(0.35)), lineWidth: 1.2)
         let y = size.height - 16
         River.boat(
-          in: pen, at: CGPoint(x: min(size.width - 20, edge(y) + 16), y: y + sin(time * 1.7)), half: 15,
+          in: pen, at: CGPoint(x: min(size.width - 20, edge(y) + 16), y: y + sin(time * 1.7)),
+          half: 15,
           lean: sin(time * 1.3) * 0.07)
       }
     }
