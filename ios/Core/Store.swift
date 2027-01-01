@@ -2,37 +2,6 @@ import Foundation
 import Observation
 import Wire
 
-/// What happened, as it does: for the island and the messages.
-public enum News: Equatable, Sendable {
-  case noSignal
-  case notAnswering
-  /// It is back, and so many things were sent.
-  case back(Int)
-  /// The token is no good any more.
-  case stopped
-  /// A change was not taken: `Store.notTaken`.
-  case refused
-  /// So many new stories came from another device while one was further down the page.
-  case more(Int)
-  /// What plays was heard further on another device.
-  case further(Listen)
-  case elsewhere(Elsewhere)
-  /// An episode has all come.
-  case came(Int)
-}
-/// What was done on another device.
-public struct Elsewhere: Equatable, Sendable {
-  /// Stories that were here, and are others now.
-  public var changed: [String] = []
-  /// Those that came to Browse.
-  public var come: [String] = []
-  public var heard: [Listen] = []
-  public var sources: [String] = []
-  public var isEmpty: Bool {
-    changed.isEmpty && come.isEmpty && heard.isEmpty && sources.isEmpty
-  }
-}
-
 /// What the whole app shows, and everything that can be done. The screen reads `library` and never waits: what the
 /// owner does is in it before the next frame, in a file right after, and sent when it can be.
 ///
@@ -85,6 +54,41 @@ public final class Store {
     public let why: String
     public var id: String { note.id }
   }
+  /// What happened, as it does: for the island and the messages.
+  public enum News: Equatable, Sendable {
+    case elsewhere(Elsewhere)
+    /// There is no signal, or the server does not answer.
+    case lost(Reach.State)
+    /// It is back, and so many things were sent.
+    case back(sent: Int)
+    /// The token is no good any more.
+    case signedOut
+    /// A change was not taken: `notTaken`.
+    case notTaken
+    /// An episode has all come.
+    case came(Int)
+  }
+  /// What was done on another device.
+  public struct Elsewhere: Equatable, Sendable {
+    /// Stories that were here, and are others now.
+    public var changed: [String]
+    /// Those that came to Browse.
+    public var come: [String]
+    public var heard: [Listen]
+    public var sources: [String]
+    public init(
+      changed: [String] = [], come: [String] = [], heard: [Listen] = [], sources: [String] = []
+    ) {
+      self.changed = changed
+      self.come = come
+      self.heard = heard
+      self.sources = sources
+    }
+    public var isEmpty: Bool {
+      changed.isEmpty && come.isEmpty && heard.isEmpty && sources.isEmpty
+    }
+  }
+
   // MARK: What is shown
 
   public private(set) var library = Library()
@@ -102,10 +106,6 @@ public final class Store {
   public private(set) var sentAt: Date?
   public private(set) var sent = 0
   public internal(set) var isDealing = false
-  /// What was just done on another device lights up: ids of stories and sources, "e550" for an episode.
-  public private(set) var changed: Set<String> = []
-  /// What is here was read.
-  public var isOpen: Bool { stage != .opening }
   public private(set) var keeping = Keeping.fine
   public private(set) var titles: Titles?
   public private(set) var counts: Counts?
@@ -151,11 +151,6 @@ public final class Store {
   @ObservationIgnored private var tapCount = 0
   /// What plays is never taken away.
   @ObservationIgnored public var playing: Int?
-  @ObservationIgnored private var isDown = false
-  /// Browse is scrolled down: what comes is said, for it lands out of sight.
-  public func scrolled(down: Bool) { isDown = down }
-  @ObservationIgnored var dealing: Task<Result<Int, Trouble>, Never>?
-  @ObservationIgnored var nothingNearTheEnd: Date?
 
   /// The file whose shelf this is.
   private var file: URL { parts.folder.appendingPathComponent("cascade.shelf") }
@@ -471,7 +466,7 @@ public final class Store {
     guard let last = memory.dealtAt else { return remember { $0.dealtAt = now } }
     let few = library.onTable < 6
     if few || now.timeIntervalSince(last) > 4 * 3600 {
-      _ = try? await deal(few ? 20 : 8, below: false, kind: nil)
+      await deal(few ? 20 : 8, isQuiet: true)
     }
   }
 
@@ -479,11 +474,11 @@ public final class Store {
     switch news {
     case .noSignal, .notAnswering:
       sentSinceLost = 0
-      say(news == .noSignal ? .noSignal : .notAnswering)
+      say(.lost(reach.state))
     case .back:
-      say(.back(sentSinceLost))
+      say(.back(sent: sentSinceLost))
       sentSinceLost = 0
-    case .signedOut: say(.stopped)
+    case .signedOut: say(.signedOut)
     }
   }
   private func say(_ news: News) { for tap in taps.values { tap.yield(news) } }
@@ -580,7 +575,7 @@ public final class Store {
           note: $0, why: one.message.isEmpty ? "Your server gave no reason." : one.message)
       }
     }
-    if refused.count > notTaken.count { say(.refused) }
+    if refused.count > notTaken.count { say(.notTaken) }
     if refused != notTaken { notTaken = refused }
     let taken = went.subtracting(refused.map(\.id)).count
     if taken > 0 {
@@ -797,26 +792,11 @@ public final class Store {
         }
       }
     }
-    guard !news.isEmpty else { return }
-    say(.elsewhere(news))
-    light(news.changed + news.come + news.sources + news.heard.map { "e\($0.number)" })
-    if isDown, !news.come.isEmpty { say(.more(news.come.count)) }
-    for listen in news.heard where listen.number == playing {
-      let was = zip(listens, page.listens).first { $0.1.number == listen.number }?.0?.second ?? 0
-      if Playing.isFurther(listen, than: was, device: parts.device) { say(.further(listen)) }
-    }
-  }
-  private func light(_ ids: [String]) {
-    changed.formUnion(ids)
-    Task {
-      try? await Task.sleep(for: .milliseconds(1900))
-      changed.subtract(ids)
-    }
+    if !news.isEmpty { say(.elsewhere(news)) }
   }
 
   /// What the app changed on the server itself is shown before it comes back.
   func put(_ source: Source) { library.take(sources: [source]) }
-  func put(_ episode: Episode) { library.take(episodes: [episode]) }
 
   // MARK: For when there is no signal
 

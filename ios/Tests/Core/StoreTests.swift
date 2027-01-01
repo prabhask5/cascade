@@ -64,7 +64,7 @@ import Wire
     let world = World.invented()
     let phone = try await Phone(world).connected()
     await phone.store.brought()
-    var news: [News] = []
+    var news: [Store.News] = []
     let heard = phone.store.news()
     let listening = Task { for await one in heard { news.append(one) } }
     phone.store.signal(false)
@@ -86,7 +86,7 @@ import Wire
     #expect(phone.store.waiting == 6)  // the place is one thing, however often it was said
     #expect(phone.store.library.carryOn.episode?.number == 550)
     #expect(try await phone.store.text(of: "w-emu").blocks.first?.text.hasPrefix("In 1932") == true)
-    await #expect(throws: Trouble.noSignal) { try await phone.store.deal(below: false) }
+    #expect(await phone.store.deal() == .noSignal)
 
     // The app is ended and opened again under the ground: all of it is there.
     await phone.restarts()
@@ -110,7 +110,7 @@ import Wire
     #expect(world.with { $0.notes.count { $0["kind"] == "listen" } } == 1)
     #expect(await eventually { phone.store.library.notes.isEmpty })
     #expect(phone.store.library.stories["w-tiles"]?.state == .removed)
-    #expect(news.first == .noSignal)
+    #expect(news.first == .lost(.noSignal))
     #expect(await eventually { news.contains { if case .back = $0 { true } else { false } } })
     #expect(!news.contains { if case .elsewhere = $0 { true } else { false } })
     listening.cancel()
@@ -145,8 +145,6 @@ import Wire
 
     phone.store.done("w-emu")
     #expect(await eventually { pad.store.library.stories["w-emu"]?.state == .finished })
-    #expect(pad.store.changed.contains("w-emu"))
-    #expect(!phone.store.changed.contains("w-emu"))
 
     // Both with no signal, and neither knows of the other.
     world.mood { _, _ in .noSignal }
@@ -225,7 +223,7 @@ import Wire
     let world = World.invented()
     let phone = try await Phone(world).connected()
     #expect(await eventually { phone.store.isLive })
-    var news: [News] = []
+    var news: [Store.News] = []
     let heard = phone.store.news()
     let listening = Task { for await one in heard { news.append(one) } }
     world.mood { _, _ in .notAnswering }
@@ -233,9 +231,9 @@ import Wire
     #expect(await eventually { phone.store.reach.state == .notAnswering })
     phone.store.done("w-emu")
     try await Task.sleep(for: .milliseconds(200))
-    #expect(news == [.notAnswering])
+    #expect(news == [.lost(.notAnswering)])
     world.well()
-    #expect(await eventually { news.contains(.back(1)) || news.contains(.back(0)) })
+    #expect(await eventually { news.contains(.back(sent: 1)) || news.contains(.back(sent: 0)) })
     #expect(await eventually { phone.store.waiting == 0 && phone.store.isLive })
     #expect(news.count { if case .back = $0 { true } else { false } } == 1)
     listening.cancel()
@@ -298,23 +296,22 @@ import Wire
     let world = World.invented()
     let phone = try await Phone(world).connected()
     #expect(await eventually { phone.store.isLive })
-    var news: [News] = []
+    var news: [Store.News] = []
     let heard = phone.store.news()
     let listening = Task { for await one in heard { news.append(one) } }
-    #expect(try await phone.store.deal(below: false, kind: .tale) == 1)
+    #expect(await phone.store.deal(kind: .tale) == .came(1))
     #expect(phone.store.library.browse().first?.id == "t-boat")
-    #expect(try await phone.store.deal(below: true) == 3)
+    #expect(await phone.store.deal(below: true) == .came(3))
     #expect(phone.store.library.browse().last?.id == "f-tide")
-    #expect(try await phone.store.deal(below: false) == 0)
+    #expect(await phone.store.deal() == .nothingYet)
     #expect(news.isEmpty)
-    phone.store.scrolled(down: true)
     world.add("x-1", "wiki", "From the iPad")
-    #expect(await eventually { news.contains(.more(1)) })
+    #expect(await eventually { news.contains(.elsewhere(.init(come: ["x-1"]))) })
     world.mood { _, path in
       path == "table/deal"
         ? .says(503, "upstream_error", "Could not reach it.", retryAfter: nil) : nil
     }
-    await #expect(throws: Trouble.self) { try await phone.store.deal(below: false) }
+    #expect(await phone.store.deal() == .refused("Could not reach it."))
     #expect(!phone.store.isDealing)
     listening.cancel()
   }
@@ -334,13 +331,17 @@ import Wire
   @Test func aStoryOfTheLibraryIsFetched() async throws {
     let world = World.invented()
     let phone = try await Phone(world).connected()
-    let entries = try #require(await phone.store.entries(.scp, grade: "Keter"))
+    let server = try #require(phone.store.server)
+    let entries = try await server.catalogue(kind: .scp, grade: "Keter")
+    #expect(
+      try await server.catalogue(kind: .scp, after: entries[0]).map(\.title).first == "SCP-1389")
     #expect(entries.map(\.title) == ["SCP-055", "SCP-3125"])
-    let story = try await phone.store.fetch(entries[0])
+    let story = try await phone.store.fetch(entries[0].key).story
     #expect(story.grade == "Keter")
     #expect(phone.store.library.stories[story.id]?.state == .table)
     #expect(phone.store.library.texts.contains(story.id))
-    #expect(await phone.store.fetchCounts()?.of(.scp, grade: "Keter") == 2)
+    await phone.store.lookAtCounts()
+    #expect(phone.store.counts?.of(.scp, grade: "Keter") == 2)
     #expect(phone.store.counts?.of(.scp) == 4)
   }
 
@@ -378,17 +379,17 @@ import Wire
     #expect(found.count == 6)
     #expect(found.last?.act == .get)
     #expect(found.last?.says == "SCP page, Keter" || found.last?.says == "SCP page, Safe")
-    #expect(await phone.store.find("keeper\u{2019}s").map(\.id) == ["f-keeper"])
-    #expect(await phone.store.find("KEEPER's").map(\.act) == [.save])
-    #expect(await phone.store.find("qntm").map(\.title) == ["Introductory Antimemetics"])
-    #expect(await phone.store.find("a").isEmpty)
-    #expect(await phone.store.find("550").map(\.says) == ["This American Life 550, 46 min"])
+    #expect(await phone.store.find("keeper\u{2019}s", .all).map(\.id) == ["f-keeper"])
+    #expect(await phone.store.find("KEEPER's", .all).map(\.act) == [.save])
+    #expect(await phone.store.find("qntm", .all).map(\.title) == ["Introductory Antimemetics"])
+    #expect(await phone.store.find("a", .all).isEmpty)
+    #expect(await phone.store.find("550", .all).map(\.says) == ["This American Life 550, 46 min"])
     phone.store.done("w-blood")
     #expect(await phone.store.find("blood", .unread).isEmpty)
     #expect(
       await phone.store.find("blood", .read).first?.says.hasPrefix("Wikipedia, read ") == true)
     phone.store.signal(false)
-    let names = await phone.store.find("055")
+    let names = await phone.store.find("055", .all)
     #expect(names.map(\.says) == ["SCP, Keter, not on this phone", "SCP, Safe, not on this phone"])
     #expect(names.map(\.act) == [.none, .none])
   }
@@ -430,7 +431,6 @@ import Wire
     let phone = try await Phone(world).connected()
     let server = try #require(phone.store.server)
     #expect(try await phone.store.lookAtServer().passcode?.length == 6)
-    #expect(phone.store.takesProof)
     #expect(try await server.devices().map(\.name) == ["iPad", "Mac"])
     #expect(try await server.tokens().map(\.isMine) == [true, false])
     await #expect(throws: NotProven.wrong) {
@@ -504,15 +504,15 @@ import Wire
     let world = World.invented()
     let store = Phone(world).store
     await #expect(throws: Store.NotConnected.address(.notSafe)) {
-      _ = try await store.lookFor("http://reader.example.com")
+      _ = try await store.find("http://reader.example.com")
     }
     world.with { $0.configured = false }
     await #expect(throws: Store.NotConnected.server(.notSetUp)) {
-      _ = try await store.lookFor(World.address)
+      _ = try await store.find(World.address)
     }
     world.mood { _, _ in .notAnswering }
     await #expect(throws: Store.NotConnected.server(.trouble(.notAnswering))) {
-      _ = try await store.lookFor(World.address)
+      _ = try await store.find(World.address)
     }
   }
 
@@ -527,5 +527,30 @@ import Wire
     #expect(tape.usual != nil)
     #expect(!"\(tape)".contains("cr_"))
     #expect(!"\(tape)".contains("example.com"))
+  }
+}
+
+@MainActor @Suite struct LargeTests {
+  /// Of a library of many years: how long until there is something to show.
+  @Test func aLargeLibraryOpens() async throws {
+    let world = World.invented()
+    world.with { state in
+      for n in 0..<5000 {
+        state.add(
+          "many-\(n)", "wiki", "A story about the number \(n)",
+          more: ["state": "finished", "at": "2026-12-01T00:00:00Z", "blurb": "What it is about."])
+      }
+    }
+    let phone = Phone(world)
+    await phone.store.open()
+    let clock = ContinuousClock()
+    let first = try await clock.measure {
+      try await phone.store.connect(World.address, token: World.token)
+      #expect(await eventually { phone.store.stage == .ready })
+    }
+    #expect(phone.store.library.stories.count == 5008)
+    let second = await clock.measure { await phone.restarts() }
+    #expect(phone.store.library.finishedCount == 5000)
+    print("[times] first copy of 5,000 \(first), opened again \(second)")
   }
 }

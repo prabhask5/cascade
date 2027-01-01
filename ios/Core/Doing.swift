@@ -15,8 +15,6 @@ extension Store {
   private func before(_ id: String) -> Undo? {
     library.stories[id].map { Undo(story: id, title: $0.title, state: $0.state, kept: $0.kept) }
   }
-  /// Any of them, as the page has it.
-  public func does(_ deed: Deed) { act(deed) }
   @discardableResult public func done(_ id: String) -> Undo? {
     guard let was = before(id) else { return nil }
     act(.done(id))
@@ -76,57 +74,46 @@ extension Store {
 
   // MARK: Waits for the server
 
-  /// New stories in Browse, on top or under what is there; how many. 0: nothing new is ready yet, and the server is
-  /// fetching more.
-  public func deal(below: Bool, kind filter: Library.Filter = .all) async throws(Trouble) -> Int {
-    if !hasSignal, await !tryNow() {
-      throw reach.state == .noSignal ? .noSignal : .notAnswering
-    }
-    let kind: Kind? =
-      switch filter {
-      case .all: nil
-      case .wiki: .wiki
-      case .scp: .scp
-      case .tale: .tale
-      case .feed: .feed
-      }
-    return try await deal(12, below: below, kind: kind)
+  public enum Dealt: Equatable, Sendable {
+    case came(Int)
+    /// "Nothing new is ready yet. More is being fetched."
+    case nothingYet
+    case noSignal
+    /// "The server was not reached. What you have is all here."
+    case notReached
+    case refused(String)
+    /// It is being asked already.
+    case busy
   }
-  /// (one at a time: who asks meanwhile gets what comes of that one)
-  func deal(_ count: Int, below: Bool, kind: Kind?) async throws(Trouble) -> Int {
-    guard let connection else { throw .signedOut }
-    if let dealing { return try await dealing.value.get() }
+  /// New stories in Browse: on top, or under what is there.
+  @discardableResult public func deal(
+    _ count: Int = 12, below: Bool = false, kind: Kind? = nil, isQuiet: Bool = false
+  ) async -> Dealt {
+    guard let connection, !isDealing else { return .busy }
+    isDealing = true
+    defer { isDealing = false }
+    if !hasSignal {
+      guard !isQuiet else { return .noSignal }
+      guard await tryNow() else {
+        return reach.state == .noSignal ? .noSignal : .notReached
+      }
+    }
     struct Answer: Decodable { let dealt: Int }
     var body: Row = ["count": .int(Int64(count)), "below": .bool(below)]
     if let kind { body["kind"] = .text(kind.rawValue) }
-    let sending = JSON.object(body)
-    isDealing = true
-    let work = Task { () -> Result<Int, Trouble> in
-      do throws(Trouble) {
-        let answer = try await connection.act(
-          "POST", "table/deal", sending: sending, as: Answer.self)
-        remember { $0.dealtAt = parts.now() }
-        await pull()
-        return .success(answer.dealt)
-      } catch {
-        return .failure(error)
+    do throws(Trouble) {
+      let answer = try await connection.act(
+        "POST", "table/deal", sending: JSON.object(body), as: Answer.self)
+      remember { $0.dealtAt = parts.now() }
+      await pull()
+      return answer.dealt > 0 ? .came(answer.dealt) : .nothingYet
+    } catch {
+      switch error {
+      case .noSignal: return .noSignal
+      case .refused(let no), .wait(_, let no):
+        return no.message.isEmpty ? .notReached : .refused(no.message)
+      default: return .notReached
       }
-    }
-    dealing = work
-    let result = await work.value
-    dealing = nil
-    isDealing = false
-    return try result.get()
-  }
-  /// Fewer than one and a half screens are left: more is put under them, and nothing is said.
-  public func nearTheEnd(_ filter: Library.Filter = .all) {
-    let now = parts.now()
-    guard hasSignal, dealing == nil,
-      nothingNearTheEnd.map({ now.timeIntervalSince($0) > 30 }) ?? true
-    else { return }
-    Task {
-      // (where nothing came it is not asked again at every line)
-      if (try? await deal(below: true, kind: filter)) ?? 0 == 0 { nothingNearTheEnd = now }
     }
   }
 
@@ -170,45 +157,32 @@ extension Store {
   public func fetch(_ key: String) async throws(NoText) -> (story: Story, text: Written) {
     guard hasSignal else { throw .notHere }
     do throws(Trouble) {
-      let (story, html) = try await get(key, deal: true)
+      let (story, html) = try await get(key)
       return (story, await Self.written(html))
     } catch {
       throw Self.why(error)
     }
   }
 
-  /// The same for a row of the library. What cannot be had is a `Trouble`.
-  public func fetch(_ entry: Entry, deal: Bool = true) async throws(Trouble) -> Story {
-    try await get(entry.key, deal: deal).story
-  }
   private struct Fetched: Decodable {
     let item: JSON
     let body: Body
   }
-  private func get(_ key: String, deal: Bool) async throws(Trouble) -> (story: Story, html: String)
-  {
+  private func get(_ key: String) async throws(Trouble) -> (story: Story, html: String) {
     guard let connection else { throw .signedOut }
     let got = try await connection.act(
-      "POST", "catalogue/fetch", sending: ["key": .text(key), "deal": .bool(deal)] as JSON,
+      "POST", "catalogue/fetch", sending: ["key": .text(key)] as JSON,
       as: Fetched.self)
     guard let story = got.item.object.flatMap(Story.init(row:)) else { throw .notUnderstood }
     await keep(got.body)
     await pull()
     return (library.stories[story.id] ?? story, got.body.html)
   }
-  /// The library itself, 50 at a time, after the last one that is shown. Nil: it was not reached.
-  public func entries(_ kind: Kind, grade: String? = nil, after last: Entry? = nil) async
-    -> [Entry]?
-  {
-    guard hasSignal, let server else { return nil }
-    return try? await server.catalogue(kind: kind, grade: grade, after: last)
-  }
-
-  /// An episode is in the player: its parts are asked for, once, where they are not known.
-  public func opened(_ number: Int) {
-    playing = number
-    guard library.episodes[number]?.acts.isEmpty ?? true, hasSignal, let server else { return }
-    Task { if let whole = try? await server.episode(number) { put(whole) } }
+  /// An episode with its parts, as far as they can be had.
+  public func withParts(_ number: Int) async -> Episode? {
+    let known = library.episodes[number]
+    guard known?.acts.isEmpty ?? true, hasSignal, let server else { return known }
+    return (try? await server.episode(number)) ?? known
   }
 
   /// A row of the search, what the server finds of it too. `entries` of the last answer stand meanwhile.
@@ -225,12 +199,11 @@ extension Store {
   ) async -> [Found] { finder.find(text, which, now: now) }
 
   /// How many there are of each kind in the library: as last known with no signal.
-  public func fetchCounts() async -> Counts? {
+  public func lookAtCounts() async {
     guard hasSignal, let connection,
       let new = try? await connection.read("catalogue/counts", as: Counts.self)
-    else { return nil }
+    else { return }
     remember { $0.counts = new }
-    return new
   }
 
   // Sources are changed on the server first. What it answers is shown before it comes back by itself.
@@ -247,7 +220,7 @@ extension Store {
     kick()
   }
   /// Checks a feed now.
-  @discardableResult public func check(_ id: String) async throws(Trouble) -> Source {
+  @discardableResult public func check(source id: String) async throws(Trouble) -> Source {
     guard let server else { throw .signedOut }
     let now = try await server.check(source: id)
     put(now)
@@ -309,9 +282,6 @@ extension Store {
 
   // MARK: Connecting
 
-  /// Whether the server does for a token what needs the web app's passcode beside it. Until it was asked: as last seen.
-  public var takesProof: Bool { about?.takesPasscode ?? true }
-
   public enum NotConnected: Error, Equatable, Sendable {
     case address(Address.Wrong)
     case server(NotThisOne)
@@ -322,7 +292,7 @@ extension Store {
     case trouble(Trouble)
   }
   /// Whether a Cascade is there: asked before there is a token, and without one.
-  public func lookFor(_ typed: String) async throws(NotConnected) -> (
+  public func find(_ typed: String) async throws(NotConnected) -> (
     address: Address, about: About
   ) {
     let address: Address
@@ -340,7 +310,7 @@ extension Store {
   }
   public func connect(_ typed: String, token: String) async throws(NotConnected) {
     guard let token = Account.token(typed: token, begins: "cr_") else { throw .notAToken }
-    let (address, about) = try await lookFor(typed)
+    let (address, about) = try await find(typed)
     let new = Account(address: address, token: token)
     do throws(Trouble) {
       _ = try await Connection(address: address, token: token, transport: tape)
