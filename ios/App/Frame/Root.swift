@@ -86,9 +86,12 @@ struct Root: View {
     }
     .onAppear {
       desk.album = album
-      if opening { desk.curtain = .down }
+      if opening {
+        desk.curtain = .down
+        if desk.store.stage != .opening { desk.waitsUnderTheFilm() }
+      }
     }
-    .onChange(of: opening && desk.store.stage != .opening, initial: true) { _, isReady in
+    .onChange(of: opening && desk.store.stage != .opening) { _, isReady in
       if isReady { desk.waitsUnderTheFilm() }
     }
     .environment(\.pictures, album)
@@ -164,11 +167,12 @@ struct Root: View {
             .allowsHitTesting(page.layer.isOpen)
             .accessibilityHidden(!page.layer.isOpen)
             .environment(\.isSeen, page.layer.isOpen && !desk.playerIsOpen)
-            .zIndex(Double(page.order))
+            .zIndex(Double(page.order)).transition(.identity)
         }
       }
       ForEach(desk.flights.all) { flight in
         FlightView(flight: flight, desk: desk, waterTop: waterTop) { desk.comesDown(flight) }
+          .transition(.identity)
       }
       .zIndex(100)
     }
