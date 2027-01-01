@@ -74,6 +74,7 @@ struct Root: View {
       top = $0
     }
     .environment(\.pictures, album)
+    .environment(\.isSpokenOver, desk.island.word != nil)
     // (a message takes the place of the clock, as the island's own do)
     .statusBarHidden(desk.island.word != nil && top >= 55)
     .animation(Move.house(300), value: desk.island.word == nil)
@@ -105,7 +106,12 @@ struct Root: View {
     .fullScreenCover(isPresented: $desk.changing) {
       ChangeWebPasscode(desk: desk) { desk.changing = false }.environment(\.pictures, album)
     }
-    .task { await Sounds.shared.prepare() }
+    .task {
+      // (once the first page is there)
+      try? await Task.sleep(for: .milliseconds(600))
+      SeaPress.make {}
+      await Sounds.shared.prepare()
+    }
   }
 
   // MARK: The pages
@@ -141,6 +147,7 @@ struct Root: View {
     .overlay {
       if desk.player.episode != nil {
         PlayerScreen(desk: desk)
+          .environment(\.isSeen, desk.playing.q > 0.001 || desk.playing.isOpen)
           .modifier(Grown(q: desk.playing.q, from: smallPlayer, radius: 31))
           .opacity(desk.playing.q > 0.001 || desk.playing.isOpen ? 1 : 0)
           .allowsHitTesting(desk.playing.isOpen)
@@ -183,7 +190,11 @@ struct Root: View {
     -> some View
   {
     let away = CGFloat(tab.rawValue - desk.tab.rawValue)
+    let covered =
+      desk.story != nil && desk.page.isOpen || desk.playerIsOpen || desk.searching.isOpen
     return content()
+      .environment(\.isSeen, away == 0 && !covered && desk.path.isEmpty)
+      .clipShape(Column())
       .offset(x: away * wide).opacity(away == 0 ? 1 : 0.45)
       .allowsHitTesting(away == 0).accessibilityHidden(away != 0)
   }
@@ -281,6 +292,11 @@ private struct DayNightWave: View {
 }
 
 /// It is not shared with whoever has this iPhone any more.
+/// As wide as its page and as high as anything: what hangs over at a side is not seen in the next page.
+private nonisolated struct Column: Shape {
+  func path(in box: CGRect) -> Path { Path(box.insetBy(dx: 0, dy: -400)) }
+}
+
 /// What is on the phone was written by a newer version: this one leaves it as it is.
 private struct NewerFile: View {
   let desk: Desk

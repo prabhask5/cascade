@@ -82,7 +82,7 @@
         path: "step-\(UUID().uuidString)")
       var parts = Store.Parts(
         folder: folder, vault: Pocket(),
-        transport: ShoresServer(world: world, isBad: step == "connection-bad"),
+        transport: ShoresServer(world: world, step: step),
         carrier: PlainCarrier(world),
         device: "iPhone #demo")
       parts.now = { day }
@@ -230,8 +230,11 @@
         case "search-looks": models.search.pretend("glacier", [], isLooking: true)
         case "search-none": models.search.pretend("xyzzy", [])
         case "search-offline":
+          for _ in 0..<300 where store.titles == nil {
+            try? await Task.sleep(for: .milliseconds(10))
+          }
           store.signal(false)
-          models.search.pretend("055", await store.find("055"))
+          models.search.pretend("055", await store.find("055", .all))
         default: break
         }
       case "settings", "settings-locked": desk.path = [.list]
@@ -327,13 +330,17 @@
   /// The invented server, and what it says of itself and its Supabase.
   nonisolated struct ShoresServer: Transport {
     let world: World
-    let isBad: Bool
+    let step: String
+    private var isBad: Bool { step == "connection-bad" }
     func pour(_ request: URLRequest) async throws -> Pouring { try await world.pour(request) }
     func answer(_ request: URLRequest) async throws -> Reply {
       switch request.url?.path() {
       case "/api/v1/connection": return reply(traffic)
       case "/api/v1/connection/test": return reply(checks)
       case "/api/v1/setup/connection": return reply(place)
+      case let path? where step == "story-waits" && path.hasPrefix("/api/v1/items"):
+        try await Task.sleep(for: .seconds(3600))
+        return try await world.answer(request)
       default: return try await world.answer(request)
       }
     }
@@ -451,15 +458,12 @@
           "l-2", "feed", "Donaudampfschifffahrtsgesellschaft",
           more: ["blurb": "One word, and it is a company.", "dealt": 901])
         add("l-3", "feed", "מדוע הים צויר בפסים", more: ["label": "Feeds", "dealt": 902])
-      case "story-waits", "story-failed":
-        let fails = step == "story-failed"
+      case "story-failed":
         moods.append { _, path in
           guard path.hasPrefix("items") else { return nil }
-          return fails
-            ? .says(503, "upstream_error", "The source does not answer just now.", retryAfter: nil)
-            : nil
+          return .says(
+            503, "upstream_error", "The source does not answer just now.", retryAfter: nil)
         }
-        if !fails { slow = .seconds(3) }
       case "story-offline", "not-here":
         moods.append { _, path in path.hasPrefix("items") ? .notAnswering : nil }
       case "refused":

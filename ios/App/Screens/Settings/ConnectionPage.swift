@@ -109,7 +109,9 @@ struct ConnectionPage: View {
       GridRow {
         dial(
           "Database", supabase.map { $0.answers ? "Answers" : "No answer" } ?? "Not known",
-          supabase?.recent.last.map { "in \(Int($0.ms)) ms, usually" } ?? " ", supabase?.answers,
+          supabase.map { s in s.answers ? s.recent.last.map { "in \(Int($0.ms)) ms, usually" } : nil
+          } ?? nil ?? " ",
+          supabase?.answers,
           Tone.peri)
         dial(
           "Live updates", store.isLive ? "Listening" : "Not heard",

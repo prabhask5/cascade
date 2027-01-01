@@ -340,7 +340,7 @@ private struct LibraryList: View {
           }
         }
         .opacity(model.isLooking && !model.hasMore ? 0.5 : 1)
-        if model.hasMore { SeaView(.passing).frame(height: 44).padding(.top, 20) }
+        if model.hasMore { Passing().padding(.top, 20) }
       }
     }
     .task(id: [model.library?.rawValue, model.grade]) { await model.more(desk.store, first: true) }
@@ -416,6 +416,19 @@ struct BlankTable: View {
   }
 }
 
+/// Something is being looked for: a boat goes by, on a strip of water that ends in the paper.
+struct Passing: View {
+  var body: some View {
+    SeaView(.passing).frame(height: 44).padding(.horizontal, -Measure.margin)
+      .mask {
+        LinearGradient(
+          stops: [.init(color: .black, location: 0.6), .init(color: .clear, location: 1)],
+          startPoint: .top, endPoint: .bottom
+        )
+        .padding(.horizontal, -Measure.margin)
+      }
+  }
+}
 /// A page with nothing on it: its own place on the same sea, what it is, and what can be done.
 struct EmptyPage: View {
   let scene: SeaScene

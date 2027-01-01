@@ -83,7 +83,7 @@ struct SearchScreen: View {
       }
       ScrollView {
         LazyVStack(spacing: 8) {
-          if model.isLooking { SeaView(.passing).frame(height: 44).padding(.horizontal, -16) }
+          if model.isLooking { Passing() }
           ForEach(model.found) { FoundRow(desk: desk, found: $0) { writes = false } }
           if model.found.isEmpty, !model.isLooking,
             model.words.trimmingCharacters(in: .whitespaces).count >= Finder.least

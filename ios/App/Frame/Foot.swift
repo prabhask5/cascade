@@ -10,69 +10,163 @@ struct FootWaves: View {
   var ground = Tone.ground
   /// They rest while the page is scrolled, and where nobody sees them.
   var rests = false
+  /// How high the glass over them stands: no line of the page can be read through it.
+  var under: CGFloat = 88
   @Environment(\.accessibilityReduceMotion) private var still
-  @State private var drifts = false
+  @Environment(\.isSeen) private var isSeen
 
   var body: some View {
     ZStack(alignment: .bottom) {
       LinearGradient(
         stops: [
-          .init(color: ground.opacity(0), location: 0), .init(color: ground, location: 0.72),
+          .init(color: ground.opacity(0), location: 0),
+          .init(color: ground, location: 56 / (under + 56)),
           .init(color: ground, location: 1),
         ], startPoint: .top, endPoint: .bottom
       )
-      .frame(height: height + 62)
-      ZStack {
-        // (each reaches far past the edges, which it never shows while it drifts)
-        wave(0, 0.18, 5.5, 24)
-        wave(1, 0.46, 4.4, -24)
-        wave(2, 0.76, 3.6, 24)
-      }
-      .frame(height: height)
-      .padding(.horizontal, -60)
+      .frame(height: under + 56)
+      Drifting(colours: colours, drifts: !still && !Motion.isStill && !rests && isSeen)
+        .frame(height: height + Drifting.above)
     }
     .frame(maxHeight: .infinity, alignment: .bottom)
     .ignoresSafeArea()
     .allowsHitTesting(false)
     .accessibilityHidden(true)
-    .onAppear { drifts = !still && !Motion.isStill && !rests }
-    .onChange(of: rests) { drifts = !still && !Motion.isStill && !rests }
   }
-  private func wave(_ index: Int, _ top: CGFloat, _ seconds: Double, _ way: CGFloat) -> some View {
-    FootWave(top: top)
-      .fill(colours[index])
-      .overlay { FootWave(top: top).fill(Self.shades[index]) }
-      .shadow(color: Tone.shade, radius: 4, y: -3)
-      // (one picture each, that is only moved: as shapes the nearest one was cut off beside Search)
-      .padding(.top, 14).drawingGroup().padding(.top, -14)
-      .offset(x: drifts ? way : 0)
-      // (slid by the system; nothing is drawn again)
-      .animation(
-        drifts
-          ? .easeInOut(duration: seconds).repeatForever(autoreverses: true)
-          : .easeOut(duration: 0.6),
-        value: drifts)
-  }
-  /// The nearer, the deeper.
-  private static let shades = [
-    Tone.pair(0x25243F, 0xECEBF6).opacity(0.09), Color(hex: 0x4A63B8).opacity(0.14),
-    Color(hex: 0x2F4696).opacity(0.42),
-  ]
 }
-private nonisolated struct FootWave: Shape {
-  let top: CGFloat
-  func path(in box: CGRect) -> Path {
-    var path = Path()
-    let y = box.minY + box.height * top
-    path.move(to: CGPoint(x: box.minX, y: box.maxY))
-    for x in stride(from: box.minX, through: box.maxX + 6, by: 6) {
-      path.addLine(
-        to: CGPoint(
-          x: x, y: y + sin(x / 150 * 2 * .pi + top * 9) * 8 + sin(x / 78 * 2 * .pi + top * 4) * 2))
+/// Each wave is one picture, painted once, that the system slides: the main thread has nothing to do with it.
+private struct Drifting: UIViewRepresentable {
+  /// Room for the crests and their shadow.
+  static let above: CGFloat = 14
+  private static let beside: CGFloat = 60
+  let colours: [Color]
+  let drifts: Bool
+
+  func makeUIView(context: Context) -> Waves { Waves() }
+  func updateUIView(_ view: Waves, context: Context) {
+    let night = context.environment.colorScheme == .dark
+    view.show(colours.map { UIColor($0) }, night: night, drifts: drifts)
+  }
+
+  final class Waves: UIView {
+    private let sheets = (0..<3).map { _ in CALayer() }
+    private var colours: [UIColor] = []
+    private var night = false
+    private var drifts = false
+    private var painted = ""
+    private static let kept = NSCache<NSString, UIImage>()
+    /// How high it stands, how long it takes to one side, and to which.
+    private static let ways: [(top: CGFloat, seconds: Double, way: CGFloat)] = [
+      (0.18, 5.5, 24), (0.46, 4.4, -24), (0.76, 3.6, 24),
+    ]
+
+    override init(frame: CGRect) {
+      super.init(frame: frame)
+      isUserInteractionEnabled = false
+      clipsToBounds = true
+      for sheet in sheets { layer.addSublayer(sheet) }
+      // (what slides is forgotten by the system while the app is away)
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(comesBack), name: UIApplication.willEnterForegroundNotification,
+        object: nil)
     }
-    path.addLine(to: CGPoint(x: box.maxX + 6, y: box.maxY))
-    path.closeSubpath()
-    return path
+    @available(*, unavailable) required init?(coder: NSCoder) { nil }
+
+    func show(_ new: [UIColor], night: Bool, drifts: Bool) {
+      let isOther = new != colours || night != self.night
+      (colours, self.night) = (new, night)
+      if isOther { setNeedsLayout() }
+      guard drifts != self.drifts else { return }
+      self.drifts = drifts
+      slide()
+    }
+    override func layoutSubviews() {
+      super.layoutSubviews()
+      guard bounds.width > 1, colours.count == 3 else { return }
+      let size = CGSize(width: bounds.width + 2 * Drifting.beside, height: bounds.height)
+      let look = UITraitCollection(userInterfaceStyle: night ? .dark : .light)
+      let key = "\(size) \(night) \(colours.map { $0.resolvedColor(with: look).description })"
+      guard key != painted else { return }
+      painted = key
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      for (i, sheet) in sheets.enumerated() {
+        sheet.frame = CGRect(origin: CGPoint(x: -Drifting.beside, y: 0), size: size)
+        sheet.contentsScale = traitCollection.displayScale
+        sheet.contents = picture(i, size, look, key: "\(i) \(key)").cgImage
+      }
+      CATransaction.commit()
+      slide()
+    }
+    override func didMoveToWindow() {
+      super.didMoveToWindow()
+      if window != nil { slide() }
+    }
+    @objc private func comesBack() { slide() }
+
+    private func slide() {
+      for (sheet, way) in zip(sheets, Self.ways) {
+        guard drifts, window != nil else {
+          if sheet.animation(forKey: "drift") != nil {
+            let now = sheet.presentation()?.transform ?? CATransform3DIdentity
+            sheet.removeAnimation(forKey: "drift")
+            let rest = CABasicAnimation(keyPath: "transform")
+            rest.fromValue = now
+            rest.duration = 0.6
+            rest.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            sheet.add(rest, forKey: "rest")
+          }
+          continue
+        }
+        guard sheet.animation(forKey: "drift") == nil else { continue }
+        let drift = CABasicAnimation(keyPath: "transform.translation.x")
+        drift.fromValue = 0
+        drift.toValue = way.way
+        drift.duration = way.seconds
+        drift.autoreverses = true
+        drift.repeatCount = .infinity
+        drift.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        sheet.add(drift, forKey: "drift")
+      }
+    }
+
+    private func picture(_ i: Int, _ size: CGSize, _ look: UITraitCollection, key: String)
+      -> UIImage
+    {
+      if let there = Self.kept.object(forKey: key as NSString) { return there }
+      let how = UIGraphicsImageRendererFormat(for: traitCollection)
+      how.opaque = false
+      let high = size.height - Drifting.above
+      let top = Self.ways[i].top
+      let image = UIGraphicsImageRenderer(size: size, format: how).image { context in
+        let path = UIBezierPath()
+        path.move(to: CGPoint(x: 0, y: size.height))
+        for x in stride(from: CGFloat(0), through: size.width + 6, by: 6) {
+          let wave =
+            sin(x / 150 * 2 * .pi + top * 9) * 8 + sin(x / 78 * 2 * .pi + top * 4) * 2
+          path.addLine(to: CGPoint(x: x, y: Drifting.above + high * top + wave))
+        }
+        path.addLine(to: CGPoint(x: size.width + 6, y: size.height))
+        path.close()
+        let pen = context.cgContext
+        pen.saveGState()
+        pen.setShadow(
+          offset: CGSize(width: 0, height: -3), blur: 8,
+          color: UIColor(Tone.shade).resolvedColor(with: look).cgColor)
+        colours[i].resolvedColor(with: look).setFill()
+        path.fill()
+        pen.restoreGState()
+        UIColor(Self.shades[i]).resolvedColor(with: look).setFill()
+        path.fill(with: .normal, alpha: 1)
+      }
+      Self.kept.setObject(image, forKey: key as NSString)
+      return image
+    }
+    /// The nearer, the deeper.
+    private static let shades = [
+      Tone.pair(0x25243F, 0xECEBF6).opacity(0.09), Color(hex: 0x4A63B8).opacity(0.14),
+      Color(hex: 0x2F4696).opacity(0.42),
+    ]
   }
 }
 
@@ -221,6 +315,7 @@ struct LiveRiver: View {
   /// Under a finger.
   var under: Double?
   @Environment(\.accessibilityReduceMotion) private var still
+  @Environment(\.isSeen) private var isSeen
   @State private var flow = Flow()
 
   @MainActor private final class Flow {
@@ -238,7 +333,8 @@ struct LiveRiver: View {
   }
   var body: some View {
     TimelineView(
-      .animation(minimumInterval: line > 12 ? nil : 1 / 30, paused: still || Motion.isStill)
+      .animation(
+        minimumInterval: line > 12 ? nil : 1 / 30, paused: still || Motion.isStill || !isSeen)
     ) {
       clock in
       let now = clock.date

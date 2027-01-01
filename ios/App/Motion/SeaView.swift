@@ -157,6 +157,9 @@ struct SeaView: View {
       }
     }
     if scene == .list { leap(&now0) }
+    if !moves, scene == .passing, let lead = now0.boats.indices.first {
+      now0.boats[lead].x = size.width * 0.3
+    }
     if moves {
       now0.step(dt)
     } else {

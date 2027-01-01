@@ -30,7 +30,8 @@ struct PlayerScreen: View {
         .scrollBounceBehavior(.basedOnSize)
         .padding(.top, 226)
         FootWaves(
-          colours: [Tone.apr, Tone.rose, Tone.aqua], height: 122, rests: desk.playing.q < 1)
+          colours: [Tone.apr, Tone.rose, Tone.aqua], height: 122, rests: desk.playing.q < 1,
+          under: 110)
         keys
         controls
       }

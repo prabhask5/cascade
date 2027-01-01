@@ -361,6 +361,7 @@ struct TideView: View {
   var from: Double?
   let colour: Color
   @State private var tide = Tide()
+  @Environment(\.isSeen) private var isSeen
   @Environment(\.accessibilityReduceMotion) private var still
 
   @MainActor private final class Tide {
@@ -379,7 +380,8 @@ struct TideView: View {
     }
   }
   var body: some View {
-    TimelineView(.animation(minimumInterval: 1 / 60, paused: still || Motion.isStill)) { clock in
+    TimelineView(.animation(minimumInterval: 1 / 60, paused: still || Motion.isStill || !isSeen)) {
+      clock in
       Canvas { pen, size in
         let time = tide.step(clock.date, to: part, from: from, moves: !still && !Motion.isStill)
         let shore = max(0.0, min(1, tide.at)) * (size.width - 44) + (tide.at > 0.002 ? 10 : 0)

@@ -59,7 +59,7 @@ extension View {
   }
   /// Glass with words on it: the letters behind it cannot be read.
   func wordGlass(in shape: some Shape) -> some View {
-    modifier(Glassy(glass: .regular, tint: Tone.glass, shape: AnyShape(shape), gives: false))
+    modifier(Glassy(glass: .regular, tint: Tone.wordGlass, shape: AnyShape(shape), gives: false))
   }
 }
 private struct Glassy: ViewModifier {
@@ -82,6 +82,13 @@ private struct Glassy: ViewModifier {
   }
 }
 nonisolated extension Tone {
+  /// Thick enough that no letter is read through it.
+  static let wordGlass = Color(
+    uiColor: UIColor { look in
+      look.userInterfaceStyle == .dark
+        ? UIColor(hex: 0x1E1D3C).withAlphaComponent(0.72)
+        : UIColor(hex: 0xFAFAFF).withAlphaComponent(0.74)
+    })
   static let glass = Color(
     uiColor: UIColor { look in
       look.userInterfaceStyle == .dark
@@ -276,6 +283,7 @@ struct PaperSwitch: View {
 /// The title of a page, 40, from 66 below the top of the screen.
 struct PageTitle: View {
   let text: String
+  @Environment(\.isSpokenOver) private var isSpokenOver
   init(_ text: String) { self.text = text }
   var body: some View {
     Text(text).font(Face.name(40, .largeTitle)).foregroundStyle(Tone.ink)
@@ -283,6 +291,8 @@ struct PageTitle: View {
       .fixedSize(horizontal: false, vertical: true)
       .padding(.horizontal, 4).padding(.bottom, 12)
       .frame(maxWidth: .infinity, alignment: .leading)
+      // (a message would cut through its letters)
+      .opacity(isSpokenOver ? 0 : 1).animation(Move.house(300), value: isSpokenOver)
   }
 }
 struct Heading: View {

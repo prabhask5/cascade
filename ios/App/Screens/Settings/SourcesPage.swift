@@ -335,7 +335,11 @@ struct HerePage: View {
       )
       Heading("On your server")
       RowGroup {
-        Fact("Episodes", storage.map { "\($0.episodes.count), \(Words.size($0.episodeBytes))" })
+        Fact(
+          "Episodes",
+          storage.map {
+            $0.episodes.isEmpty ? "None" : "\($0.episodes.count), \(Words.size($0.episodeBytes))"
+          })
         Fact("Pictures", storage.map { Words.size($0.pictures) })
         Fact("The SCP library", storage.map { Words.size($0.library) })
       }

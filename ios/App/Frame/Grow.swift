@@ -91,6 +91,23 @@ struct Comes: ViewModifier, Animatable {
   }
 }
 
+/// The whole screen with round corners, from a page that leaves out the safe areas.
+private nonisolated struct Screen: Shape {
+  let round: CGFloat
+  let edges: UIEdgeInsets
+  @MainActor init(round: CGFloat) {
+    self.round = round
+    let scene = UIApplication.shared.connectedScenes.first { $0 is UIWindowScene } as? UIWindowScene
+    edges = scene?.keyWindow?.safeAreaInsets ?? .zero
+  }
+  func path(in box: CGRect) -> Path {
+    let whole = CGRect(
+      x: box.minX, y: box.minY - edges.top, width: box.width,
+      height: box.height + edges.top + edges.bottom)
+    return round > 0 ? Path(roundedRect: whole, cornerRadius: round) : Path(whole)
+  }
+}
+
 /// What lies under a page steps back and grows dim.
 struct Under: ViewModifier {
   let layer: Layer
@@ -109,7 +126,7 @@ struct Under: ViewModifier {
         .overlay {
           Color(hex: 0x0A0A1C).opacity(0.55 * t).ignoresSafeArea().allowsHitTesting(false)
         }
-        .mask { RoundedRectangle(cornerRadius: t > 0 ? 55 : 0).ignoresSafeArea() }
+        .clipShape(Screen(round: t > 0 ? 55 : 0))
         .scaleEffect(1 - (1 - to) * t)
         .accessibilityHidden(t > 0.5)
     }
