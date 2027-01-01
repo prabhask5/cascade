@@ -82,6 +82,8 @@ private struct Glassy: ViewModifier {
   }
 }
 nonisolated extension Tone {
+  /// The sign of the page one is at: by night the lilac of the drop under it would swallow it.
+  static let here = pair(0x3B3670, 0xFFFFFF)
   /// Thick enough that no letter is read through it.
   static let wordGlass = Color(
     uiColor: UIColor { look in
@@ -192,6 +194,8 @@ struct RoundKey: View {
   let filled: Bool
   let waits: Bool
   let action: @MainActor () -> Void
+  @Environment(\.isSpokenOver) private var isSpokenOver
+
   init(
     _ sign: Sign, _ name: String, size: CGFloat = 44, filled: Bool = false, waits: Bool = false,
     action: @escaping @MainActor () -> Void
@@ -213,6 +217,7 @@ struct RoundKey: View {
         .glassy(Tone.glass, in: .circle)
     }
     .buttonStyle(Gives())
+    .opacity(isSpokenOver && sign == .gear ? 0 : 1)
     .accessibilityLabel(name)
   }
 }

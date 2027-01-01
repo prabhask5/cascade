@@ -247,7 +247,7 @@ struct FootBar: View {
         Glyph(tab.sign, 24, weight: on ? 2.1 : 1.8)
         if !small { Text(tab.name).font(.system(size: 11, weight: .semibold)).lineLimit(1) }
       }
-      .foregroundStyle(on ? Tone.deep : Tone.ink)
+      .foregroundStyle(on ? Tone.here : Tone.ink)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .contentShape(.capsule)
     }
