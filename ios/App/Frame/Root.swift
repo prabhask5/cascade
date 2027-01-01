@@ -39,7 +39,10 @@ struct Root: View {
       } else if desk.before == .connect {
         ConnectScreen(desk: desk, isAgain: desk.store.account != nil).transition(.opacity)
       } else {
-        pages.accessibilityHidden(desk.lock.isLocked)
+        // (VoiceOver reads what is on top alone)
+        pages.accessibilityHidden(
+          desk.lock.isLocked || desk.before == .filling || desk.question != nil
+            || desk.proof != nil || desk.sheet != nil)
         if desk.before == .filling {
           FirstTime(desk: desk) { desk.before = nil }.zIndex(2)
         }
@@ -151,7 +154,7 @@ struct Root: View {
           tabs.toolbarVisibility(.hidden, for: .navigationBar)
             .navigationDestination(for: Desk.Setting.self) { SettingsRoute(desk: desk, page: $0) }
         }
-        .tint(Tone.ink)
+        .tint(Tone.ink).accessibilityHidden(desk.isSearching)
         if desk.isSearching {
           SearchScreen(desk: desk, model: models.search)
             .modifier(Circled(layer: desk.searching)).ignoresSafeArea(.keyboard)

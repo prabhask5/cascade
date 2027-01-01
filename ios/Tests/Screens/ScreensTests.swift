@@ -54,6 +54,23 @@ final class ScreensTests: XCTestCase {
     XCTAssertTrue(app.textFields["address"].waitForExistence(timeout: 30))
   }
 
+  /// VoiceOver finds what is on top, and nothing of the page under it.
+  @MainActor func testACoveredPageIsNotRead() {
+    let app = open("browse")
+    let tab = app.buttons["tab-browse"]
+    XCTAssertTrue(tab.waitForExistence(timeout: 20))
+    app.buttons["search"].tap()
+    XCTAssertTrue(app.textFields["search-field"].waitForExistence(timeout: 5))
+    XCTAssertTrue(tab.waitForNonExistence(timeout: 5))
+    app.buttons["close-search"].tap()
+    XCTAssertTrue(tab.waitForExistence(timeout: 5))
+    app.descendants(matching: .any)["card-f-keeper"].firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["story-title"].waitForExistence(timeout: 5))
+    XCTAssertTrue(tab.waitForNonExistence(timeout: 5))
+    app.buttons["back"].tap()
+    XCTAssertTrue(tab.waitForExistence(timeout: 5))
+  }
+
   @MainActor func testAStorysTextIsThere() {
     let app = open("story")
     XCTAssertTrue(app.staticTexts["story-title"].waitForExistence(timeout: 20))
