@@ -275,6 +275,9 @@ nonisolated struct OpeningFilm: Sendable {
   /// From here on the page is seen behind the water.
   static let over = 1405.0
   private var from: (V3, Double)?
+  /// How fast it fell with the water when it leapt, in pt a millisecond.
+  private var fell = 0.0
+  private var was: (y: Double, ms: Double)?
   /// Sets everything that follows from the time. Afterwards `sea.step`, then draw. Answers sun height and zoom.
   mutating func set(_ sea: inout Sea, at ms: Double) -> (sun: Double?, zoom: Double) {
     let w = sea.w
@@ -309,6 +312,8 @@ nonisolated struct OpeningFilm: Sendable {
       b.xv = (x - b.x) * 22
       b.x = x
       b.size = mix(62, 72, eio(seg(ms, 900, 1400)))
+      if let was, ms > was.ms { fell = (b.y - was.y) / (ms - was.ms) }
+      was = b.y.isNaN ? nil : (b.y, ms)
     } else {
       b.held = true
       b.bare = true
@@ -317,7 +322,9 @@ nonisolated struct OpeningFilm: Sendable {
       from = s
       let e = eio(lp)
       b.x = mix(s.0.x, land.x, e)
-      b.y = mix(s.0.y, land.y, e) + sin(.pi * lp) * h * 0.16
+      // (it falls with the water until then: that is caught within 60 ms, and not from one frame to the next)
+      let caught = fell * 25 * (1 - exp(-(ms - 1990) / 25)) * (1 - e)
+      b.y = mix(s.0.y, land.y, e) + sin(.pi * lp) * h * 0.16 + caught
       b.size = mix(s.0.z, land.z, e)
       b.angle = mix(s.1, 0, e) + sin(lp * .pi * 2) * 0.5
     }

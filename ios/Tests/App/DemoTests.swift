@@ -31,15 +31,22 @@ import Testing
 }
 
 @MainActor @Suite struct FilmTests {
-  /// No frame of the opening jumps: the boat never goes further between two of them than it can.
+  /// No frame of the opening jumps: the boat falls fast with the water and leaps, and its speed never changes at once.
   @Test func theOpeningHasNoJump() {
     let film = Film()
     let size = CGSize(width: 402, height: 874)
     var last: CGPoint?
+    var step: CGVector?
     for frame in 0...312 {
       film.step(ms: Double(frame) * 1000 / 120, size, CGPoint(x: 120, y: 300))
-      guard let now = film.boat else { continue }
-      if let last { #expect(hypot(now.x - last.x, now.y - last.y) < 22, "frame \(frame)") }
+      // (62 is half its length: before that it is beside the screen)
+      guard let now = film.boat, now.x > -62 else { continue }
+      if let last {
+        let new = CGVector(dx: now.x - last.x, dy: now.y - last.y)
+        #expect(hypot(new.dx, new.dy) < 40, "frame \(frame)")
+        if let step { #expect(hypot(new.dx - step.dx, new.dy - step.dy) < 14, "frame \(frame)") }
+        step = new
+      }
       last = now
     }
   }
