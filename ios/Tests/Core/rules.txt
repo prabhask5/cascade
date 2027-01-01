@@ -1,0 +1,75 @@
+// Writes rules.cases: runs of notes, one a line, and what `packages/local/src/rules.ts` makes of them. RulesTests.swift
+// holds the app's rules to it. After a change of those, in the repository's folder:
+//   node --input-type=module-typescript < ios/Tests/Core/rules.txt
+import { writeFileSync } from "node:fs";
+import { applyToItem, applyToListen, unheard } from "./packages/local/src/rules.ts";
+
+let seed = 20261231;
+const next = () => {
+  seed = (Math.imul(seed ^ (seed >>> 15), 2246822519) + 0x6d2b79f5) | 0;
+  return ((seed ^ (seed >>> 13)) >>> 0) / 4294967296;
+};
+const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)] as T;
+const item = {
+  id: "a",
+  kind: "wiki",
+  title: "A",
+  state: "table",
+  kept: false,
+  place: 0,
+  at: "-infinity",
+  finished_at: null,
+};
+const runs = [];
+for (let n = 0; n < 60; n++) {
+  let story: any = item;
+  let listen: any = unheard(904);
+  const steps = [];
+  for (let m = 0; m < 14; m++) {
+    const at = new Date(Date.UTC(2026, 11, 1) + Math.floor(next() * 40) * 60_000).toISOString();
+    const about = pick(["open", "later", "remove", "done", "keep", "place", "undo"]);
+    const heard = pick(["listen", "listen", "heard", "list"]);
+    const note: any = { id: `${n}-${m}`, at };
+    if (next() < 0.6) {
+      Object.assign(note, { kind: about, item: "a" });
+      if (about === "place") note.place = Math.round(next() * 100) / 100;
+      if (about === "keep") note.kept = next() < 0.5;
+      if (about === "undo") {
+        note.state = pick(["table", "later", "open", "removed", "finished"]);
+        if (next() < 0.5) note.kept = next() < 0.5;
+      }
+      story = applyToItem(story, note);
+    } else {
+      Object.assign(note, { kind: heard, number: 904 });
+      if (heard === "listen") {
+        note.second = Math.floor(next() * 3000);
+        if (next() < 0.8) note.duration = 3180;
+        if (next() < 0.9) note.device = pick(["x", "y"]);
+        if (next() < 0.5) note.base = listen.at;
+      }
+      if (heard === "heard") note.heard = next() < 0.6;
+      if (heard === "list") {
+        note.on = next() < 0.5;
+        if (next() < 0.5) note.order = Math.floor(next() * 9);
+      }
+      listen = applyToListen(listen, note);
+    }
+    steps.push({
+      note,
+      story: [story.state, story.kept, story.place, story.at, story.finished_at],
+      listen: [
+        listen.second,
+        listen.furthest,
+        listen.duration,
+        listen.heard,
+        listen.heard_at,
+        listen.on_list,
+        listen.list_order,
+        listen.at,
+        listen.device,
+      ],
+    });
+  }
+  runs.push(steps);
+}
+writeFileSync("ios/Tests/Core/rules.cases", runs.map((run) => `${JSON.stringify(run)}\n`).join(""));
