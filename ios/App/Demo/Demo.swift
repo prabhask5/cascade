@@ -66,7 +66,7 @@
   /// One step: an app of its own on a world of its own, brought to where the step shows it.
   @MainActor final class Staged {
     /// The same each time.
-    static let day = Date(timeIntervalSince1970: 1_798_700_000)
+    nonisolated static let day = Date(timeIntervalSince1970: 1_798_700_000)
     let world: World
     let desk: Desk
     let album: Album
@@ -159,7 +159,10 @@
       case "story-scp": reads("c-1772")
       case "story-tale": reads("t-intro")
       case "story-end":
-        store.read("c-7328", .init(begins: true, place: 1))
+        if let story = store.library.stories["c-7328"] {
+          var reading = Reading(story, now: Self.day)
+          store.read(story.id, reading.at(1, now: Self.day, isLeaving: true))
+        }
         reads("c-7328")
       case "story-saved":
         store.save("w-tiles")
@@ -191,7 +194,12 @@
         "player-waits", "sleep", "sleep-on":
         switch step {
         case "player-paused": plays(paused: true)
-        case "player-further": plays(paused: true, ask: .init(here: 1390, there: 2465))
+        case "player-further":
+          plays(
+            paused: true,
+            ask: Playing.asks(
+              Listen(number: 904, second: 1390, furthest: 2465, device: "iPad #other"),
+              device: "iPhone #demo"))
         case "player-away":
           plays(paused: true, trouble: "It is not on this phone, and there is no signal.")
         case "player-stopped": plays(trouble: "The sound stopped. Press play to go on.")
@@ -342,9 +350,9 @@
         ],
         ["kind": "heard", "number": 355, "heard": true, "at": at(7200)],
         ["kind": "open", "item": "w-emu", "at": at(3600)],
-        ["kind": "place", "item": "w-emu", "place": 0.35, "at": at(3500)],
+        ["kind": "place", "item": "w-emu", "place": .double(0.35), "at": at(3500)],
         ["kind": "open", "item": "t-intro", "at": at(7200)],
-        ["kind": "place", "item": "t-intro", "place": 0.7, "at": at(7100)],
+        ["kind": "place", "item": "t-intro", "place": .double(0.7), "at": at(7100)],
       ]
       switch step {
       case "one-begun": notes = [notes[0]]

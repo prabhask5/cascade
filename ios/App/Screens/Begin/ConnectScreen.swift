@@ -73,7 +73,8 @@ struct ConnectScreen: View {
           Wrong(tokenWrong)
           Key("Connect", .main, waits: tries) { connect() }
             .disabled(address.isEmpty || token.isEmpty).accessibilityIdentifier("connect")
-          Note("You make the token in Cascade on the web: Settings, API tokens.").padding(.top, 4)
+          SmallPrint("You make the token in Cascade on the web: Settings, API tokens.").padding(
+            .top, 4)
         }
         .foregroundStyle(Tone.ink)
         .padding(EdgeInsets(top: 20, leading: 18, bottom: 12, trailing: 18))
@@ -130,7 +131,7 @@ struct ConnectScreen: View {
       sign.cancel()
       looks = false
     }
-    do {
+    do throws(Store.NotConnected) {
       let there = try await desk.store.find(asked)
       guard asked == address else { return false }
       found = there
@@ -161,11 +162,13 @@ struct ConnectScreen: View {
     Task {
       if found == nil {
         while looks { try? await Task.sleep(for: .milliseconds(50)) }
-        guard found != nil || (await find(address)) else { return }
+        if found == nil {
+          guard await find(address) else { return }
+        }
       }
       tries = true
       defer { tries = false }
-      do {
+      do throws(Store.NotConnected) {
         try await desk.store.connect(address, token: given)
         writes = nil
         Haptics.shared.play(.success)

@@ -305,8 +305,7 @@ struct BrowseScreen: View {
       // (by itself, and silent: once for as many stories as there are)
       endAsked = true
       Task {
-        let kind: Kind? = Kind(rawValue: model.filter.rawValue)
-        await desk.store.deal(below: true, kind: kind, isQuiet: true)
+        await desk.store.deal(below: true, kind: model.filter.kind, isQuiet: true)
         try? await Task.sleep(for: .seconds(4))
         endAsked = false
       }

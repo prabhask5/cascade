@@ -88,7 +88,7 @@ struct Letters: Equatable {
   }
 }
 
-extension Link {
+extension Run.Link {
   /// A link within the text has an address of its own, which only the story's page understands.
   var url: URL? {
     switch self {

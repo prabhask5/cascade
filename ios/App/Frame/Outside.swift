@@ -9,8 +9,9 @@ import WidgetKit
 /// What is seen of Cascade where the app is not: widgets, the Dynamic Island, the Lock Screen, Siri.
 @MainActor enum Outside {
   private static var last: Outlook?
-  private static var playing: Activity<PlayingActivity>?
-  private static var coming: [Int: Activity<ComingActivity>] = [:]
+  /// What is shown, by the system's name for it, and of which episode.
+  private static var playing: (id: String, number: Int)?
+  private static var coming: [Int: (id: String, state: ComingActivity.ContentState)] = [:]
   private static var pause: Task<Void, Never>?
   private static var lastTold: PlayingActivity.ContentState?
 
@@ -58,7 +59,7 @@ import WidgetKit
   static func tell(_ player: Player, isLocked: Bool) {
     guard !Motion.isStill, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
     guard let episode = player.episode, player.isPlaying || playing != nil else { return end() }
-    if let now = playing, now.attributes.number != episode.number { end() }
+    if let now = playing, now.number != episode.number { end() }
     let state = PlayingActivity.ContentState(
       title: isLocked ? "Cascade" : episode.title,
       part: isLocked ? nil : Playing.part(at: player.second, in: player.parts)?.title,
@@ -75,10 +76,11 @@ import WidgetKit
     let content = ActivityContent(
       state: state, staleDate: player.isPlaying ? Date().addingTimeInterval(8 * 3600) : nil)
     if let playing {
-      Task { await playing.update(content) }
-    } else {
-      playing = try? Activity.request(
-        attributes: PlayingActivity(number: episode.number), content: content)
+      Task { await update(PlayingActivity.self, playing.id, content) }
+    } else if let new = try? Activity.request(
+      attributes: PlayingActivity(number: episode.number), content: content)
+    {
+      playing = (new.id, episode.number)
     }
     pause?.cancel()
     guard !player.isPlaying else { return }
@@ -92,17 +94,13 @@ import WidgetKit
     guard let was = playing else { return }
     playing = nil
     lastTold = nil
-    Task { await was.end(nil, dismissalPolicy: .immediate) }
+    Task { await end(PlayingActivity.self, was.id, nil, .immediate) }
   }
   /// What was left over when the app was ended.
   static func tidy() {
     Task {
-      for one in Activity<PlayingActivity>.activities {
-        await one.end(nil, dismissalPolicy: .immediate)
-      }
-      for one in Activity<ComingActivity>.activities {
-        await one.end(nil, dismissalPolicy: .immediate)
-      }
+      await end(PlayingActivity.self, nil, nil, .immediate)
+      await end(ComingActivity.self, nil, nil, .immediate)
     }
   }
   static func tell(_ episodes: Episodes, _ library: Library) {
@@ -112,12 +110,12 @@ import WidgetKit
       coming[number] = nil
       let isHere = episodes.all[number]?.step == .here
       let title = library.episodes[number]?.title ?? "Episode \(number)"
+      let last = ActivityContent(
+        state: ComingActivity.ContentState(
+          title: title, part: isHere ? 1 : 0, more: 0, isHere: isHere),
+        staleDate: nil)
       Task {
-        await one.end(
-          .init(
-            state: .init(title: title, part: isHere ? 1 : 0, more: 0, isHere: isHere),
-            staleDate: nil),
-          dismissalPolicy: isHere ? .after(.now + 4) : .immediate)
+        await end(ComingActivity.self, one.id, last, isHere ? .after(.now + 4) : .immediate)
       }
     }
     // (one of them is shown, and how many more there are)
@@ -125,14 +123,31 @@ import WidgetKit
     let state = ComingActivity.ContentState(
       title: library.episodes[first.number]?.title ?? "Episode \(first.number)",
       part: (first.part * 50).rounded() / 50, more: all.count - 1, isHere: false)
+    let content = ActivityContent(state: state, staleDate: nil)
     if let there = coming[first.number] {
-      if there.content.state != state {
-        Task { await there.update(.init(state: state, staleDate: nil)) }
-      }
-    } else if coming.isEmpty {
-      coming[first.number] = try? Activity.request(
-        attributes: ComingActivity(number: first.number),
-        content: .init(state: state, staleDate: nil))
+      guard there.state != state else { return }
+      coming[first.number]?.state = state
+      Task { await update(ComingActivity.self, there.id, content) }
+    } else if coming.isEmpty,
+      let new = try? Activity.request(
+        attributes: ComingActivity(number: first.number), content: content)
+    {
+      coming[first.number] = (new.id, state)
+    }
+  }
+
+  // (an activity is found anew each time: it may not be handed from one thread to another)
+  nonisolated private static func update<Kind: ActivityAttributes>(
+    _ kind: Kind.Type, _ id: String, _ content: ActivityContent<Kind.ContentState>
+  ) async where Kind.ContentState: Sendable {
+    for one in Activity<Kind>.activities where one.id == id { await one.update(content) }
+  }
+  nonisolated private static func end<Kind: ActivityAttributes>(
+    _ kind: Kind.Type, _ id: String?, _ content: ActivityContent<Kind.ContentState>?,
+    _ policy: ActivityUIDismissalPolicy
+  ) async where Kind.ContentState: Sendable {
+    for one in Activity<Kind>.activities where id == nil || one.id == id {
+      await one.end(content, dismissalPolicy: policy)
     }
   }
 

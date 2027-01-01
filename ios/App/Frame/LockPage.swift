@@ -342,8 +342,9 @@ struct OfferFace: View {
           done()
         }
         .padding(.top, 10)
-        Note("It is in Settings, under Lock, at any time.").multilineTextAlignment(.center).padding(
-          .top, 6)
+        SmallPrint("It is in Settings, under Lock, at any time.").multilineTextAlignment(.center)
+          .padding(
+            .top, 6)
       }
       .foregroundStyle(Tone.ink)
       .fixedSize(horizontal: false, vertical: true)

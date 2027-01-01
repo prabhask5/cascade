@@ -38,7 +38,8 @@ final class Sounds {
     for _ in 0..<5 {
       let player = AVAudioPlayerNode()
       engine.attach(player)
-      engine.connect(player, to: engine.mainMixerNode, format: format)
+      guard (try? engine.connectNode(player, to: engine.mainMixerNode, format: format)) != nil
+      else { return }
       players.append(player)
     }
     engine.mainMixerNode.outputVolume = 0.5
@@ -59,7 +60,7 @@ final class Sounds {
     let player = players[next]
     next = (next + 1) % players.count
     player.scheduleBuffer(buffer, at: nil, options: .interrupts)
-    player.play()
+    try? player.playAudio()
     rests?.cancel()
     rests = Task {
       try? await Task.sleep(for: .seconds(2))

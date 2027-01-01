@@ -42,7 +42,7 @@ private struct BlankRows: View {
   let failed: Bool
   var body: some View {
     if failed {
-      Note("Your server knows them, and it can’t be reached just now.")
+      SmallPrint("Your server knows them, and it can’t be reached just now.")
     } else {
       RowGroup {
         ForEach(0..<max(1, count), id: \.self) { _ in
@@ -74,11 +74,11 @@ struct PasscodePage: View {
       }
       Heading("Passkeys")
       if let all = list.all {
-        if all.isEmpty { Note("There are none.") }
+        if all.isEmpty { SmallPrint("There are none.") }
         RowGroup {
           ForEach(all) { key in
             let going = list.going.contains(key.id)
-            Row(key.name, says(key), struck: going) {
+            SheetRow(key.name, says(key), struck: going) {
               SmallKey("Remove", waits: going) { remove(key) }
             }
           }
@@ -93,16 +93,16 @@ struct PasscodePage: View {
             }
           }
         }
-        Note("Which there are is told for the web app’s passcode alone.")
+        SmallPrint("Which there are is told for the web app’s passcode alone.")
       }
       Key("Add a passkey in Safari", .glass, sign: .plus) {
         if let address = store.account?.address.origin {
           page = .init(url: address.appending(path: "settings"))
         }
       }
-      Note(
+      SmallPrint(
         "A passkey belongs to the web address, so it is made there. The passcode always works too.")
-      Note("Forgotten your passcode? Start the container once with RESET_PASSCODE=1.")
+      SmallPrint("Forgotten your passcode? Start the container once with RESET_PASSCODE=1.")
     }
     .sheet(item: $page) { SafariSheet(url: $0.url).ignoresSafeArea() }
   }
@@ -220,12 +220,12 @@ struct DevicesPage: View {
     SettingsPage("Devices") {
       if let all = list.all {
         RowGroup {
-          Row("This iPhone", "Here now, with a token") {
+          SheetRow("This iPhone", "Here now, with a token") {
             Text("This one").ui(14, .bold).foregroundStyle(Tone.soft)
           }
           ForEach(all) { device in
             let going = list.going.contains(device.id)
-            Row(
+            SheetRow(
               device.name,
               device.seenAt.date.map { "Last seen \(Words.ago($0))" } ?? "Not seen yet",
               struck: going
@@ -257,7 +257,7 @@ struct DevicesPage: View {
       .accessibilityIdentifier("sign-out-everywhere")
       Key("Disconnect this phone") { disconnect() }.padding(.top, 8)
         .accessibilityIdentifier("disconnect")
-      Note("Tokens go on working. Stop them under API tokens.")
+      SmallPrint("Tokens go on working. Stop them under API tokens.")
     }
     .task(id: store.hasSignal) { await look() }
   }
@@ -342,7 +342,7 @@ struct TokensPage: View {
           ForEach(all) { token in
             let going = list.going.contains(token.id)
             let used = token.usedAt?.date.map { "used \(Words.day($0))" } ?? "never used"
-            Row(
+            SheetRow(
               token.name, "\(token.hint)…, \(used)\(token.isMine ? ". This phone" : "")",
               struck: going
             ) {

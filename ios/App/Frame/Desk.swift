@@ -397,15 +397,7 @@ import Wire
   }
   /// New stories on the table, and how many. What came to nothing is said.
   func deal(below: Bool, kind: Library.Filter) async -> Int {
-    let of: Kind? =
-      switch kind {
-      case .all: nil
-      case .wiki: .wiki
-      case .scp: .scp
-      case .tale: .tale
-      case .feed: .feed
-      }
-    switch await store.deal(below: below, kind: of) {
+    switch await store.deal(below: below, kind: kind.kind) {
     case .came(let count): return count
     case .nothingYet: say("Nothing new is ready yet. More is being fetched.")
     case .noSignal: sayNoSignal()
@@ -430,13 +422,13 @@ import Wire
       do {
         let (story, _) = try await store.fetch(entry.key)
         open(story.id, from: from)
-      } catch {
+      } catch let error as Store.NoText {
         Haptics.shared.play(.error)
         switch error {
         case .notHere: say("Not on this phone. It opens when there is signal.")
         case .notCome(let why): say("Its text did not come", why)
         }
-      }
+      } catch {}
     }
   }
 
@@ -558,6 +550,19 @@ import Wire
   static func name(of device: String?) -> String {
     device?.split(separator: "#").first.map { $0.trimmingCharacters(in: .whitespaces) }
       ?? "other device"
+  }
+}
+
+extension Library.Filter {
+  /// What the server calls it; nil for all of them.
+  var kind: Kind? {
+    switch self {
+    case .all: nil
+    case .wiki: .wiki
+    case .scp: .scp
+    case .tale: .tale
+    case .feed: .feed
+    }
   }
 }
 

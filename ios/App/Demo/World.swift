@@ -114,10 +114,11 @@
     // MARK: Transport
 
     private func mood(of method: String, _ path: String) -> Mood {
-      state.withLock { state in
-        for one in state.moods.reversed() { if let it = one(method, path) { return it } }
-        return .well
+      // (not under the lock: what is asked may look at what was asked before)
+      for one in state.withLock({ $0.moods }).reversed() {
+        if let it = one(method, path) { return it }
       }
+      return .well
     }
     private static func path(_ request: URLRequest) -> String {
       let path = request.url?.path ?? ""
@@ -709,7 +710,8 @@
         }
         story(
           "w-blood", "wiki", "Blood Falls",
-          "A glacier in Antarctica that pours out rust-red water.", 6, body: everything)
+          "A glacier in Antarctica that pours out rust-red water.",
+          6, body: everything)
         story(
           "w-emu", "wiki", "The Emu War",
           "In 1932 Australia sent soldiers against emus. The emus did well.", 7)

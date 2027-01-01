@@ -76,7 +76,7 @@ struct SavedScreen: View {
           .transition(.scale(scale: 0.9).combined(with: .opacity))
       }
     }
-    Note(
+    SmallPrint(
       model.showsFinished
         ? "Finished things live here and nowhere else. They never come back to Browse."
         : "What is saved is out of Browse. When it is read it is under Finished too."

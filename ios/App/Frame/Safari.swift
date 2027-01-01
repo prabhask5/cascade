@@ -5,9 +5,7 @@ import SwiftUI
 struct SafariSheet: UIViewControllerRepresentable {
   let url: URL
   func makeUIViewController(context: Context) -> SFSafariViewController {
-    let page = SFSafariViewController(url: url)
-    page.preferredControlTintColor = UIColor(Tone.deep)
-    return page
+    SFSafariViewController(url: url)
   }
   func updateUIViewController(_ page: SFSafariViewController, context: Context) {}
 }

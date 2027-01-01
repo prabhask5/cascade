@@ -109,13 +109,13 @@ import Wire
     item.audioTimePitchAlgorithm = .timeDomain
     if file != nil { meter.listen(to: item) }
     watches = [
-      item.observe(\.status) { item, _ in
+      item.observe(\.status) { [weak self] item, _ in
         let (status, length) = (item.status, item.duration.seconds)
-        Task { @MainActor [weak self] in self?.became(status, length) }
+        Task { @MainActor in self?.became(status, length) }
       },
-      sound.observe(\.timeControlStatus) { player, _ in
+      sound.observe(\.timeControlStatus) { [weak self] player, _ in
         let status = player.timeControlStatus
-        Task { @MainActor [weak self] in self?.now(status) }
+        Task { @MainActor in self?.now(status) }
       },
     ]
     NotificationCenter.default.removeObserver(self)
@@ -123,9 +123,10 @@ import Wire
       (AVPlayerItem.didPlayToEndTimeNotification, #selector(ended)),
       (AVPlayerItem.failedToPlayToEndTimeNotification, #selector(broke)),
     ] { NotificationCenter.default.addObserver(self, selector: what, name: name, object: item) }
-    NotificationCenter.default.addObserver(
-      self, selector: #selector(interrupted), name: AVAudioSession.interruptionNotification,
-      object: nil)
+    for (name, what) in [
+      (AVAudioSession.didBecomeInactiveNotification, #selector(cut)),
+      (AVAudioSession.resumptionRecommendationNotification, #selector(resumes)),
+    ] { NotificationCenter.default.addObserver(self, selector: what, name: name, object: nil) }
     sound.replaceCurrentItem(with: item)
     sound.defaultRate = Float(speed)
     if second > 0 { seekSound(to: second) }
@@ -332,20 +333,13 @@ import Wire
     tell()
     hooks.told()
   }
-  @objc nonisolated private func interrupted(_ note: Notification) {
-    guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-      let type = AVAudioSession.InterruptionType(rawValue: raw)
-    else { return }
-    let options = AVAudioSession.InterruptionOptions(
-      rawValue: note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0)
+  /// A call, or another app that plays.
+  @objc nonisolated private func cut() { Task { @MainActor in wasCut = isPlaying || wantsToPlay } }
+  /// It is over, and iOS says that going on is right.
+  @objc nonisolated private func resumes() {
     Task { @MainActor in
-      switch type {
-      case .began: wasCut = isPlaying || wantsToPlay
-      case .ended:
-        if wasCut, options.contains(.shouldResume) { play() }
-        wasCut = false
-      @unknown default: break
-      }
+      if wasCut { play() }
+      wasCut = false
     }
   }
   private func keep(now: Bool = false) {

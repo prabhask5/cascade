@@ -47,13 +47,13 @@ struct ConnectionPage: View {
         Fact("Token", store.account.map { String($0.token.prefix(7)) + "…" } ?? "None")
       }
       Key("Change them") { desk.before = .connect }
-      Note("What is on the phone stays.")
+      SmallPrint("What is on the phone stays.")
       Heading("Your Supabase")
       facts
       test
       if let trouble = lastTrouble {
         Heading("What went wrong")
-        RowGroup { ForEach(trouble, id: \.self) { Row($0, nil) } }
+        RowGroup { ForEach(trouble, id: \.self) { SheetRow($0, nil) } }
       }
       Key("Copy a report", sign: .copy) {
         UIPasteboard.general.string = report
@@ -61,10 +61,10 @@ struct ConnectionPage: View {
         desk.say("The report is copied.")
       }
       .padding(.top, 8)
-      Note("There are no keys in the report.")
+      SmallPrint("There are no keys in the report.")
     }
     .task {
-      place = place ?? (try? await store.server?.place())
+      if place == nil { place = try? await store.server?.place() }
       bytes = await store.storyBytes()
     }
     .task {
@@ -171,7 +171,7 @@ struct ConnectionPage: View {
     .accessibilityElement().accessibilityLabel("How long the last answers took")
     .accessibilityValue(
       times.isEmpty ? "None yet" : "From \(times.min() ?? 0) to \(most) milliseconds")
-    Note(
+    SmallPrint(
       times.isEmpty
         ? "Nothing was asked yet."
         : "From \(times.min() ?? 0) to \(most) ms, the last \(times.count).")
@@ -260,7 +260,7 @@ struct ConnectionPage: View {
     if let checks {
       RowGroup {
         ForEach(Array(checks.checks.prefix(shown))) { check in
-          Row(check.ok ? check.label : check.message, check.ok ? nil : check.hint) {
+          SheetRow(check.ok ? check.label : check.message, check.ok ? nil : check.hint) {
             Glyph(check.ok ? .check : .cross, 20, weight: 2.6)
               .foregroundStyle(check.ok ? Tone.fine : Tone.wrong)
           }

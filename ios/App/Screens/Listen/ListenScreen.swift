@@ -2,7 +2,7 @@ import Core
 import SwiftUI
 
 @MainActor @Observable final class ListenModel {
-  var shelf = Shelf.mine
+  var shelf = EpisodeShelf.mine
   var words = ""
 }
 

@@ -240,6 +240,7 @@ final class Delegate: NSObject, UIApplicationDelegate {
   static func askForRefresh() {
     let wish = BGAppRefreshTaskRequest(identifier: refresh)
     wish.earliestBeginDate = Date().addingTimeInterval(4 * 3600)
-    try? BGTaskScheduler.shared.submit(wish)
+    // (the Simulator has none of it, and says so)
+    Task { try? await BGTaskScheduler.shared.submitTaskRequest(wish) }
   }
 }

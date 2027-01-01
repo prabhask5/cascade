@@ -231,7 +231,7 @@ private struct LockSettings: View {
               ForEach(Lock.After.allCases, id: \.self) { Text($0.name).tag($0) }
             }
           } label: {
-            Row(
+            SheetRow(
               "Ask for it",
               lock.after == .never ? "When the app is started" : "When you come back after"
             ) {
@@ -242,8 +242,9 @@ private struct LockSettings: View {
           .accessibilityLabel("Ask for it").accessibilityValue(lock.after.name)
         }
       }
-      Note("The lock keeps other eyes off this phone, with no signal too. It is not encryption.")
-      Note(
+      SmallPrint(
+        "The lock keeps other eyes off this phone, with no signal too. It is not encryption.")
+      SmallPrint(
         "Forgotten the passcode? Take Cascade off this phone and install it again: everything is in your Supabase."
       )
     }
@@ -333,7 +334,7 @@ private struct AboutPage: View {
         }
         RowKey("Licences", "The letters of this app") { showsLetters = true }
       }
-      Note(
+      SmallPrint(
         "Wikipedia texts are CC BY-SA 4.0, SCP texts CC BY-SA 3.0; each names its author. Episodes are for your own listening."
       )
     }

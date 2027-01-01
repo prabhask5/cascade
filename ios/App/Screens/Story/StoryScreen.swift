@@ -334,17 +334,18 @@ struct StoryScreen: View {
   // MARK: What happens
 
   private func fetch(_ story: Story) async {
-    do {
+    do throws(Store.NoText) {
       let got = try await desk.store.text(of: id)
       waits = false
       why = nil
       withAnimation(Move.or(.easeOut(duration: 0.45))) { text = got }
-    } catch let no as Store.NoText {
+    } catch {
+      let no = error
       waits = false
       if Task.isCancelled { return }
       if why != nil { Haptics.shared.play(.error) }
       withAnimation(Move.or(.easeOut(duration: 0.25))) { why = no }
-    } catch {}
+    }
   }
   /// Opens where one was.
   private func goThere(_ to: ScrollViewProxy) {

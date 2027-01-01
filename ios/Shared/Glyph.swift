@@ -81,7 +81,7 @@ struct Glyph: View {
   let sign: Sign
   let weight: CGFloat
   let filled: Bool
-  @ScaledMetric(relativeTo: .body) private var side: CGFloat
+  @ScaledMetric private var side: CGFloat
 
   init(_ sign: Sign, _ size: CGFloat = 22, weight: CGFloat = 1.8, filled: Bool = false) {
     self.sign = sign

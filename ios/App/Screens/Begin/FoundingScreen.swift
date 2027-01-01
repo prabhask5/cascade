@@ -281,7 +281,7 @@ private struct SupabasePage: View {
       }
       .buttonStyle(.plain)
       if showsDatabase {
-        Note(
+        SmallPrint(
           "Then give it the Postgres connection string of your Supabase. Without it you run the SQL by hand."
         )
         PaperField("postgres://…", text: $model.keys.databaseURL)

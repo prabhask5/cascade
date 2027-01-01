@@ -90,7 +90,7 @@ struct SearchScreen: View {
           {
             EmptyPage(.nothing, "Nothing is called that", "Try fewer letters.")
           }
-          Note(
+          SmallPrint(
             desk.store.hasSignal
               ? "Searches the whole SCP library and every episode, not only what is on the table."
               : "No signal: this searches what is on this phone, and the names of the whole SCP library."
@@ -194,7 +194,9 @@ private struct FoundRow: View {
         desk.say("Here, and on the table")
       } catch {
         Haptics.shared.play(.error)
-        if case .notCome(let why) = error { desk.say("Its text did not come", why) }
+        if case .notCome(let why) = error as? Store.NoText {
+          desk.say("Its text did not come", why)
+        }
       }
     }
   }

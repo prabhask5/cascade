@@ -30,7 +30,7 @@ struct SourcesPage: View {
         .submitLabel(.done).focused($writes).onSubmit { add() }
         .waits(desk.presses.shows("add"), in: .rect(cornerRadius: 28))
         .padding(.top, 6).accessibilityIdentifier("feed-address")
-        if desk.presses.shows("add") { Note("Looking") } else { Wrong(addWrong) }
+        if desk.presses.shows("add") { SmallPrint("Looking") } else { Wrong(addWrong) }
       } else {
         Key("Add a feed or a website", .glass, sign: .plus) {
           withAnimation(Move.house(400)) { adds = true }
@@ -325,7 +325,7 @@ struct HerePage: View {
         }
         .padding(.top, 8)
       }
-      Note(
+      SmallPrint(
         "An episode goes a day after you have heard it, unless you keep it. New stories come overnight, on Wi-Fi."
       )
       Heading("On your server")
@@ -350,7 +350,7 @@ struct HerePage: View {
         }
       }
       .disabled(storage == nil || storage?.episodes.isEmpty == true)
-      Note("An episode goes two weeks after your server fetched it.")
+      SmallPrint("An episode goes two weeks after your server fetched it.")
     }
     .task(id: store.ready.stories) { bytes = await store.storyBytes() }
     .task { storage = try? await store.server?.storage() }
@@ -374,24 +374,24 @@ struct FilesPage: View {
       Says("Your feeds as OPML, and everything you did as one file.")
       Heading("Take out")
       RowGroup {
-        Row("Your feeds", "As OPML, for any reader") {
+        SheetRow("Your feeds", "As OPML, for any reader") {
           SmallKey("Save", waits: desk.presses.shows("out-feeds")) { take(.feeds) }
         }
-        Row("Everything", "Stories, episodes, places and settings") {
+        SheetRow("Everything", "Stories, episodes, places and settings") {
           SmallKey("Save", waits: desk.presses.shows("out-all")) { take(.everything) }
         }
       }
       Heading("Bring in")
       RowGroup {
-        Row("Feeds", "An OPML file from another reader") {
+        SheetRow("Feeds", "An OPML file from another reader") {
           SmallKey("Choose", waits: desk.presses.shows("in-feeds")) { choose(.feeds) }
         }
-        Row("Everything", "A file you took out of here") {
+        SheetRow("Everything", "A file you took out of here") {
           SmallKey("Choose", waits: desk.presses.shows("in-all")) { choose(.everything) }
         }
       }
       if let said { Text(said).ui(15, .semibold).foregroundStyle(Tone.ink).padding(.horizontal, 6) }
-      Note("What is here stays: the later of the two is kept.")
+      SmallPrint("What is here stays: the later of the two is kept.")
     }
     .fileImporter(
       isPresented: $isChoosing,

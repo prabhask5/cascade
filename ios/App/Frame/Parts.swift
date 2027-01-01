@@ -305,7 +305,7 @@ struct Says: View {
   }
 }
 /// Small print.
-struct Note: View {
+struct SmallPrint: View {
   let text: String
   init(_ text: String) { self.text = text }
   var body: some View {
@@ -353,7 +353,7 @@ struct RowGroup<Rows: View>: View {
 }
 
 /// A name, a line under it, and what stands at its right. At the largest text that goes under the words.
-struct Row<End: View>: View {
+struct SheetRow<End: View>: View {
   let name: String
   let about: String?
   var struck: Bool
@@ -390,7 +390,7 @@ struct Row<End: View>: View {
     .contentShape(.rect)
   }
 }
-extension Row where End == EmptyView {
+extension SheetRow where End == EmptyView {
   init(_ name: String, _ about: String? = nil) { self.init(name, about) { EmptyView() } }
 }
 
@@ -406,7 +406,7 @@ struct RowKey: View {
   }
   var body: some View {
     Button(action: action) {
-      Row(name, about) { Glyph(.next, 20, weight: 2).foregroundStyle(Tone.soft) }
+      SheetRow(name, about) { Glyph(.next, 20, weight: 2).foregroundStyle(Tone.soft) }
     }
     .buttonStyle(Darkens())
   }
@@ -440,7 +440,7 @@ struct RowSwitch: View {
     Button {
       if !waits { action() }
     } label: {
-      Row(name, about) { PaperSwitch(isOn: isOn, waits: waits, colour: colour) }
+      SheetRow(name, about) { PaperSwitch(isOn: isOn, waits: waits, colour: colour) }
     }
     .buttonStyle(Darkens())
     .accessibilityAddTraits(.isToggle)
