@@ -111,6 +111,8 @@ struct StillRiver: View {
       inset: boat + 1, colours: [colour], isBare: isBare)
   }
   var body: some View {
-    Canvas { pen, size in river.draw(in: pen, size) }.accessibilityHidden(true)
+    // (a widget may be drawn beside the main thread)
+    let river = self.river
+    Canvas { @Sendable pen, size in river.draw(in: pen, size) }.accessibilityHidden(true)
   }
 }

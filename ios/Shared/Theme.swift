@@ -147,7 +147,7 @@ nonisolated struct CutEdge: Shape {
 struct SmallBoat: View {
   var size: CGFloat = 22
   var body: some View {
-    Canvas { pen, room in
+    Canvas { @Sendable pen, room in
       let scale = room.width / 64
       func sheet(_ points: [(CGFloat, CGFloat)], _ colour: UInt32) {
         var path = Path()
