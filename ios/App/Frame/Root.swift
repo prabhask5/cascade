@@ -194,6 +194,10 @@ struct Root: View {
     }
   }
   @State private var size = CGSize(width: 402, height: 874)
+  private static var whole: CGSize? {
+    let scene = UIApplication.shared.connectedScenes.first { $0 is UIWindowScene } as? UIWindowScene
+    return scene?.effectiveGeometry.coordinateSpace.bounds.size
+  }
   private var waterTop: CGFloat { size.height - 85 }
   /// The small player, where it stands now. Where there is none the large one comes from below the screen.
   private var smallPlayer: CGRect {
@@ -220,13 +224,13 @@ struct Root: View {
     }
     .background(Tone.ground.ignoresSafeArea())
     .ignoresSafeArea(.keyboard)
+    // (not what is left between the safe areas: what grows and flies covers the whole screen)
     .onGeometryChange(for: CGSize.self) {
-      CGSize(
-        width: $0.size.width,
-        height: $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom)
-    } action: {
-      size = $0
-      desk.size = $0
+      $0.size
+    } action: { _ in
+      guard let whole = Self.whole else { return }
+      size = whole
+      desk.size = whole
     }
   }
   /// Side by side, and each keeps its place while the app lives.
