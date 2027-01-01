@@ -20,10 +20,10 @@ struct Gives: ButtonStyle {
 
 extension View {
   /// A request runs for what was pressed: a wave along its foot, in the colour of its words. It keeps its size.
-  func waits(_ on: Bool, in shape: some Shape = .capsule) -> some View {
+  func waits(_ on: Bool, in shape: some Shape = .capsule, blocks: Bool = true) -> some View {
     overlay { if on { WaitWave().clipShape(shape).transition(.opacity) } }
       .animation(.easeOut(duration: 0.2), value: on)
-      .allowsHitTesting(!on)
+      .allowsHitTesting(!on || !blocks)
       .accessibilityValue(on ? "Waits" : "")
   }
 }
@@ -42,24 +42,6 @@ private struct WaitWave: View {
       }
     }
     .allowsHitTesting(false)
-  }
-}
-
-/// A band of water whose upper edge is a wave.
-nonisolated struct WaveShape: Shape {
-  var length: CGFloat
-  var height: CGFloat
-  var moved: CGFloat = 0
-  func path(in box: CGRect) -> Path {
-    var path = Path()
-    path.move(to: CGPoint(x: box.minX, y: box.maxY))
-    for x in stride(from: box.minX, through: box.maxX + 3, by: 3) {
-      let y = box.minY + height / 2 + sin((x + moved) / length * 2 * .pi) * height / 2
-      path.addLine(to: CGPoint(x: min(x, box.maxX), y: y))
-    }
-    path.addLine(to: CGPoint(x: box.maxX, y: box.maxY))
-    path.closeSubpath()
-    return path
   }
 }
 

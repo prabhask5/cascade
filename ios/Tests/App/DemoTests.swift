@@ -1,0 +1,76 @@
+import Core
+import CoreGraphics
+import Foundation
+import Standards
+import Testing
+
+@testable import App
+
+@MainActor @Suite struct DemoTests {
+  @Test func everyStepIsListedOnce() {
+    let all = Standards.steps.map(\.id)
+    #expect(all.first == "browse")
+    #expect(Set(all).count == all.count)
+  }
+  @Test func aStepHasSomethingToRead() async {
+    let stage = await Staged("browse")
+    #expect(stage.desk.store.stage == .ready)
+    #expect(!stage.desk.library.browse().isEmpty)
+    #expect(stage.desk.library.carryOn.episode?.number == 904)
+  }
+  @Test func whatIsDoneIsUndone() async throws {
+    let stage = await Staged("browse")
+    let desk = stage.desk
+    let story = try #require(desk.library.browse().first)
+    desk.finish(story)
+    #expect(desk.library.stories[story.id]?.isFinished == true)
+    #expect(desk.done.shown?.button?.label == "Undo")
+    await desk.done.shown?.button?.run()
+    #expect(desk.library.stories[story.id]?.state == .table)
+  }
+}
+
+@MainActor @Suite struct FilmTests {
+  /// No frame of the opening jumps: the boat never goes further between two of them than it can.
+  @Test func theOpeningHasNoJump() {
+    let film = Film()
+    let size = CGSize(width: 402, height: 874)
+    var last: CGPoint?
+    for frame in 0...312 {
+      film.step(ms: Double(frame) * 1000 / 120, size, CGPoint(x: 120, y: 300))
+      guard let now = film.boat else { continue }
+      if let last { #expect(hypot(now.x - last.x, now.y - last.y) < 22, "frame \(frame)") }
+      last = now
+    }
+  }
+  @Test func aCardFoldsWithoutAJumpAndComesBack() {
+    var last: CGPoint?
+    for frame in 0...180 {
+      var boat = Boat(x: 0, size: 40)
+      _ = FoldAway.place(
+        &boat, at: Double(frame) / 180, card: .init(x: 16, y: 300, w: 179, h: 240), screen: (402, 874),
+        waterTop: 85)
+      let now = CGPoint(x: boat.x, y: boat.y)
+      if let last { #expect(hypot(now.x - last.x, now.y - last.y) < 24, "frame \(frame)") }
+      last = now
+    }
+  }
+}
+
+@MainActor @Suite struct LockTests {
+  private struct Never: Biometry {
+    nonisolated init() {}
+    var isThere: Bool { true }
+    func knows(_ why: String) async -> Bool { false }
+  }
+  @Test func itIsOffUntilItIsSwitchedOnAndHoldsAfterFiveWrongOnes() async {
+    let lock = Lock(in: Pocket(), rounds: 1000, biometry: Never())
+    #expect(!lock.isOn && !lock.isLocked)
+    #expect(await lock.choose("246810"))
+    lock.close()
+    #expect(lock.isLocked)
+    for _ in 0..<4 { #expect(await lock.enter("111111") == .wrong) }
+    #expect(await lock.enter("111111") == .rests)
+    #expect(await lock.enter("246810") == .rests)
+  }
+}

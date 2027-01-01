@@ -1,0 +1,266 @@
+import Core
+import Standards
+import SwiftUI
+import Wire
+
+/// Everything in its order: the pages, what grows over them, what comes from below, what was done, what arrives.
+struct Root: View {
+  let desk: Desk
+  let album: Album
+  let models: Models
+  /// The film plays over it.
+  @State var opening: Bool
+  @State private var isCovered = false
+  @State private var top: CGFloat = 59
+  @Environment(\.scenePhase) private var phase
+  @Environment(\.colorScheme) private var system
+
+  @MainActor final class Models {
+    let browse = BrowseModel()
+    let listen = ListenModel()
+    let saved = SavedModel()
+    let search = SearchModel()
+  }
+
+  private var look: ColorScheme? {
+    switch desk.library.settings.theme {
+    case .system: nil
+    case .day: .light
+    case .night: .dark
+    }
+  }
+
+  var body: some View {
+    @Bindable var desk = desk
+    ZStack {
+      if let owner = Updates.shared.closed {
+        ClosedPage(owner: owner)
+      } else if desk.before == .connect {
+        ConnectScreen(desk: desk, isAgain: desk.store.account != nil).transition(.opacity)
+      } else {
+        pages
+        if desk.before == .filling {
+          FirstTime(desk: desk) { desk.before = nil }.zIndex(2)
+        }
+      }
+      DoneMessage(messages: desk.done, over: over).zIndex(3)
+      FromBelow(desk: desk).zIndex(4)
+      if let wave = desk.wave {
+        DayNightWave(toNight: wave == .night || (wave == .system && desk.systemIsDark ?? false)) {
+          desk.waved()
+        }
+        .zIndex(5)
+      }
+      if desk.lock.isLocked {
+        LockPage(lock: desk.lock) { withAnimation(Move.house(560)) { desk.lock.opened() } }.zIndex(6)
+      }
+      IslandView(island: desk.island, top: top).zIndex(7)
+      if opening {
+        OpeningView(
+          land: desk.lock.isLocked ? nil : desk.landing.map { CGPoint(x: $0.frame.minX + 110, y: $0.frame.midY + 8) },
+          waits: desk.store.stage == .opening
+        ) { opening = false }
+        .zIndex(8)
+      }
+      if isCovered { Cover().zIndex(9) }
+    }
+    .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { top = $0 }
+    .environment(\.pictures, album)
+    .preferredColorScheme(look)
+    .onChange(of: system, initial: true) { if look == nil { desk.systemIsDark = system == .dark } }
+    .onChange(of: phase, initial: true) { _, now in moved(now) }
+    .fullScreenCover(item: $desk.choosing) { what in
+      switch what {
+      case .offerFace: OfferFace(desk: desk) { desk.sheet = nil }
+      case .askPasscode:
+        ChoosePasscode(desk: desk, changes: false) { done in
+          desk.sheet = nil
+          if done {
+            desk.lock.switchOff()
+            desk.say("The lock is off.")
+          }
+        }
+      default:
+        ChoosePasscode(desk: desk, changes: true) { done in
+          let isNew = desk.sheet == .choosePasscode
+          desk.sheet = done && isNew && desk.lock.hasFace ? .offerFace : nil
+          if done, isNew, !desk.lock.hasFace { desk.say("The lock is on.", "It asks for your passcode.") }
+          if done, !isNew { desk.say("The passcode is changed.") }
+        }
+      }
+    }
+    .fullScreenCover(isPresented: $desk.changing) {
+      ChangeWebPasscode(desk: desk) { desk.changing = false }.environment(\.pictures, album)
+    }
+    .task { await Sounds.shared.prepare() }
+  }
+
+  // MARK: The pages
+
+  private var pages: some View {
+    @Bindable var desk = desk
+    return ZStack {
+      ZStack {
+        NavigationStack(path: $desk.path) {
+          tabs.toolbarVisibility(.hidden, for: .navigationBar)
+            .navigationDestination(for: Desk.Setting.self) { SettingsRoute(desk: desk, page: $0) }
+        }
+        .tint(Tone.ink)
+        if desk.isSearching {
+          SearchScreen(desk: desk, model: models.search)
+            .modifier(Circled(q: desk.searching.q)).ignoresSafeArea(.keyboard)
+        }
+      }
+      .modifier(Under(layer: desk.page, to: 0.94))
+      if let story = desk.story {
+        StoryScreen(desk: desk, id: story.id).id(story.id)
+          .modifier(Grown(q: desk.page.q, from: story.from, radius: 20))
+      }
+      if let card = desk.folding.card {
+        FoldView(
+          picture: album.now(.card(card.story.art), side: 200), colour: card.story.kind.colour,
+          from: card.from, backwards: card.isBack, waterTop: waterTop
+        ) { desk.folding.ended(card.id) }
+        .id(card.id)
+      }
+    }
+    .modifier(Under(layer: desk.playing, to: 0.95))
+    .overlay {
+      if desk.player.episode != nil {
+        PlayerScreen(desk: desk)
+          .modifier(Grown(q: desk.playing.q, from: smallPlayer, radius: 31))
+          .opacity(desk.playing.q > 0.001 || desk.playing.isOpen ? 1 : 0)
+          .allowsHitTesting(desk.playing.isOpen)
+          .accessibilityHidden(!desk.playing.isOpen)
+      }
+    }
+    .overlay {
+      if let held = desk.held { HeldMenu(desk: desk, held: held).id(held.id) }
+    }
+  }
+  @State private var size = CGSize(width: 402, height: 874)
+  private var waterTop: CGFloat { size.height - 85 }
+  private var smallPlayer: CGRect {
+    CGRect(x: Measure.glass, y: size.height - 95 - 62, width: size.width - 2 * Measure.glass, height: 62)
+  }
+
+  private var tabs: some View {
+    GeometryReader { room in
+      let wide = room.size.width
+      ZStack {
+        page(.browse, wide) { BrowseScreen(desk: desk, model: models.browse) }
+        page(.listen, wide) { ListenScreen(desk: desk, model: models.listen) }
+        page(.saved, wide) { SavedScreen(desk: desk, model: models.saved) }
+        FootBar(desk: desk)
+      }
+    }
+    .background(Tone.ground.ignoresSafeArea())
+    .ignoresSafeArea(.keyboard)
+    .onGeometryChange(for: CGSize.self) {
+      CGSize(
+        width: $0.size.width, height: $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom)
+    } action: { size = $0 }
+  }
+  /// Side by side, and each keeps its place while the app lives.
+  private func page(_ tab: Desk.Tab, _ wide: CGFloat, @ViewBuilder _ content: () -> some View) -> some View {
+    let away = CGFloat(tab.rawValue - desk.tab.rawValue)
+    return content()
+      .offset(x: away * wide).opacity(away == 0 ? 1 : 0.45)
+      .allowsHitTesting(away == 0).accessibilityHidden(away != 0)
+  }
+
+  /// Where what was done is said: above the bar, above the small player, or low where there is no bar.
+  private var over: CGFloat {
+    if desk.playerIsOpen { return 122 }
+    if desk.story != nil { return 97 }
+    if !desk.path.isEmpty { return 40 }
+    let mini = desk.player.episode != nil && (desk.tab == .listen || desk.player.isPlaying)
+    return mini && !desk.bar.isSmall ? 169 : 97
+  }
+
+  // MARK: In front, and away
+
+  private func moved(_ now: ScenePhase) {
+    switch now {
+    case .active:
+      isCovered = false
+      desk.lock.comesBack()
+      desk.store.sight(true)
+      Task {
+        await Updates.shared.check()
+        desk.sayIfNewer()
+      }
+    case .inactive:
+      // (Face ID takes the front, too: then nothing is covered)
+      isCovered = desk.lock.isOn && desk.lock.face == .no
+    case .background:
+      desk.lock.goesAway()
+      desk.player.keepPlace()
+      desk.store.sight(false)
+      desk.tellWidgets()
+    @unknown default: break
+    }
+  }
+}
+
+/// The search comes out of its key as a circle.
+private struct Circled: ViewModifier, Animatable {
+  var q: CGFloat
+  var animatableData: CGFloat {
+    get { q }
+    set { q = newValue }
+  }
+  func body(content: Content) -> some View {
+    content.mask {
+      GeometryReader { room in
+        let high = room.size.height + room.safeAreaInsets.top + room.safeAreaInsets.bottom
+        let side = 2 * 950 * max(0, q)
+        Circle().frame(width: side, height: side)
+          .position(x: room.size.width - 53, y: high - 53)
+      }
+      .ignoresSafeArea()
+    }
+  }
+}
+
+/// Two sheets of paper rise over the page; at the top the colours change under them.
+private struct DayNightWave: View {
+  let toNight: Bool
+  let changed: @MainActor () -> Void
+  @State private var up = false
+  @State private var gone = false
+  var body: some View {
+    GeometryReader { room in
+      let high = room.size.height + 300
+      ZStack(alignment: .top) {
+        ForEach(0..<2, id: \.self) { at in
+          ZStack(alignment: .top) {
+            WaveShape(length: 260, height: 26, moved: CGFloat(at) * 120)
+              .fill(toNight ? [Color(hex: 0x35355A), Color(hex: 0x17172A)][at] : [Color(hex: 0xDADCE6), Color(hex: 0xF3F4F8)][at])
+              .shadow(color: .black.opacity(0.25), radius: 12, y: -6)
+          }
+          .frame(height: high)
+          .offset(y: up ? -130 + CGFloat(at) * 50 : room.size.height + 60 + CGFloat(at) * 50)
+        }
+      }
+    }
+    .ignoresSafeArea().opacity(gone ? 0 : 1).accessibilityHidden(true)
+    .onAppear {
+      withAnimation(.timingCurve(0.45, 0, 0.35, 1, duration: 0.56)) { up = true } completion: {
+        changed()
+      }
+    }
+    .onDisappear {}
+    .transition(.opacity.animation(.easeOut(duration: 0.36)))
+  }
+}
+
+/// It is not shared with whoever has this iPhone any more.
+private struct ClosedPage: View {
+  let owner: String
+  var body: some View {
+    EmptyPage(.calm, "Not shared any more", "\(owner) no longer shares this app.")
+      .padding(Measure.margin).frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(Tone.ground.ignoresSafeArea())
+  }
+}

@@ -60,6 +60,12 @@ struct OpeningView: View {
   private var sun: Double?
   private var zoom = 1.0
 
+  /// Where the boat is, from the top of the screen. Nil once it has landed.
+  var boat: CGPoint? {
+    guard let sea, let boat = sea.boats.first, !boat.hidden, !boat.y.isNaN else { return nil }
+    return CGPoint(x: boat.x, y: sea.h - boat.y)
+  }
+
   /// While the page is not ready the film stands at the sea that covers it.
   func time(_ now: Date) -> Double { now.timeIntervalSince(start) * 1000 - lag }
 

@@ -40,6 +40,16 @@ nightly = true
 script = "test:live"
 nightly = "only"
 
+# The iPhone app in ios/.
+[iphone]
+name = "Cascade"
+id = "cascade"
+background = ["audio", "downloads"]
+opens = ["cascade"]
+
+[iphone.asks]
+face-id = "Face ID opens Cascade when its lock is on."
+
 [[hygiene.forbid]]
 match = '(/Users/|/home/)[A-Za-z0-9._-]+'
 unless = '/home/node\b'

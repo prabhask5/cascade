@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512">
+<g transform="translate(72 64) scale(5.800) rotate(-4 32 23)">
+<path d="M32 3L46 27H18Z" fill="#FBFBFD"/>
+<path d="M32 3L46 27H32Z" fill="#D3C4EC"/>
+<path d="M3 24L32 28L61 24L49 42Q48 44 46 44H18Q16 44 15 42Z" fill="#F1B4C0"/>
+<path d="M32 28L61 24L49 42Q48 44 46 44H32Z" fill="#D98496"/>
+</g>
+</svg>

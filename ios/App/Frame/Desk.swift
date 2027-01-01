@@ -69,7 +69,17 @@ import Wire
   var question: Question?
   var proof: Proof?
   var sheet: Sheet?
-  enum Sheet: Hashable { case sleep, textSize, choosePasscode, changePasscode, offerFace }
+  /// What is asked for on a whole page of its own.
+  var choosing: Sheet? {
+    get { sheet == .sleep || sheet == .textSize ? nil : sheet }
+    set { if newValue == nil, choosing != nil { sheet = nil } }
+  }
+  /// The web app's passcode is changed.
+  var changing = false
+  enum Sheet: Hashable, Identifiable {
+    case sleep, textSize, choosePasscode, changePasscode, askPasscode, offerFace
+    var id: Self { self }
+  }
 
   struct OpenStory: Identifiable, Equatable {
     let id: String
@@ -240,6 +250,12 @@ import Wire
   }
   private func put(back was: Undo) { withAnimation(Move.house(500)) { store.undo(was) } }
 
+  /// Takes an episode off this iPhone. Undo fetches it again.
+  func letGo(_ episode: Episode) {
+    store.episodes.drop(episode.number)
+    undo("Removed from this phone") { [self] in store.episodes.get(episode.number) }
+  }
+
   // MARK: What is said and asked
 
   func say(_ text: String, _ about: String? = nil) {
@@ -282,6 +298,75 @@ import Wire
         guard proof != nil else { return }
         proof = nil
         goesOn.resume(returning: done)
+      }
+    }
+  }
+
+  // MARK: The phone itself
+
+  /// The small sign in the island, for as long as there is no signal.
+  func signal() {
+    let waiting = store.reach.state == .noSignal ? store.waiting : nil
+    if island.waiting != waiting { island.waiting = waiting }
+  }
+
+  /// Day or night, against what the phone has; the same as the phone again is as the phone.
+  func turn(night: Bool) {
+    let system = UITraitCollection.current.userInterfaceStyle == .dark
+    turn(to: night == systemIsDark ?? system ? .system : night ? .night : .day)
+  }
+  /// What iOS has, whatever is chosen here. The root says so.
+  @ObservationIgnored var systemIsDark: Bool?
+  /// A dark wave rises over the page, and the colours change under it.
+  private(set) var wave: Settings.Theme?
+  func turn(to theme: Settings.Theme) {
+    guard theme != library.settings.theme else { return }
+    guard !Move.isLess, !Motion.isStill else { return store.set(.theme(theme)) }
+    wave = theme
+  }
+  func waved() {
+    if let wave { store.set(.theme(wave)) }
+    wave = nil
+  }
+
+  func switchLock() {
+    if lock.isOn {
+      Haptics.shared.play(.tap)
+      Task {
+        if await lock.knows("Switches the lock off") {
+          lock.switchOff()
+          say("The lock is off.")
+        } else {
+          sheet = .askPasscode
+        }
+      }
+    } else {
+      Haptics.shared.play(.tap)
+      sheet = .choosePasscode
+    }
+  }
+  /// It was connected: the first copy comes, or what is here goes on.
+  func connected() {
+    before = library.isFilled ? nil : .filling
+    island.take(back: "token")
+  }
+  /// Nothing of the owner's is here any more.
+  func left() {
+    clear()
+    player.close()
+    before = .connect
+    tellWidgets()
+  }
+  @ObservationIgnored var tellWidgets: @MainActor () -> Void = {}
+  func ride() {
+    presses.press("ride") { [self] in
+      if let stories = await store.fetchForRide() {
+        Haptics.shared.play(.success)
+        Sounds.shared.play(.twoBars)
+        say("\(Words.plural(stories, "story is", "stories are")) here for the ride.")
+      } else {
+        Haptics.shared.play(.warning)
+        say("No signal. What is here is here.")
       }
     }
   }
@@ -352,6 +437,23 @@ import Wire
   }
 
   // MARK: What arrives
+
+  /// A newer version of the app, or the end of its signature.
+  func sayIfNewer() {
+    if let newer = Updates.shared.newer {
+      island.say(
+        .init("version", "A new Cascade is ready", "Version \(newer.version)", sea: .calm, verb: "Get it") {
+          Updates.shared.install()
+          return true
+        })
+    } else if let end = Updates.shared.runsOut {
+      island.say(
+        .init("version", "Cascade has to be renewed", "It opens until \(Words.day(end)).", sea: .calm, verb: "Renew") {
+          Updates.shared.install()
+          return true
+        })
+    }
+  }
 
   /// "11 stories and 3 episodes are here."
   var here: String {

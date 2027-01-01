@@ -1,0 +1,78 @@
+import XCTest
+
+/// A finger walks through the app, on invented contents.
+final class ScreensTests: XCTestCase {
+  override func setUp() { continueAfterFailure = false }
+
+  @MainActor private func open(_ step: String) -> XCUIApplication {
+    let app = XCUIApplication()
+    app.launchArguments = ["-demo", step]
+    app.launch()
+    return app
+  }
+
+  @MainActor func testAStoryIsOpenedSavedAndClosed() {
+    let app = open("browse")
+    let card = app.descendants(matching: .any)["card-w-blood"].firstMatch
+    XCTAssertTrue(card.waitForExistence(timeout: 20))
+    card.tap()
+    XCTAssertTrue(app.staticTexts["story-title"].waitForExistence(timeout: 5))
+    app.buttons["bookmark"].tap()
+    XCTAssertTrue(app.staticTexts["said"].waitForExistence(timeout: 3))
+    app.buttons["back"].tap()
+    XCTAssertTrue(app.staticTexts["story-title"].waitForNonExistence(timeout: 5))
+    app.buttons["tab-saved"].tap()
+    XCTAssertTrue(card.waitForExistence(timeout: 5))
+  }
+
+  @MainActor func testACardIsDoneWithAndComesBack() {
+    let app = open("browse")
+    let done = app.buttons["done-w-blood"].firstMatch
+    XCTAssertTrue(done.waitForExistence(timeout: 20))
+    done.tap()
+    let undo = app.buttons["said-key"]
+    XCTAssertTrue(undo.waitForExistence(timeout: 4))
+    XCTAssertTrue(done.waitForNonExistence(timeout: 4))
+    undo.tap()
+    XCTAssertTrue(done.waitForExistence(timeout: 5))
+  }
+
+  @MainActor func testACardIsPushedOffTheTable() {
+    let app = open("browse")
+    let card = app.descendants(matching: .any)["card-w-blood"].firstMatch
+    XCTAssertTrue(card.waitForExistence(timeout: 20))
+    let from = card.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+    from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 190, dy: 4)))
+    XCTAssertTrue(app.staticTexts["said"].waitForExistence(timeout: 4))
+  }
+
+  @MainActor func testTheThreeTabsSearchAndSettings() {
+    let app = open("browse")
+    XCTAssertTrue(app.buttons["tab-listen"].waitForExistence(timeout: 20))
+    app.buttons["tab-listen"].tap()
+    XCTAssertTrue(app.textFields["find-episode"].waitForExistence(timeout: 5))
+    app.buttons["search"].tap()
+    let field = app.textFields["search-field"]
+    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    field.tap()
+    field.typeText("055")
+    XCTAssertTrue(app.staticTexts["SCP-055"].waitForExistence(timeout: 8))
+    app.buttons["close-search"].tap()
+    app.buttons["tab-browse"].tap()
+    app.buttons["settings"].firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
+    app.buttons["Sources"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["add-feed"].waitForExistence(timeout: 5))
+  }
+
+  @MainActor func testWrongDigitsAreRefusedAndTheRightOnesOpen() {
+    let app = open("locked")
+    let one = app.buttons["digit-1"]
+    XCTAssertTrue(one.waitForExistence(timeout: 20))
+    for _ in 0..<6 { one.tap() }
+    XCTAssertTrue(app.staticTexts["Not that one."].waitForExistence(timeout: 5))
+    usleep(700_000)
+    for digit in 1...6 { app.buttons["digit-\(digit)"].tap() }
+    XCTAssertTrue(app.buttons["tab-browse"].waitForExistence(timeout: 6))
+  }
+}
