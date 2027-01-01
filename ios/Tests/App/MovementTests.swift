@@ -85,7 +85,8 @@ import Testing
     for frame in 1...1200 {
       // A new answer every two seconds.
       boat.step(to: 800_000_000 + Double(frame) / 60, answer: [24, 90, 41, 140][frame / 120 % 4])
-      #expect(abs(boat.over - last) < 0.06 && abs(boat.looks - was) < 0.6, "frame \(frame)")
+      // (the fastest round takes 0.96 s: its middle is 0.12 of the strait a frame, its turn three frames)
+      #expect(abs(boat.over - last) < 0.13 && abs(boat.looks - was) < 0.9, "frame \(frame)")
       (last, was) = (boat.over, boat.looks)
     }
   }
