@@ -369,7 +369,8 @@ nonisolated struct OpeningFilm: Sendable {
     sea.boats[0] = b
     return (
       hole ? nil : mix(h * 0.2, h * 0.65, back(seg(ms, 30, 760), 1.2)),
-      1 + 0.14 * eio(seg(ms, 800, 1400)) * (hole ? 0 : 1)
+      // (it runs out while the water does: cut off, the bubbles jumped)
+      1 + 0.14 * eio(seg(ms, 800, 1400)) * (1 - eio(seg(ms, Self.over, Self.leaps)))
     )
   }
 }

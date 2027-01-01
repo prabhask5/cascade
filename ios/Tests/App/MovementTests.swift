@@ -15,6 +15,17 @@ import Testing
     return boat
   }
 
+  @Test func theEyeOfTheOpeningComesNearAndGoesBackWithoutAJump() {
+    let film = Film()
+    var last = 1.0
+    for frame in 0...312 {
+      film.step(
+        ms: Double(frame) * 1000 / 120, CGSize(width: 402, height: 874), CGPoint(x: 120, y: 300))
+      #expect(abs(film.zoom - last) < 0.01, "frame \(frame)")
+      last = film.zoom
+    }
+    #expect(last == 1)
+  }
   @Test func aCardFoldsWithoutAJumpAndLandsOnTheBar() {
     var last: CGPoint?
     for frame in 0...180 {
