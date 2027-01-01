@@ -159,7 +159,8 @@ struct ChangeWebPasscode: View {
         Text(step == .new ? "A new one. Six digits, or more" : "Once more").ui(15, .regular)
           .padding(.top, 4)
         Dots(filled: code.count, of: of, shaken: shaken).padding(.top, 22)
-        Text(said.isEmpty ? " " : said).ui(15, .semibold).frame(minHeight: 44)
+        Text(said.isEmpty ? " " : said).ui(15, .semibold).multilineTextAlignment(.center)
+          .frame(minHeight: 44).padding(.horizontal, 24)
         Keypad(special: step == .new && long < 12 ? .word("Longer") : .none) {
           type($0)
         } other: {
@@ -195,6 +196,10 @@ struct ChangeWebPasscode: View {
       return sea.wrong()
     }
     let new = code
+    guard desk.store.about?.takesPasscode ?? true else {
+      (said, code) = ("Your Cascade has to be updated for this. The web app can do it now.", "")
+      return
+    }
     Task {
       let changed = await desk.withPasscode { old in
         guard let server = desk.store.server else { throw Trouble.signedOut }

@@ -46,7 +46,7 @@ struct ConnectionPage: View {
         Fact("Address", store.account?.address.name ?? "None")
         Fact("Token", store.account.map { String($0.token.prefix(7)) + "…" } ?? "None")
       }
-      Key("Change them") { desk.before = .connect }
+      Key("Change them") { withAnimation(Move.house(450)) { desk.before = .connect } }
       SmallPrint("What is on the phone stays.")
       Heading("Your Supabase")
       facts

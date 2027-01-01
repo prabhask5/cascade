@@ -30,6 +30,59 @@ import Testing
   }
 }
 
+@MainActor @Suite struct PlayerTests {
+  @Test func whatTheServerDoesNotHaveIsWaitedForAndTheWaitHasAnEnd() {
+    let player = Player()
+    var asked: [Int] = []
+    var said: [String] = []
+    player.hooks.fetch = { asked.append($0) }
+    player.hooks.says = { said.append($0) }
+    player.play(Episode(number: 7, title: "Seven"))
+    #expect(asked == [7] && player.waits && player.wantsToPlay)
+    player.hears([7: Download(number: 7, step: .coming)])
+    #expect(player.waits)
+    player.hears([7: Download(number: 7, step: .failed, message: "The show gives it no more.")])
+    #expect(!player.waits && !player.wantsToPlay)
+    #expect(player.trouble == "The show gives it no more.")
+    #expect(said.last == "The show gives it no more.")
+  }
+  @Test func withNoSignalItSaysWhyItDoesNotPlay() {
+    let player = Player()
+    var said: [String] = []
+    player.hooks.hasSignal = { false }
+    player.hooks.says = { said.append($0) }
+    player.play(Episode(number: 7, title: "Seven"))
+    #expect(!player.wantsToPlay && said.count == 1)
+  }
+}
+
+@MainActor @Suite struct PasscodeTests {
+  /// A sheet that was closed ends its own deed, once, and never the one that came after it.
+  @Test func anOldAnswerEndsNoOtherDeed() async throws {
+    let desk = await Staged("browse").desk
+    let first = Task { await desk.withPasscode { _ in } }
+    while desk.proof == nil { await Task.yield() }
+    let old = try #require(desk.proof)
+    old.done(false)
+    #expect(await first.value == false)
+    let second = Task { await desk.withPasscode { _ in } }
+    while desk.proof == nil { await Task.yield() }
+    old.done(true)
+    let new = try #require(desk.proof)
+    #expect(new.id != old.id)
+    new.done(true)
+    #expect(await second.value)
+  }
+  @Test func connectingAgainOpensALockWhoseCodeIsForgotten() async {
+    let desk = await Staged("locked").desk
+    #expect(desk.lock.isLocked)
+    desk.isForgotten = true
+    desk.connected()
+    #expect(!desk.lock.isLocked && !desk.lock.isOn && !desk.isForgotten)
+    #expect(desk.library.stories.count > 3)
+  }
+}
+
 @MainActor @Suite struct FilmTests {
   /// No frame of the opening jumps: the boat falls fast with the water and leaps, and its speed never changes at once.
   @Test func theOpeningHasNoJump() {

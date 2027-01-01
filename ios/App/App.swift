@@ -109,6 +109,9 @@ private struct LiveApp: View {
       },
       fetch: { store.episodes.get($0) },
       picture: { await album.image(.episode($0), side: 430) },
+      says: { [weak desk] in
+        if let desk, !desk.playerIsOpen { desk.say($0) }
+      },
       told: { [weak player] in
         store.playing = player?.episode?.number
         desk.tellWidgets()
@@ -172,6 +175,7 @@ private struct LiveApp: View {
       Task { @MainActor in
         let live = Live.shared
         live.desk.signal()
+        live.desk.player.hears(live.store.episodes.all)
         live.desk.player.setSpeed(live.store.library.settings.speed)
         Outside.tell(live.store.episodes, live.store.library)
         live.watch()

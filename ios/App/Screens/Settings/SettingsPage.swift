@@ -245,7 +245,7 @@ private struct LockSettings: View {
       SmallPrint(
         "The lock keeps other eyes off this phone, with no signal too. It is not encryption.")
       SmallPrint(
-        "Forgotten the passcode? Take Cascade off this phone and install it again: everything is in your Supabase."
+        "Forgotten the passcode? Touch Forgotten? under the keys, and connect again with a token. What is here stays."
       )
     }
   }

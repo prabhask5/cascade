@@ -42,6 +42,8 @@ import Wire
     var fetch: @MainActor (Int) -> Void = { _ in }
     /// Its picture for the Lock Screen.
     var picture: @MainActor (Int) async -> UIImage? = { _ in nil }
+    /// Said where the player is not seen.
+    var says: @MainActor (String) -> Void = { _ in }
     /// The widgets and the Live Activity are told.
     var told: @MainActor () -> Void = {}
   }
@@ -59,6 +61,8 @@ import Wire
   @ObservationIgnored private var waiting: Task<Void, Never>?
   @ObservationIgnored private var art: MPMediaItemArtwork?
   @ObservationIgnored private var wasCut = false
+  /// Whether what is in it ever gave a sound.
+  @ObservationIgnored private var hasSounded = false
 
   init() {
     sound.allowsExternalPlayback = false
@@ -105,6 +109,7 @@ import Wire
       let asset = file.map({ AVURLAsset(url: $0) })
         ?? (hooks.hasSignal() ? hooks.away(number) : nil)
     else { return false }
+    hasSounded = false
     let item = AVPlayerItem(asset: asset)
     item.audioTimePitchAlgorithm = .timeDomain
     if file != nil { meter.listen(to: item) }
@@ -148,7 +153,7 @@ import Wire
     if sound.currentItem == nil || sound.currentItem?.status == .failed, !take() {
       guard hooks.hasSignal() else {
         wantsToPlay = false
-        trouble = "It is not on this phone, and there is no signal."
+        fails("It is not on this phone, and there is no signal.")
         return
       }
       return wish(episode)
@@ -189,8 +194,9 @@ import Wire
   /// The server has to get it first. It plays as soon as it comes, if it is still wished for.
   private func wish(_ episode: Episode) {
     wished = episode.number
+    wantsToPlay = true
     waits = true
-    trouble = "The server is getting it. It plays as soon as it comes."
+    fails("The server is getting it. It plays as soon as it comes.")
     hooks.fetch(episode.number)
   }
   /// Some of it can be had now.
@@ -205,7 +211,16 @@ import Wire
     wished = nil
     wantsToPlay = false
     waits = false
+    fails(why)
+  }
+  private func fails(_ why: String) {
     trouble = why
+    hooks.says(why)
+  }
+  /// What the downloads say of the one that is wished for.
+  func hears(_ all: [Int: Download]) {
+    guard let wished, let one = all[wished], one.step == .failed else { return }
+    failed(wished, one.message ?? "It could not be had.")
   }
   /// The file is gone from this iPhone: what plays goes on from the server.
   func dropped(_ number: Int) {
@@ -271,6 +286,7 @@ import Wire
     Sounds.shared.isQuiet = isPlaying
     switch status {
     case .playing:
+      hasSounded = true
       waiting?.cancel()
       waits = false
       trouble = nil
@@ -318,16 +334,22 @@ import Wire
   }
   @objc private func broke() { stopped() }
   private func stopped() {
-    guard let number = episode?.number else { return }
+    guard let episode else { return }
+    let number = episode.number
+    // (an address that never gave a sound: the server does not have it yet)
+    if hooks.file(number) == nil, hooks.hasSignal(), !hasSounded, wished == nil {
+      sound.replaceCurrentItem(with: nil)
+      return wish(episode)
+    }
     wantsToPlay = false
     isPlaying = false
     waits = false
-    trouble =
+    fails(
       hooks.file(number) != nil
-      ? "The sound stopped. Press play to go on."
-      : hooks.hasSignal()
-        ? "It could not be played. Try again with signal."
-        : "It is not on this phone, and there is no signal."
+        ? "The sound stopped. Press play to go on."
+        : hooks.hasSignal()
+          ? "It could not be played. Try again with signal."
+          : "It is not on this phone, and there is no signal.")
     sound.replaceCurrentItem(with: nil)
     Haptics.shared.play(.error)
     tell()

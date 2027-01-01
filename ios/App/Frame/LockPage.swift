@@ -6,6 +6,10 @@ struct LockPage: View {
   let lock: Lock
   /// The film has just ended here, or the app has come back.
   let opened: @MainActor () -> Void
+  /// The film still plays over it: nobody is looked at before it ends.
+  var waits = false
+  /// Nil where there is no other way in.
+  var forgotten: (@MainActor () -> Void)?
   @State private var sea = SeaModel()
   @State private var code = ""
   @State private var said = ""
@@ -19,7 +23,6 @@ struct LockPage: View {
   var body: some View {
     ZStack(alignment: .top) {
       SeaView(.lock, model: sea).ignoresSafeArea()
-      if lock.face == .looks || lock.face == .knew { face }
       GeometryReader { room in
         let top = room.size.height * 0.474
         VStack(spacing: 0) {
@@ -41,45 +44,37 @@ struct LockPage: View {
           } delete: {
             if !checks { _ = code.popLast() }
           }
+          if let forgotten {
+            Button("Forgotten?") { forgotten() }
+              .buttonStyle(Gives()).ui(15, .semibold).foregroundStyle(.white.opacity(0.9))
+              .frame(minWidth: 120, minHeight: 44).padding(.top, 6)
+              .accessibilityIdentifier("forgotten")
+          }
         }
         .frame(maxWidth: .infinity)
         .padding(.top, top)
         .offset(y: keysAreUp ? 0 : room.size.height * 0.62)
       }
+      .ignoresSafeArea()
     }
     .opacity(goes ? 0 : 1).scaleEffect(goes ? 1.06 : 1)
     .accessibilityElement(children: .contain).accessibilityLabel("Locked")
     .task(id: lock.rests) { await count() }
-    .task { await begin() }
+    .task(id: waits) { if !waits { await begin() } }
     .onChange(of: phase) { _, now in
       if now == .active { lock.reread() }
-      if now == .active, !keysAreUp, lock.face == .no { Task { await begin() } }
+      if now == .active, !waits, !keysAreUp, lock.face == .no { Task { await begin() } }
     }
     .onChange(of: lock.face) { _, now in
       switch now {
       case .knew: right()
       case .failed:
         sea.looking(false)
-        wrong("Not recognised.")
+        // (iOS has said already that it did not know the face; whoever put it away wants the keys)
         keys()
       default: break
       }
     }
-  }
-
-  private var face: some View {
-    Glyph(lock.face == .knew ? .check : .face, 72, weight: 1.4).foregroundStyle(.white)
-      .frame(width: 150, height: 150)
-      .background(.black, in: .rect(cornerRadius: 44))
-      .phaseAnimator([-28.0, 28.0]) { view, turn in
-        view.rotation3DEffect(
-          .degrees(lock.face == .looks && !Motion.isStill ? turn : 0), axis: (0, 1, 0))
-      } animation: { _ in
-        .easeInOut(duration: 0.9)
-      }
-      .padding(.top, 13).ignoresSafeArea()
-      .transition(.scale(scale: 0.4, anchor: .top).combined(with: .opacity))
-      .accessibilityLabel("Face ID looks")
   }
 
   private func begin() async {
@@ -94,7 +89,6 @@ struct LockPage: View {
     Haptics.shared.play(.tick)
     Sounds.shared.play(.drop)
     sea.looking(true)
-    withAnimation(Move.house(520)) {}
     await lock.look("Opens Cascade")
   }
   private func keys() {
@@ -346,9 +340,10 @@ struct OfferFace: View {
           done()
         }
         .padding(.top, 10)
-        SmallPrint("It is in Settings, under Lock, at any time.").multilineTextAlignment(.center)
-          .padding(
-            .top, 6)
+        Text("It is in Settings, under Lock, at any time.").ui(14, .regular).foregroundStyle(
+          Tone.soft
+        )
+        .multilineTextAlignment(.center).padding(.top, 14).padding(.bottom, 8)
       }
       .foregroundStyle(Tone.ink)
       .fixedSize(horizontal: false, vertical: true)

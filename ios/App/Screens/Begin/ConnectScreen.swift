@@ -30,7 +30,11 @@ struct ConnectScreen: View {
           HStack {
             Text("Cascade").font(Face.name(34, .largeTitle)).accessibilityAddTraits(.isHeader)
             Spacer()
-            if isAgain { RoundKey(.cross, "Close") { desk.before = nil } }
+            if isAgain {
+              RoundKey(.cross, "Close") {
+                withAnimation(Move.house(450)) { (desk.before, desk.isForgotten) = (nil, false) }
+              }
+            }
           }
           .padding(.bottom, 14)
           label("Address")

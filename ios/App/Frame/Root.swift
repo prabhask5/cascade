@@ -44,8 +44,9 @@ struct Root: View {
           FirstTime(desk: desk) { desk.before = nil }.zIndex(2)
         }
       }
-      DoneMessage(messages: desk.done, over: over).zIndex(3)
-      FromBelow(desk: desk).zIndex(4)
+      if !desk.lock.isLocked { DoneMessage(messages: desk.done, over: over).zIndex(3) }
+      // (a page over the whole screen has its own)
+      if !desk.changing { FromBelow(desk: desk).zIndex(desk.isForgotten ? 6.4 : 4) }
       if let wave = desk.wave {
         DayNightWave(toNight: wave == .night || (wave == .system && desk.systemIsDark ?? false)) {
           desk.waved()
@@ -53,8 +54,18 @@ struct Root: View {
         .zIndex(5)
       }
       if desk.lock.isLocked {
-        LockPage(lock: desk.lock) { withAnimation(Move.house(560)) { desk.lock.opened() } }.zIndex(
-          6)
+        LockPage(
+          lock: desk.lock,
+          opened: { withAnimation(Move.house(560)) { desk.lock.opened() } },
+          waits: opening,
+          forgotten: {
+            withAnimation(Move.house(450)) { desk.isForgotten = true }
+          }
+        )
+        .zIndex(6)
+        if desk.isForgotten {
+          ConnectScreen(desk: desk, isAgain: true).transition(.opacity).zIndex(6.2)
+        }
       }
       // (what it says is the owner's: it waits until the lock is open)
       if !desk.lock.isLocked { IslandView(island: desk.island, top: top).zIndex(7) }

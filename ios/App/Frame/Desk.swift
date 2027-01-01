@@ -121,6 +121,11 @@ import Wire
     @ObservationIgnored var madeToken: Core.Token?
   #endif
 
+  /// The passcode was sent, and its answer is not here.
+  var proofRuns = false
+  /// The passcode of this phone is forgotten: connecting again shows whose phone it is.
+  var isForgotten = false
+
   // MARK: Going on
 
   func go(_ to: Tab) {
@@ -310,8 +315,10 @@ import Wire
     return await withCheckedContinuation { goesOn in
       Haptics.shared.play(.tap)
       Sounds.shared.play(.paper)
-      proof = Proof(failed: failed, work: work) { [self] done in
-        guard proof != nil else { return }
+      let id = UUID()
+      proof = Proof(id: id, failed: failed, work: work) { [self] done in
+        // (once, and by its own sheet alone)
+        guard proof?.id == id else { return }
         proof = nil
         goesOn.resume(returning: done)
       }
@@ -363,14 +370,20 @@ import Wire
   }
   /// It was connected: the first copy comes, or what is here goes on.
   func connected() {
-    before = library.isFilled ? nil : .filling
+    withAnimation(Move.house(450)) { before = library.isFilled ? nil : .filling }
+    if lock.isLocked {
+      // (its address and a token of it: that is its owner)
+      lock.switchOff()
+      withAnimation(Move.house(450)) { isForgotten = false }
+      say("The lock is off.", "Choose a new passcode in Settings.")
+    }
     island.take(back: "token")
   }
   /// Nothing of the owner's is here any more.
   func left() {
     clear()
     player.close()
-    before = .connect
+    withAnimation(Move.house(450)) { before = .connect }
     tellWidgets()
   }
   @ObservationIgnored var tellWidgets: @MainActor () -> Void = {}
@@ -502,7 +515,7 @@ import Wire
         .init(
           "token", "The token was stopped", "What is here can be read.", sea: .storm, verb: "Change"
         ) { [self] in
-          before = .connect
+          withAnimation(Move.house(450)) { before = .connect }
           return true
         })
     case .notTaken:
@@ -588,7 +601,7 @@ extension Library.Filter {
 }
 /// The web app's passcode, asked for one deed.
 @MainActor struct Proof: Identifiable {
-  let id = UUID()
+  let id: UUID
   let failed: String
   let work: @MainActor (String) async throws -> Void
   let done: @MainActor (Bool) -> Void

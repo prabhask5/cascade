@@ -145,13 +145,14 @@ struct Key: View {
       .padding(.horizontal, wide ? 16 : 26).padding(.vertical, 8)
       .frame(maxWidth: wide ? .infinity : nil, minHeight: height)
       .waits(waits)
-      .modifier(Ground(kind: kind))
+      // (one that cannot be pressed yet can be read all the same)
+      .modifier(Ground(kind: enabled ? kind : .plain))
     }
     .buttonStyle(Gives())
-    .opacity(enabled ? 1 : 0.45)
   }
   private var ink: Color {
-    switch kind {
+    guard enabled else { return Tone.soft }
+    return switch kind {
     case .main: Tone.onDeep
     case .red: .white
     case .plain, .glass: Tone.ink

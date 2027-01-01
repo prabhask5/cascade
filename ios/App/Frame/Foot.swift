@@ -226,7 +226,7 @@ struct FootBar: View {
   private var drop: some View {
     GeometryReader { room in
       let wide = (room.size.width - 8) / 3
-      Capsule().fill(Tone.deep.opacity(0.20))
+      Capsule().fill(Tone.pair(0xFFFFFF, 0x0A0A1C).opacity(0.42))
         .overlay(alignment: .bottom) {
           WaveShape(length: 46, height: 6).fill(Tone.deep.opacity(0.28)).frame(height: 20)
         }

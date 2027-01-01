@@ -127,16 +127,16 @@ nonisolated struct CutEdge: Shape {
     let high = box.height
     path.move(to: CGPoint(x: 0, y: high))
     path.addLine(to: CGPoint(x: 0, y: high * 0.56))
-    let points: [(CGFloat, CGFloat)] = [(0.5, 0.33), (1, 0.39)]
-    var from = CGPoint(x: 0, y: high * 0.56)
-    for (index, point) in points.enumerated() {
-      let to = CGPoint(x: wide * point.0, y: high * point.1)
-      let lean = (index == 0 ? 1 : -1) * (turn == 0 ? 1 : -1) * high * 0.42
-      path.addCurve(
-        to: to, control1: CGPoint(x: from.x + wide * 0.18, y: from.y + lean),
-        control2: CGPoint(x: to.x - wide * 0.2, y: to.y - lean))
-      from = to
-    }
+    // (both halves lean the same way where they meet, so there is no kink)
+    let lean = (turn == 0 ? 1 : -1) * high * 0.42
+    let middle = CGPoint(x: wide * 0.5, y: high * 0.33)
+    path.addCurve(
+      to: middle, control1: CGPoint(x: wide * 0.18, y: high * 0.56 + lean),
+      control2: CGPoint(x: wide * 0.3, y: middle.y - lean * 0.5))
+    path.addCurve(
+      to: CGPoint(x: wide, y: high * 0.39),
+      control1: CGPoint(x: wide * 0.7, y: middle.y + lean * 0.5),
+      control2: CGPoint(x: wide * 0.8, y: high * 0.39 + lean * 0.6))
     path.addLine(to: CGPoint(x: wide, y: high))
     path.closeSubpath()
     return path

@@ -6,6 +6,8 @@ import SwiftUI
   var which = Which.all
   private(set) var found: [Found] = []
   private(set) var isLooking = false
+  /// The server gave no answer: only this phone was searched.
+  private(set) var failed = false
   @ObservationIgnored private var entries: [Entry] = []
   @ObservationIgnored private var asked = ""
 
@@ -22,9 +24,12 @@ import SwiftUI
     if Task.isCancelled { return }
     isLooking = true
     defer { isLooking = false }
-    guard let got = try? await server.catalogue(words: text, limit: 60), !Task.isCancelled else {
+    failed = false
+    guard let got = try? await server.catalogue(words: text, limit: 60) else {
+      if !Task.isCancelled { failed = true }
       return
     }
+    if Task.isCancelled { return }
     (entries, asked) = (got, text)
     found = await store.find(text, which, entries: got, asked: text)
   }
@@ -88,12 +93,22 @@ struct SearchScreen: View {
           if model.found.isEmpty, !model.isLooking,
             model.words.trimmingCharacters(in: .whitespaces).count >= Finder.least
           {
-            EmptyPage(.nothing, "Nothing is called that", "Try fewer letters.")
+            if model.failed, desk.store.hasSignal {
+              EmptyPage(
+                .nothing, "Nothing on this phone is",
+                "Your server can’t be reached, so its library was not searched.", "Try again",
+                waits: model.isLooking
+              ) { Task { await model.look(desk.store) } }
+            } else {
+              EmptyPage(.nothing, "Nothing is called that", "Try fewer letters.")
+            }
           }
           SmallPrint(
-            desk.store.hasSignal
+            desk.store.hasSignal && !model.failed
               ? "Searches the whole SCP library and every episode, not only what is on the table."
-              : "No signal: this searches what is on this phone, and the names of the whole SCP library."
+              : model.failed && desk.store.hasSignal
+                ? "Your server can’t be reached: this is what is on this phone."
+                : "No signal: this searches what is on this phone, and the names of the whole SCP library."
           )
         }
         .padding(.horizontal, Measure.margin).padding(.top, 2).padding(.bottom, 40)
@@ -104,6 +119,7 @@ struct SearchScreen: View {
     .padding(.horizontal, Measure.margin).padding(.top, 8)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .background(Tone.ground.ignoresSafeArea())
+    .gesture(EdgeBack(layer: desk.searching))
     .task(
       id: Turn(
         words: model.words, which: model.which, hasSignal: desk.store.hasSignal,

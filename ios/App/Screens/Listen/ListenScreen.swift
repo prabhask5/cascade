@@ -1,5 +1,6 @@
 import Core
 import SwiftUI
+import UIKit
 
 @MainActor @Observable final class ListenModel {
   var shelf = EpisodeShelf.mine
@@ -10,6 +11,8 @@ import SwiftUI
 struct ListenScreen: View {
   let desk: Desk
   let model: ListenModel
+  @State private var top: CGFloat = 59
+  @State private var isPinned = false
   @FocusState private var writes: Bool
 
   private var library: Library { desk.library }
@@ -34,12 +37,13 @@ struct ListenScreen: View {
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
-        .ignoresSafeArea(edges: .top)
         .onScrollGeometryChange(for: CGFloat.self) {
           $0.contentOffset.y + $0.contentInsets.top
         } action: {
           _, y in
           desk.bar.scrolled(to: y)
+          let pinned = y > 212 - top - 6
+          if isPinned != pinned { isPinned = pinned }
         }
         .onChange(of: desk.bar.tops) {
           if desk.tab == .listen { withAnimation(Move.page) { to.scrollTo("top", anchor: .top) } }
@@ -56,17 +60,26 @@ struct ListenScreen: View {
         .frame(height: 236).padding(.horizontal, -12).offset(y: -12)
       Text("This American Life").font(Face.name(34, .largeTitle)).foregroundStyle(Tone.ink)
         .accessibilityAddTraits(.isHeader)
-        .padding(.leading, 20).padding(.trailing, 20).padding(.top, 112)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.leading, 20).padding(.trailing, 20).padding(.top, 112).padding(.bottom, 54)
       RoundKey(.gear, "Settings") { desk.show(.list) }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.trailing, Measure.margin).padding(.top, Measure.keys)
     }
-    .frame(height: 212, alignment: .top)
+    .frame(minHeight: 212, alignment: .top)
     .overlay(alignment: .bottom) {
       CutEdge(turn: 1).fill(Tone.ground).frame(height: 35).shadow(
         color: Tone.shade, radius: 5, y: -5
       )
       .offset(y: 1)
+    }
+    // (its picture goes up behind the clock; what is pinned later stands under it)
+    .padding(.top, -top)
+    .onGeometryChange(for: CGFloat.self) { _ in
+      (UIApplication.shared.connectedScenes.first { $0 is UIWindowScene } as? UIWindowScene)?
+        .keyWindow?.safeAreaInsets.top ?? 59
+    } action: {
+      top = $0
     }
   }
   private var shelves: some View {
@@ -104,6 +117,16 @@ struct ListenScreen: View {
       }
     }
     .padding(.top, 4).padding(.bottom, 14)
+    .background(alignment: .bottom) {
+      LinearGradient(
+        stops: [
+          .init(color: Tone.ground, location: 0.93),
+          .init(color: Tone.ground.opacity(0), location: 1),
+        ],
+        startPoint: .top, endPoint: .bottom
+      )
+      .padding(.top, -top - 20).padding(.horizontal, -Measure.margin).opacity(isPinned ? 1 : 0)
+    }
   }
 
   @ViewBuilder private var strips: some View {
@@ -114,7 +137,9 @@ struct ListenScreen: View {
     } else if library.episodes.isEmpty {
       EmptyPage(
         .archive, "The archive is on its way",
-        "The list of every episode is being fetched. It takes a few minutes, the first time only.")
+        desk.store.hasSignal
+          ? "The list of every episode is being fetched. It takes a few minutes, the first time only."
+          : "There is no signal. It comes when there is some.")
     } else if !model.words.trimmingCharacters(in: .whitespaces).isEmpty {
       let found = library.episodes(matching: model.words)
       if found.isEmpty {
@@ -399,7 +424,8 @@ struct TideView: View {
         pen.stroke(water, with: .color(.white.opacity(0.35)), lineWidth: 1.2)
         let y = size.height - 16
         River.boat(
-          in: pen, at: CGPoint(x: min(size.width - 20, edge(y) + 16), y: y + sin(time * 1.7)),
+          in: pen,
+          at: CGPoint(x: min(size.width - 20, max(21, edge(y) + 16)), y: y + sin(time * 1.7)),
           half: 15,
           lean: sin(time * 1.3) * 0.07)
       }

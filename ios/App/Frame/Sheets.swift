@@ -20,7 +20,7 @@ struct FromBelow: View {
         QuestionSheet(question: question) { desk.question = nil }.id(question.id).transition(rise)
       }
       if let proof = desk.proof {
-        ProofSheet(proof: proof, store: desk.store).id(proof.id).transition(rise)
+        ProofSheet(desk: desk, proof: proof, store: desk.store).id(proof.id).transition(rise)
       }
       switch small {
       case .sleep: SleepSheet(desk: desk).transition(rise)
@@ -41,6 +41,8 @@ struct FromBelow: View {
   }
   private var rise: AnyTransition { .move(edge: .bottom).combined(with: .offset(y: 60)) }
   private func away() {
+    // (what was sent is done whether one looks or not: its sheet stays until the answer is there)
+    guard !desk.proofRuns else { return }
     desk.question = nil
     desk.proof?.done(false)
     desk.sheet = nil
@@ -136,6 +138,7 @@ private struct QuestionSheet: View {
 /// The web app's passcode: typed each time, sent once, kept nowhere. A small sea of its own, so that it is never taken
 /// for the lock of this phone.
 private struct ProofSheet: View {
+  let desk: Desk
   let proof: Proof
   let store: Store
   @State private var code = ""
@@ -214,7 +217,9 @@ private struct ProofSheet: View {
     if code.count == length { send() }
   }
   private func send() {
+    guard desk.proof?.id == proof.id, !desk.proofRuns else { return }
     asks = true
+    desk.proofRuns = true
     Task {
       let sign = Task {
         try? await Task.sleep(for: .milliseconds(120))
@@ -227,6 +232,7 @@ private struct ProofSheet: View {
       sign.cancel()
       waits = false
       asks = false
+      desk.proofRuns = false
       switch why {
       case nil:
         Haptics.shared.play(.success)
@@ -384,6 +390,8 @@ struct HeldMenu: View {
   let desk: Desk
   let held: Desk.Held
   @State private var isOpen = false
+  @State private var high: CGFloat = 0
+  @Environment(\.dynamicTypeSize) private var size
 
   private struct Item: Identifiable {
     let name: String
@@ -394,10 +402,14 @@ struct HeldMenu: View {
   }
   var body: some View {
     GeometryReader { room in
-      let high = CGFloat(items.count) * 54 + 16
+      let high = high > 0 ? high : CGFloat(items.count) * 54 + 16
+      let wide: CGFloat = size.isAccessibilitySize ? room.size.width - 32 : 252
       let under = held.from.maxY + 14 + high < room.size.height - 30
-      let y = under ? held.from.maxY + 14 : max(60, held.from.minY - 14 - high)
-      let x = min(room.size.width - 252 - 16, max(16, held.from.midX - 126))
+      let y =
+        under
+        ? held.from.maxY + 14
+        : max(60, min(held.from.minY - 14 - high, room.size.height - high - 30))
+      let x = min(room.size.width - wide - 16, max(16, held.from.midX - wide / 2))
       ZStack(alignment: .topLeading) {
         Color(hex: 0x0A0A1C).opacity(isOpen ? 0.34 : 0)
           .contentShape(.rect).onTapGesture { close() }
@@ -431,7 +443,12 @@ struct HeldMenu: View {
           }
         }
         .foregroundStyle(Tone.ink)
-        .padding(8).frame(width: 252)
+        .padding(8).frame(width: wide)
+        .onGeometryChange(for: CGFloat.self) {
+          $0.size.height
+        } action: {
+          high = $0
+        }
         .wordGlass(in: .rect(cornerRadius: 30))
         .scaleEffect(
           x: isOpen ? 1 : 0.12, y: isOpen ? 1 : 0.06,

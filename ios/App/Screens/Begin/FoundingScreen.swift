@@ -21,6 +21,10 @@ import Wire
   var feeds = ""
   var filling: Founding.Filling?
   @ObservationIgnored var guest: Founding.Guest?
+  /// The server has its passcode: from here on it is typed, not chosen.
+  private(set) var hasChosen = false
+  /// The app's own token, when it was made and connecting with it failed.
+  @ObservationIgnored private var made: String?
   let address: Address
   let founding: Founding
   init(_ address: Address) {
@@ -104,14 +108,19 @@ import Wire
   /// The passcode is chosen; the phone signs in once with it, for what comes next.
   func choose(_ passcode: String) async -> String? {
     do {
-      try await founding.choose(passcode: passcode)
+      if !hasChosen {
+        do { try await founding.choose(passcode: passcode) } catch .unanswered {
+          // (it may have been taken: then signing in with it goes)
+        }
+        hasChosen = true
+      }
       guest = try await founding.signIn(passcode: passcode, device: "iPhone app")
       page = .likes
       return nil
     } catch { return Self.why(error) }
   }
   func fill(_ desk: Desk) async {
-    guard !works, let guest else { return }
+    guard !works, guest != nil || made != nil else { return }
     works = true
     wrong = nil
     defer { works = false }
@@ -120,10 +129,13 @@ import Wire
     }
     .filter { $0.count > 2 }
     do {
-      filling = try await founding.start(likes, as: guest)
-      let token = try await founding.token(named: "iPhone app", as: guest)
-      self.guest = nil
-      try await desk.store.connect(address.name, token: token)
+      if made == nil, let guest {
+        filling = try await founding.start(likes, as: guest)
+        made = try await founding.token(named: "iPhone app", as: guest)
+        self.guest = nil
+      }
+      guard let made else { return }
+      try await desk.store.connect(address.name, token: made)
       page = .filling
     } catch let error as Store.NotConnected {
       wrong = ConnectScreen.why(error)
@@ -390,12 +402,21 @@ private struct FirstPasscode: View {
     ZStack {
       SeaView(.lock, model: sea).ignoresSafeArea()
       VStack(spacing: 0) {
+        HStack {
+          RoundKey(.cross, "Close") { if !works { close() } }
+          Spacer()
+        }
+        .padding(.horizontal, Measure.margin)
         Spacer()
         Text("A passcode for the web app").font(Face.name(28, .title)).accessibilityAddTraits(
           .isHeader)
-        Text(first == nil ? "It opens Cascade in every browser. Six digits, or more" : "Once more")
-          .ui(15, .regular)
-          .multilineTextAlignment(.center).padding(.top, 4).padding(.horizontal, 30)
+        Text(
+          model.hasChosen
+            ? "It is set. Type it, to go on"
+            : first == nil ? "It opens Cascade in every browser. Six digits, or more" : "Once more"
+        )
+        .ui(15, .regular)
+        .multilineTextAlignment(.center).padding(.top, 4).padding(.horizontal, 30)
         Dots(filled: code.count, of: of, shaken: shaken, checks: works).padding(.top, 22)
         Text(said.isEmpty ? " " : said).ui(15, .semibold).multilineTextAlignment(.center)
           .frame(minHeight: 44).padding(.horizontal, 24)
@@ -416,11 +437,15 @@ private struct FirstPasscode: View {
     code.append(String(digit))
     sea.digits(min(6, code.count))
     guard code.count == of else { return }
+    if model.hasChosen { return send() }
     guard let first else {
       (self.first, code) = (code, "")
       return sea.digits(0)
     }
     guard first == code else { return wrong("That was another one. From the start.") }
+    send()
+  }
+  private func send() {
     works = true
     let new = code
     Task {

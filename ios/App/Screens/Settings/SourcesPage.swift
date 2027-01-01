@@ -220,7 +220,7 @@ struct MixBar: View {
           let share = widths[one.0]
           sheet(one.1, share, one.2).frame(width: max(6, all * CGFloat(share) / 100))
             .overlay(alignment: .trailing) {
-              if at < 3 { edge(at, all).offset(x: 12) }
+              if at < 3 { edge(at, all).offset(x: 24) }
             }
             .zIndex(at < 3 ? Double(4 - at) : 0)
         }
@@ -331,7 +331,7 @@ struct HerePage: View {
         .padding(.top, 8)
       }
       SmallPrint(
-        "An episode goes a day after you have heard it, unless you keep it. New stories come overnight, on Wi-Fi."
+        "An episode goes a day after you have heard it, unless you keep it. New stories come by themselves, when iOS lets Cascade look."
       )
       Heading("On your server")
       RowGroup {
@@ -362,7 +362,13 @@ struct HerePage: View {
       SmallPrint("An episode goes two weeks after your server fetched it.")
     }
     .task(id: store.ready.stories) { bytes = await store.storyBytes() }
-    .task { storage = try? await store.server?.storage() }
+    .task(id: store.hasSignal) {
+      // (asked again until it is known; with no signal nothing is)
+      while storage == nil, store.hasSignal, !Task.isCancelled {
+        storage = try? await store.server?.storage()
+        if storage == nil { try? await Task.sleep(for: .seconds(5)) }
+      }
+    }
   }
 }
 
