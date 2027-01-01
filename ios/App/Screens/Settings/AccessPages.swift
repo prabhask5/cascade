@@ -359,7 +359,12 @@ struct TokensPage: View {
       Key("Make a token", .main, waits: desk.presses.shows("make")) { make() }
         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty).padding(.top, 8)
     }
-    .task(id: store.hasSignal) { await look() }
+    .task(id: store.hasSignal) {
+      #if STEPS
+        if made == nil { made = desk.madeToken }
+      #endif
+      await look()
+    }
   }
   private func look() async { await list.look(store) { try await $0.tokens() } }
   private func copied(_ what: String, _ text: String) -> some View {

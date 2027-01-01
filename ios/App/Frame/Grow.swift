@@ -109,7 +109,7 @@ struct Under: ViewModifier {
         .overlay {
           Color(hex: 0x0A0A1C).opacity(0.55 * t).ignoresSafeArea().allowsHitTesting(false)
         }
-        .clipShape(.rect(cornerRadius: t > 0 ? 55 : 0))
+        .mask { RoundedRectangle(cornerRadius: t > 0 ? 55 : 0).ignoresSafeArea() }
         .scaleEffect(1 - (1 - to) * t)
         .accessibilityHidden(t > 0.5)
     }

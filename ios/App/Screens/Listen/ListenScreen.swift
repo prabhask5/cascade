@@ -56,7 +56,7 @@ struct ListenScreen: View {
         .frame(height: 236).padding(.horizontal, -12).offset(y: -12)
       Text("This American Life").font(Face.name(34, .largeTitle)).foregroundStyle(Tone.ink)
         .accessibilityAddTraits(.isHeader)
-        .padding(.leading, 20).padding(.trailing, 70).padding(.top, 112)
+        .padding(.leading, 20).padding(.trailing, 20).padding(.top, 112)
       RoundKey(.gear, "Settings") { desk.show(.list) }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.trailing, Measure.margin).padding(.top, Measure.keys)

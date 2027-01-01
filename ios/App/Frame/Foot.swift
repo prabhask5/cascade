@@ -61,13 +61,14 @@ private nonisolated struct FootWave: Shape {
   func path(in box: CGRect) -> Path {
     var path = Path()
     let y = box.minY + box.height * top
+    // (far past both edges, so that no end of it is seen while it drifts or the page finds its size)
     path.move(to: CGPoint(x: box.minX - 30, y: box.maxY + 40))
-    for x in stride(from: box.minX - 30, through: box.maxX + 30, by: 6) {
+    for x in stride(from: box.minX - 30, through: box.maxX + 180, by: 6) {
       path.addLine(
         to: CGPoint(
           x: x, y: y + sin(x / 150 * 2 * .pi + top * 9) * 8 + sin(x / 78 * 2 * .pi + top * 4) * 2))
     }
-    path.addLine(to: CGPoint(x: box.maxX + 30, y: box.maxY + 40))
+    path.addLine(to: CGPoint(x: box.maxX + 180, y: box.maxY + 40))
     path.closeSubpath()
     return path
   }

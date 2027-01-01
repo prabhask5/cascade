@@ -111,7 +111,7 @@ struct IslandView: View {
       }
     }
     .foregroundStyle(.white)
-    .frame(maxWidth: form == .open ? 378 : form == .sign ? 236 : 124)
+    .frame(maxWidth: form == .open ? 378 : form == .sign ? 318 : 124)
     .frame(minHeight: form == .open ? 84 : 37)
     .fixedSize(horizontal: false, vertical: true)
     .background {
@@ -179,12 +179,16 @@ struct IslandView: View {
     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
   }
   private var sign: some View {
-    HStack {
+    HStack(spacing: 6) {
+      // (its words stand on both sides of the camera)
       Circle().fill(Color(hex: 0x8A93C9)).frame(width: 8, height: 8)
+      Text("No signal")
       Spacer(minLength: 0)
-      Text((island.waiting ?? 0) > 0 ? "No signal, \(island.waiting ?? 0) waiting" : "No signal")
-        .ui(13.5, .semibold).contentTransition(.numericText())
+      if let waiting = island.waiting, waiting > 0 {
+        Text("\(waiting) waiting").contentTransition(.numericText())
+      }
     }
+    .ui(13.5, .semibold)
     .padding(.horizontal, 15)
     .dynamicTypeSize(...DynamicTypeSize.large)
     .accessibilityElement(children: .combine)

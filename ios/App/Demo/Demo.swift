@@ -254,11 +254,26 @@
         }
       case "tokens", "token-made", "proof":
         desk.path = [.list, .tokens]
+        if step == "token-made", let server = store.server {
+          desk.madeToken = try? await server.makeToken("Shortcut", passcode: World.passcode)
+        }
         if step == "proof" { Task { await desk.withPasscode { _ in } } }
       case "connection", "connection-bad": desk.path = [.list, .connection]
       case "files": desk.path = [.list, .files]
       case "about": desk.path = [.list, .about]
-      case "refused", "refused-none": desk.path = [.list, .refused]
+      case "refused", "refused-none":
+        if step == "refused" {
+          world.with { $0.items["w-tiles"] = nil }
+          store.save("w-tiles")
+          for _ in 0..<200 where store.notTaken.isEmpty {
+            try? await Task.sleep(for: .milliseconds(10))
+          }
+        }
+        desk.path = [.list, .refused]
+      case "phone-full":
+        desk.pretended = .full
+        desk.path = [.list, .here]
+      case "newer-file": desk.pretended = .newer(waiting: 2)
       case "connect": desk.before = .connect
       case "connect-again": desk.before = .connect
       case "done":

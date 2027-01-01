@@ -75,7 +75,9 @@ private struct Glassy: ViewModifier {
         .overlay(shape.stroke(Tone.ink.opacity(0.6), lineWidth: 1))
         .contentShape(shape)
     } else {
-      content.glassEffect(glass.tint(tint).interactive(gives), in: shape).contentShape(shape)
+      // (clear glass takes the colour of a dark picture, and the sign on it is then not seen)
+      content.background(gives ? tint ?? .clear : .clear, in: shape)
+        .glassEffect(glass.tint(tint).interactive(gives), in: shape).contentShape(shape)
     }
   }
 }
@@ -201,7 +203,7 @@ struct RoundKey: View {
         .foregroundStyle(Tone.ink)
         .frame(width: size, height: size)
         .waits(waits, in: .circle)
-        .glassy(in: .circle)
+        .glassy(Tone.glass, in: .circle)
     }
     .buttonStyle(Gives())
     .accessibilityLabel(name)

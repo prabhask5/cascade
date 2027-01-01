@@ -130,7 +130,7 @@ struct Card: View {
         desk.finish(story, from: spot.frame)
       } label: {
         Glyph(.check, 17, weight: 2.3).dynamicTypeSize(...DynamicTypeSize.xLarge)
-          .foregroundStyle(Tone.ink).frame(width: 32, height: 32).glassy(in: .circle)
+          .foregroundStyle(Tone.ink).frame(width: 32, height: 32).glassy(Tone.glass, in: .circle)
           .padding(7).contentShape(.rect)
       }
       .buttonStyle(Gives())

@@ -286,6 +286,11 @@ struct HerePage: View {
     let (stories, episodes) = store.ready
     let heard = store.heardHere.count
     SettingsPage("On this phone") {
+      if desk.keeping == .full {
+        RowGroup {
+          SheetRow("This phone is full", "New stories need signal until there is room.")
+        }
+      }
       VStack(spacing: 10) {
         HStack {
           Text("For when there is no signal")

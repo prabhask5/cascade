@@ -85,5 +85,7 @@
   {"id": "token-stopped", "name": "The token was stopped"},
   {"id": "more-elsewhere", "name": "More from another device"},
   {"id": "newer", "name": "A new version"},
-  {"id": "closed", "name": "Not shared any more"}
+  {"id": "closed", "name": "Not shared any more"},
+  {"id": "phone-full", "name": "This phone has no room"},
+  {"id": "newer-file", "name": "Written by a newer Cascade"}
 ]

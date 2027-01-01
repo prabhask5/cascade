@@ -35,6 +35,8 @@ struct Root: View {
     ZStack {
       if let owner = Updates.shared.closed {
         ClosedPage(owner: owner)
+      } else if case .newer(let waiting) = desk.keeping {
+        NewerFile(desk: desk, waiting: waiting)
       } else if desk.before == .connect {
         ConnectScreen(desk: desk, isAgain: desk.store.account != nil).transition(.opacity)
       } else {
@@ -276,6 +278,30 @@ private struct DayNightWave: View {
 }
 
 /// It is not shared with whoever has this iPhone any more.
+/// What is on the phone was written by a newer version: this one leaves it as it is.
+private struct NewerFile: View {
+  let desk: Desk
+  let waiting: Int
+  @State private var goes = false
+  var body: some View {
+    EmptyPage(
+      .calm, "This Cascade is too old",
+      "A newer one was on this phone, and this one can’t read what it kept. Get the newest one and everything is as it was. Or go on without: your stories come from your server again."
+        + (waiting > 0
+          ? " \(Words.plural(waiting, "change")) that your server doesn’t have yet would stay aside."
+          : ""),
+      "Go on without", waits: goes
+    ) {
+      goes = true
+      Task {
+        await desk.store.goOnWithout()
+        goes = false
+      }
+    }
+    .padding(Measure.margin).frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(Tone.ground.ignoresSafeArea())
+  }
+}
 private struct ClosedPage: View {
   let owner: String
   var body: some View {

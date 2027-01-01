@@ -109,6 +109,18 @@ import Wire
     self.player = player
   }
 
+  /// What is wrong with keeping things on this iPhone, if anything.
+  var keeping: Store.Keeping {
+    #if STEPS
+      if let pretended { return pretended }
+    #endif
+    return store.keeping
+  }
+  #if STEPS
+    var pretended: Store.Keeping?
+    @ObservationIgnored var madeToken: Core.Token?
+  #endif
+
   // MARK: Going on
 
   func go(_ to: Tab) {

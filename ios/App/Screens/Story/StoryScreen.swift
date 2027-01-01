@@ -268,7 +268,7 @@ struct StoryScreen: View {
           desk.sheet = .textSize
         } label: {
           Text("Aa").font(.system(size: 17, weight: .bold)).foregroundStyle(Tone.ink)
-            .frame(width: 44, height: 44).glassy(in: .circle)
+            .frame(width: 44, height: 44).glassy(Tone.glass, in: .circle)
         }
         .buttonStyle(Gives()).accessibilityLabel("Text size")
         RoundKey(
@@ -354,8 +354,12 @@ struct StoryScreen: View {
       return
     }
     Task {
-      // (once it is laid out, its height is known)
-      try? await Task.sleep(for: .milliseconds(30))
+      // (once the text is laid out, and not the bars that stood in its place)
+      let before = measured.content
+      for _ in 0..<20 where measured.content == before {
+        try? await Task.sleep(for: .milliseconds(25))
+      }
+      try? await Task.sleep(for: .milliseconds(50))
       if text.blocks.count < 140 {
         at.scrollTo(y: start * max(0, measured.content - measured.screen))
       } else {
