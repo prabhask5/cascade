@@ -66,7 +66,8 @@ final class World: Transport {
   private let state = Mutex(State())
   private let now: @Sendable () -> Date
 
-  init(now: @escaping @Sendable () -> Date = { Date() }, _ begin: (inout State) -> Void = { _ in }) {
+  init(now: @escaping @Sendable () -> Date = { Date() }, _ begin: (inout State) -> Void = { _ in })
+  {
     self.now = now
     state.withLock { begin(&$0) }
   }
@@ -113,10 +114,11 @@ final class World: Transport {
   // MARK: Transport
 
   private func mood(of method: String, _ path: String) -> Mood {
-    state.withLock { state in
-      for one in state.moods.reversed() { if let it = one(method, path) { return it } }
-      return .well
+    // (not under the lock: what is asked may look at what was asked before)
+    for one in state.withLock({ $0.moods }).reversed() {
+      if let it = one(method, path) { return it }
     }
+    return .well
   }
   private static func path(_ request: URLRequest) -> String {
     let path = request.url?.path ?? ""
@@ -191,7 +193,9 @@ final class World: Transport {
   }
 
   fileprivate static func reply(_ status: Int, _ json: JSON) -> Reply { says(status, json) }
-  fileprivate static func refuse(_ status: Int, _ code: String, _ message: String, after: Int? = nil)
+  fileprivate static func refuse(
+    _ status: Int, _ code: String, _ message: String, after: Int? = nil
+  )
     -> Reply
   { no(status, code, message, after: after) }
 }
@@ -353,7 +357,8 @@ extension World.State {
   /// Nil: the passcode was right.
   private mutating func proof(_ body: JSON) -> Reply? {
     guard let given = body["proof"]?["passcode"]?.text, takesProof else {
-      return World.refuse(403, takesProof ? "needs_proof" : "forbidden", "An API token may not do this.")
+      return World.refuse(
+        403, takesProof ? "needs_proof" : "forbidden", "An API token may not do this.")
     }
     if tries >= 5 { return World.refuse(429, "wait", "Too many wrong passcodes.", after: 28) }
     guard given == passcode else {
@@ -366,7 +371,8 @@ extension World.State {
     return nil
   }
 
-  mutating func answer(_ request: URLRequest, _ method: String, _ path: String, now: Date) -> Reply {
+  mutating func answer(_ request: URLRequest, _ method: String, _ path: String, now: Date) -> Reply
+  {
     let parts = path.split(separator: "/").map(String.init)
     let body = request.httpBody.flatMap { JSON(parsing: $0) } ?? [:]
     let ok = World.reply(200, ["ok": true])
@@ -382,7 +388,9 @@ extension World.State {
       if takesProof { about["proof"] = ["passcode"] }
       return World.reply(200, .object(about))
     }
-    if parts.first == "art" { return Reply(status: 200, headers: ["Content-Type": "image/webp"], body: Data("art".utf8)) }
+    if parts.first == "art" {
+      return Reply(status: 200, headers: ["Content-Type": "image/webp"], body: Data("art".utf8))
+    }
     let given = request.value(forHTTPHeaderField: "Authorization")
     guard let mine = tokens.firstIndex(where: { "Bearer " + ($0["token"]?.text ?? "") == given })
     else { return World.refuse(401, "unauthorized", "That token is not known.") }
@@ -422,7 +430,8 @@ extension World.State {
         return World.refuse(404, "not_found", "Its text could not be found.")
       }
       return World.reply(
-        200, ["item": .object(row), "body": ["id": .text(parts[1]), "html": .text(html), "words": 1]])
+        200,
+        ["item": .object(row), "body": ["id": .text(parts[1]), "html": .text(html), "words": 1]])
     case ("GET", "items", 3): return World.reply(200, ["series": .null, "next": .null])
     case ("GET", "pictures", 2):
       return Reply(status: 200, headers: ["Content-Type": "image/png"], body: Data("picture".utf8))
@@ -430,7 +439,8 @@ extension World.State {
       let kind = body["kind"]?.text
       let many = Int(body["count"]?.int ?? 20)
       var dealt = 0
-      while dealt < many, let at = ready.firstIndex(where: { kind == nil || $0["kind"]?.text == kind })
+      while dealt < many,
+        let at = ready.firstIndex(where: { kind == nil || $0["kind"]?.text == kind })
       {
         let row = ready.remove(at: at)
         var more: Row = [:]
@@ -467,7 +477,10 @@ extension World.State {
           "version": "1",
           "titles": .list(
             catalogue.map {
-              .list([$0["key"] ?? .null, $0["title"] ?? .null, $0["author"] ?? .null, $0["class"] ?? .null])
+              .list([
+                $0["key"] ?? .null, $0["title"] ?? .null, $0["author"] ?? .null,
+                $0["class"] ?? .null,
+              ])
             }),
         ])
     case ("POST", "catalogue", 2):
@@ -542,7 +555,10 @@ extension World.State {
       return World.reply(200, ["tokens": .list(all)])
     case ("GET", "storage", 1):
       let all = sound.map { number, file -> JSON in
-        ["number": .int(Int64(number)), "bytes": .int(file.have), "fetched_at": .text(Moment(now).raw)]
+        [
+          "number": .int(Int64(number)), "bytes": .int(file.have),
+          "fetched_at": .text(Moment(now).raw),
+        ]
       }
       return World.reply(
         200, ["episodes": .list(all), "pictures_bytes": 38_000_000, "library_bytes": 61_000_000])
@@ -608,7 +624,8 @@ extension World.State {
 
   private func audio(_ number: Int, _ request: URLRequest) -> Reply {
     guard let one = sound[number], one.have >= one.size else {
-      return World.refuse(409, "conflict", "The server does not have this episode yet. Ask it to fetch it first.")
+      return World.refuse(
+        409, "conflict", "The server does not have this episode yet. Ask it to fetch it first.")
     }
     let asked = request.value(forHTTPHeaderField: "Range") ?? "bytes=0-"
     let ends = asked.dropFirst(6).split(separator: "-").compactMap { Int64($0) }
@@ -652,10 +669,15 @@ extension World {
           "created_at": "2026-12-01T08:00:00Z", "last_used_at": .null,
         ]
       ]
-      state.add(source: "s-unusual", "wiki-unusual", "Unusual Wikipedia", more: ["subtitle": "The strange ones"])
-      state.add(source: "s-best", "wiki-best", "Best of Wikipedia", more: ["subtitle": "Featured and good articles"])
+      state.add(
+        source: "s-unusual", "wiki-unusual", "Unusual Wikipedia",
+        more: ["subtitle": "The strange ones"])
+      state.add(
+        source: "s-best", "wiki-best", "Best of Wikipedia",
+        more: ["subtitle": "Featured and good articles"])
       state.add(source: "s-scp", "scp-page", "SCP pages", more: ["subtitle": "By series and class"])
-      state.add(source: "s-tale", "scp-tale", "SCP tales", more: ["subtitle": "Stories, by their authors"])
+      state.add(
+        source: "s-tale", "scp-tale", "SCP tales", more: ["subtitle": "Stories, by their authors"])
       state.add(
         source: "s-slow", "feed", "Slow Signals",
         more: ["last_checked_at": .text(Moment(now().addingTimeInterval(-720)).raw)])
@@ -667,14 +689,25 @@ extension World {
         _ more: Row = [:], body: String? = nil
       ) {
         state.add(
-          id, kind, title, body: body ?? "<p class=\"lead\">\(blurb.isEmpty ? title : blurb)</p>" + long,
-          more: ["blurb": .text(blurb), "minutes": .int(minutes), "credit": "Invented for this app"]
-            .merging(more) { $1 })
+          id, kind, title,
+          body: body ?? "<p class=\"lead\">\(blurb.isEmpty ? title : blurb)</p>" + long,
+          more: [
+            "blurb": .text(blurb), "minutes": .int(minutes), "credit": "Invented for this app",
+          ]
+          .merging(more) { $1 })
       }
-      story("w-blood", "wiki", "Blood Falls", "A glacier in Antarctica that pours out rust-red water.", 6, body: everything)
-      story("w-emu", "wiki", "The Emu War", "In 1932 Australia sent soldiers against emus. The emus did well.", 7)
-      story("w-tiles", "wiki", "Toynbee tiles", "Messages pressed into city streets, and nobody is sure by whom.", 5)
-      story("w-dance", "wiki", "Dancing plague of 1518", "People in Strasbourg danced for days and could not stop.", 8)
+      story(
+        "w-blood", "wiki", "Blood Falls", "A glacier in Antarctica that pours out rust-red water.",
+        6, body: everything)
+      story(
+        "w-emu", "wiki", "The Emu War",
+        "In 1932 Australia sent soldiers against emus. The emus did well.", 7)
+      story(
+        "w-tiles", "wiki", "Toynbee tiles",
+        "Messages pressed into city streets, and nobody is sure by whom.", 5)
+      story(
+        "w-dance", "wiki", "Dancing plague of 1518",
+        "People in Strasbourg danced for days and could not stop.", 8)
       story(
         "c-1772", "scp", "SCP-1772", "A pocket dictionary with flaws no other printing has.", 5,
         ["class": "Safe", "label": "SCP page, Safe", "author": "a_reader"])
@@ -706,7 +739,8 @@ extension World {
       }
       let shows: [(Int, String, Int, String)] = [
         (550, "Three Miles", 46, "2015-03-13"), (513, "129 Cars", 73, "2013-12-13"),
-        (355, "The Giant Pool of Money", 59, "2008-05-09"), (109, "Notes on Camp", 58, "1998-08-28"),
+        (355, "The Giant Pool of Money", 59, "2008-05-09"),
+        (109, "Notes on Camp", 58, "1998-08-28"),
         (487, "Harper High School, Part One", 64, "2013-02-15"), (218, "Act V", 60, "2002-08-09"),
         (241, "20 Acts in 60 Minutes", 60, "2003-07-11"),
       ]
@@ -723,7 +757,10 @@ extension World {
       }
       for (order, number) in [550, 513, 355].enumerated() {
         _ = state.take(
-          ["kind": "list", "number": .int(Int64(number)), "on": true, "order": .int(Int64(order + 1))],
+          [
+            "kind": "list", "number": .int(Int64(number)), "on": true,
+            "order": .int(Int64(order + 1)),
+          ],
           now: now())
       }
     }

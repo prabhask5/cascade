@@ -103,7 +103,8 @@ extension Store {
     isDealing = true
     let work = Task { () -> Result<Int, Trouble> in
       do throws(Trouble) {
-        let answer = try await connection.act("POST", "table/deal", sending: sending, as: Answer.self)
+        let answer = try await connection.act(
+          "POST", "table/deal", sending: sending, as: Answer.self)
         remember { $0.dealtAt = parts.now() }
         await pull()
         return .success(answer.dealt)
@@ -120,7 +121,8 @@ extension Store {
   /// Fewer than one and a half screens are left: more is put under them, and nothing is said.
   public func nearTheEnd(_ filter: Library.Filter = .all) {
     let now = parts.now()
-    guard hasSignal, dealing == nil, nothingNearTheEnd.map({ now.timeIntervalSince($0) > 30 }) ?? true
+    guard hasSignal, dealing == nil,
+      nothingNearTheEnd.map({ now.timeIntervalSince($0) > 30 }) ?? true
     else { return }
     Task {
       // (where nothing came it is not asked again at every line)
@@ -183,7 +185,8 @@ extension Store {
     let item: JSON
     let body: Body
   }
-  private func get(_ key: String, deal: Bool) async throws(Trouble) -> (story: Story, html: String) {
+  private func get(_ key: String, deal: Bool) async throws(Trouble) -> (story: Story, html: String)
+  {
     guard let connection else { throw .signedOut }
     let got = try await connection.act(
       "POST", "catalogue/fetch", sending: ["key": .text(key), "deal": .bool(deal)] as JSON,
@@ -194,7 +197,9 @@ extension Store {
     return (library.stories[story.id] ?? story, got.body.html)
   }
   /// The library itself, 50 at a time, after the last one that is shown. Nil: it was not reached.
-  public func entries(_ kind: Kind, grade: String? = nil, after last: Entry? = nil) async -> [Entry]? {
+  public func entries(_ kind: Kind, grade: String? = nil, after last: Entry? = nil) async
+    -> [Entry]?
+  {
     guard hasSignal, let server else { return nil }
     return try? await server.catalogue(kind: kind, grade: grade, after: last)
   }
@@ -317,12 +322,14 @@ extension Store {
     case trouble(Trouble)
   }
   /// Whether a Cascade is there: asked before there is a token, and without one.
-  public func find(_ typed: String) async throws(NotConnected) -> (address: Address, about: About) {
+  public func lookFor(_ typed: String) async throws(NotConnected) -> (
+    address: Address, about: About
+  ) {
     let address: Address
     do throws(Address.Wrong) { address = try Address(typed: typed) } catch { throw .address(error) }
-    return (address, try await find(address))
+    return (address, try await about(address))
   }
-  private func find(_ address: Address) async throws(NotConnected) -> About {
+  private func about(_ address: Address) async throws(NotConnected) -> About {
     let bare = Connection(address: address, token: nil, transport: tape)
     do throws(NotThisOne) {
       _ = try await bare.instance(of: "Cascade")
@@ -333,7 +340,7 @@ extension Store {
   }
   public func connect(_ typed: String, token: String) async throws(NotConnected) {
     guard let token = Account.token(typed: token, begins: "cr_") else { throw .notAToken }
-    let (address, about) = try await find(typed)
+    let (address, about) = try await lookFor(typed)
     let new = Account(address: address, token: token)
     do throws(Trouble) {
       _ = try await Connection(address: address, token: token, transport: tape)
@@ -346,7 +353,7 @@ extension Store {
   /// What the server says of itself now: how long its passcode is, whether it is new enough.
   public func lookAtServer() async throws(NotConnected) -> About {
     guard let account else { throw .trouble(.signedOut) }
-    let now = try await find(account.address)
+    let now = try await about(account.address)
     know(now)
     return now
   }

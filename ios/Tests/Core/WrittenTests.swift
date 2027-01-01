@@ -36,7 +36,8 @@ import Testing
     #expect(text.places["a-Colour"] == text.blocks[2].id)
 
     guard case .fold(let title, let inside, false) = text.blocks[1].what,
-      case .box("facts", let facts)? = inside.first?.what, case .table(let table)? = facts.first?.what
+      case .box("facts", let facts)? = inside.first?.what,
+      case .table(let table)? = facts.first?.what
     else {
       Issue.record("no fold of facts")
       return
@@ -48,9 +49,12 @@ import Testing
     guard case .paragraph(let line, _) = text.blocks[3].what else { return }
     #expect(
       line.text
-        == "The water is salty and holds iron, which rusts in the air.1 The name was never changed.")
+        == "The water is salty and holds iron, which rusts in the air.1 The name was never changed."
+    )
     #expect(line.runs.first { $0.text == "salty" }?.style == .bold)
-    #expect(line.runs.first { $0.text == "rusts" }?.link == .away(URL(string: "https://example.com/rust")!))
+    #expect(
+      line.runs.first { $0.text == "rusts" }?.link
+        == .away(URL(string: "https://example.com/rust")!))
     #expect(line.runs.first { $0.text == "1" }?.link == .footnote(1))
     #expect(line.runs.first { $0.text == "never" }?.style == .blackened)
 
@@ -70,7 +74,9 @@ import Testing
     #expect(metres.side == .far)
     #expect(text.blocks[8].what == .code("depth = 400\n  salt = 2"))
     guard case .paragraph(let formula, _) = text.blocks[9].what else { return }
-    #expect(formula.runs.map { $0.image != nil } == [false, false, true, false] || formula.runs.contains { $0.image?.isFormula == true })
+    #expect(
+      formula.runs.map { $0.image != nil } == [false, false, true, false]
+        || formula.runs.contains { $0.image?.isFormula == true })
     #expect(formula.text == "So x squared grows.")
 
     // The notes are not in the text, and neither is the heading over them.
@@ -79,11 +85,15 @@ import Testing
   }
 
   @Test func gapsAreOnlyBetweenWords() {
-    func line(_ html: String) -> String { Written(html: html).blocks.map(\.text).joined(separator: "|") }
+    func line(_ html: String) -> String {
+      Written(html: html).blocks.map(\.text).joined(separator: "|")
+    }
     #expect(line("  <p> one  <b> two </b>\n three </p> ") == "one two three")
     #expect(line("one<br>two") == "one\ntwo")
     #expect(line("<p>a</p>\n\n<p> </p><p>b</p>") == "a|b")
-    #expect(line("<p>a&nbsp;b &amp; c &lt;d&gt; &#8217;&#x41; &unknown; 1 < 2</p>") == "a\u{A0}b & c <d> \u{2019}A &unknown; 1 < 2")
+    #expect(
+      line("<p>a&nbsp;b &amp; c &lt;d&gt; &#8217;&#x41; &unknown; 1 < 2</p>")
+        == "a\u{A0}b & c <d> \u{2019}A &unknown; 1 < 2")
     #expect(line("words <div>in a part</div> after") == "words|in a part|after")
     let linked = Written(html: "<p>see <a href=\"https://example.com/\">this</a> now</p>").blocks[0]
     guard case .paragraph(let inside, _) = linked.what else { return }
@@ -104,7 +114,8 @@ import Testing
         <p><a href="docs/a.md">a page</a> <a href="javascript:no()">no</a></p>
         """, base: URL(string: "https://example.com/repo/"))
     #expect(kinds(text) == ["h1", "list", "plain", "code", "plain"])
-    guard case .list(let list) = text.blocks[1].what, case .paragraph(let line, _) = text.blocks[2].what,
+    guard case .list(let list) = text.blocks[1].what,
+      case .paragraph(let line, _) = text.blocks[2].what,
       case .paragraph(let links, _) = text.blocks[4].what
     else { return }
     #expect(list.items.map(\.isDone) == [true, false])
@@ -113,12 +124,17 @@ import Testing
     #expect(line.runs.contains { $0.style == .code && $0.text == "K" })
     #expect(text.blocks[3].what == .code("let a = 1"))
     #expect(text.footnotes.map { $0.blocks.map(\.text) } == [["Here."]])
-    #expect(links.runs.map(\.link) == [.away(URL(string: "https://example.com/repo/docs/a.md")!), nil])
+    #expect(
+      links.runs.map(\.link) == [.away(URL(string: "https://example.com/repo/docs/a.md")!), nil])
   }
 
   @Test func wordsFromRightToLeft() {
     func line(_ html: String) -> Bool? {
-      if case .paragraph(let line, _)? = Written(html: html).blocks.first?.what { line.isRightToLeft } else { nil }
+      if case .paragraph(let line, _)? = Written(html: html).blocks.first?.what {
+        line.isRightToLeft
+      } else {
+        nil
+      }
     }
     #expect(line("<p>12 \u{5E9}\u{5DC}\u{5D5}\u{5DD} hello</p>") == true)
     #expect(line("<p>hello \u{5E9}\u{5DC}\u{5D5}\u{5DD}</p>") == false)
@@ -128,8 +144,10 @@ import Testing
   @Test func nothingBreaksIt() {
     for html in [
       "", "<", "<p", "<p><b>open", "</p></b>", "<!-- never", "<a href=", "<a href='", "&", "&#;",
-      "&#x110000;", "<script>", "<li>a<li>b", "<td>x", "<table></table>", "<table><tr></tr></table>",
-      "<details></details>", "<img>", "<dl><dt>a</dl>", "<ol start=\"x\"><li>a</ol>", "<p>\u{0}</p>",
+      "&#x110000;", "<script>", "<li>a<li>b", "<td>x", "<table></table>",
+      "<table><tr></tr></table>",
+      "<details></details>", "<img>", "<dl><dt>a</dl>", "<ol start=\"x\"><li>a</ol>",
+      "<p>\u{0}</p>",
       "<a id=\"x\" href=\"#x\">1</a>",
       "<p><a href=\"#b\" id=\"a\">1</a></p><p id=\"b\"><a href=\"#a\">1</a> <a href=\"#a\">2</a></p>",
     ] {
@@ -142,7 +160,11 @@ import Testing
     let quotes = String(repeating: "<blockquote>", count: 5000) + "in"
     #expect(Written(html: quotes).blocks.first?.text == "in")
     var seed = UInt64(7)
-    let bits = ["<p>", "</p>", "<li>", "<ul>", "</ul>", "<sup><a id=\"r\" href=\"#n\">1</a></sup>", "<div id=\"n\">", "<a href=\"#r\">1</a>", "</div>", "<table><tr><td>", "</table>", "words ", "<pre>", "</pre>", "<br>", "&amp;", "<"]
+    let bits = [
+      "<p>", "</p>", "<li>", "<ul>", "</ul>", "<sup><a id=\"r\" href=\"#n\">1</a></sup>",
+      "<div id=\"n\">", "<a href=\"#r\">1</a>", "</div>", "<table><tr><td>", "</table>", "words ",
+      "<pre>", "</pre>", "<br>", "&amp;", "<",
+    ]
     for _ in 0..<300 {
       var html = ""
       for _ in 0..<40 {

@@ -283,7 +283,7 @@ public final class Store {
     await pictures.use(connection)
     let (token, mine) = (token, life)
     let outbox = await shelf.outbox(
-      most: 100, first: parts.pace.first, longest: parts.pace.longest,
+      most: 2000, first: parts.pace.first, longest: parts.pace.longest,
       send: { try await Self.send($0, over: token.value) },
       drained: { [weak self] _ in _ = await self?.pull(of: mine) })
     guard mine == life else { return }
@@ -310,6 +310,7 @@ public final class Store {
     for task in hearing { task.cancel() }
     hearing = []
     retry?.cancel()
+    looking?.cancel()
     bringing?.cancel()
     pulling?.cancel()
     await live?.stop()
@@ -337,7 +338,8 @@ public final class Store {
     for change in some where !notes.contains(where: { $0.id == change.id }) {
       out[change.id] = .refused(.init(status: 0, code: "unknown", message: ""))
     }
-    let squeezed = Note.squeezed(notes)
+    // (a hundred at most, as the server takes them: what is not answered for goes with the next)
+    let squeezed = Note.squeezed(notes).prefix(100)
     guard !squeezed.isEmpty else { return out }
     let answer = try await connection.act(
       "POST", "notes", sending: ["notes": .list(squeezed.map { .object($0.note.row) })] as JSON,
@@ -382,7 +384,8 @@ public final class Store {
       isLive = true
       await outbox?.now()
       await hear(newest: data)
-      if let news = reach.heard(word, now: parts.now()) { tell(news) }
+      // (what was on its way when the signal went says nothing of now: a pull finds out)
+      if reach.state != .noSignal, let news = reach.heard(word, now: parts.now()) { tell(news) }
       episodes.carryOn()
     case .change(let data):
       tape.heard("Something changed", at: parts.now())
@@ -391,12 +394,28 @@ public final class Store {
     case .lost(let why, _):
       isLive = false
       // (only that nobody tells it: whether the server answers at all is what a pull finds out)
-      if case .wait = why {} else { kick() }
+      if case .wait = why { lookByItself() } else { kick() }
     case .signedOut: signedOut()
-    case .resting: isLive = false
+    case .resting:
+      isLive = false
+      looking?.cancel()
     case .connecting, .other: break
     }
   }
+  /// The server does not let it listen for now, and the stream says nothing meanwhile: so it is looked without one.
+  private func lookByItself() {
+    guard looking == nil else { return }
+    looking = Task { [every = parts.pace.live.lookWithout] in
+      while !Task.isCancelled, !isLive, live != nil {
+        if mayAsk.map({ $0 <= .now }) ?? true { await pull() }
+        try? await Task.sleep(for: every)
+      }
+      looking = nil
+    }
+  }
+  @ObservationIgnored private var looking: Task<Void, Never>?
+  /// The server said how long to wait.
+  @ObservationIgnored private var mayAsk: ContinuousClock.Instant?
   private func hear(newest data: Data) async {
     guard let newest = JSON(parsing: data)?["seq"]?.int else {
       _ = await pull()
@@ -409,13 +428,17 @@ public final class Store {
   /// Whether the iPhone has signal, as the system says it.
   public func signal(_ has: Bool) {
     if let news = reach.signal(has, now: parts.now()) { tell(news) }
-    guard has else { return }
+    guard has else {
+      timesLost += 1
+      return
+    }
     Task {
       await live?.now()
       await outbox?.now()
       await pull()
     }
   }
+  @ObservationIgnored private var timesLost = 0
   /// Whether the app is in front.
   public func sight(_ inFront: Bool) {
     guard isSeen != inFront else { return }
@@ -497,6 +520,7 @@ public final class Store {
       // (signed out meanwhile: it is nobody's any more)
       guard fresh.contains(where: { $0.note.id == note.id }) else { return }
       do {
+        if refusesToKeep { throw CocoaError(.fileWriteOutOfSpace) }
         try await shelf.did(note.change)
         if let at = fresh.firstIndex(where: { $0.note.id == note.id }) { fresh[at].isKept = true }
         if keeping == .full { keeping = .fine }
@@ -550,7 +574,7 @@ public final class Store {
     let wait = Set(now.waiting.map(\.id))
     let went = unsent.subtracting(wait).filter { id in !fresh.contains { $0.note.id == id } }
     unsent = wait
-    let refused = now.refused.compactMap { one in
+    let refused = now.refused.filter { !seen.contains($0.change.id) }.compactMap { one in
       one.change.body.object.flatMap(Note.init(row:)).map {
         NotTaken(
           note: $0, why: one.message.isEmpty ? "Your server gave no reason." : one.message)
@@ -566,6 +590,8 @@ public final class Store {
     }
     count()
   }
+  /// Refused, and decided since.
+  @ObservationIgnored private var seen: Set<String> = []
   /// The ids of what waited when it was last looked.
   @ObservationIgnored private var unsent: Set<String> = []
   private func count() {
@@ -580,6 +606,8 @@ public final class Store {
   public func decide(_ one: NotTaken, again: Bool) async {
     guard let shelf, notTaken.contains(one) else { return }
     if again { act(one.note.deed) }
+    seen.insert(one.id)
+    notTaken.removeAll { $0.id == one.id }
     try? await shelf.seen(refused: one.id)
     await refresh()
   }
@@ -597,22 +625,23 @@ public final class Store {
       pullsAgain = true
       return await pulling.value
     }
+    let now = life
     let work = Task { () -> Bool in
       var isWell = false
       repeat {
         pullsAgain = false
         isWell = await run()
       } while pullsAgain && isWell && !Task.isCancelled
+      // (here, in the same breath as the last look at `pullsAgain`: who asks from now on begins another one)
+      if now == life { pulling = nil }
       return isWell
     }
     pulling = work
-    let isWell = await work.value
-    if pulling == work { pulling = nil }
-    return isWell
+    return await work.value
   }
 
   private func run() async -> Bool {
-    let mine = life
+    let (mine, lost) = (life, timesLost)
     keepAgain()
     let why: Trouble
     do throws(Trouble) {
@@ -624,6 +653,7 @@ public final class Store {
         if stage != .ready { stage = .ready }
         if isSeen { hasCaughtUp = true }
       }
+      guard lost == timesLost else { return false }
       if let news = reach.heard(.ready(Data()), now: parts.now()) {
         tell(news)
         episodes.carryOn()
@@ -646,6 +676,7 @@ public final class Store {
     var pause = parts.pace.pause(after: failures)
     if case .wait(let seconds, _) = why {
       pause = max(pause, .seconds(seconds))  // it answers, and says when
+      mayAsk = .now + pause
     } else if let news = reach.heard(.lost(why, again: pause), now: parts.now()) {
       tell(news)
     }
@@ -898,6 +929,9 @@ public final class Store {
     memory.keep(at: memoryFile)
   }
 
+  /// For a test: nothing more fits on the iPhone.
+  func fillsUp(_ isFull: Bool) async { refusesToKeep = isFull }
+  @ObservationIgnored private var refusesToKeep = false
   /// For a test: the app ends. What it had open is let go of.
   func stops() async {
     life += 1
