@@ -2,6 +2,12 @@
 
 What changed for whoever uses Cascade or builds on it. The newest is on top. Cascade is deployed from `main`; Settings, About and `GET /api/v1/instance` say which version runs.
 
+## 1.2.5, 1 January 2027
+
+- While Supabase starts, or something in front of it answers in its place, nothing is taken for done that is not. A setting changed through the API and not saved is no longer answered with "saved", an export never leaves your settings out by mistake, and a story, an episode or a feed that could not be read for a moment is no longer said not to exist.
+- Signing out, here or everywhere, signing a device out, and choosing a new passcode after `RESET_PASSCODE` say that they are done only when Supabase has said so. Where a part of it failed, trying again does the rest.
+- Such an answer counts as a failure in Settings, Connection, whichever part of the server asked.
+
 ## 1.2.4, 31 December 2026
 
 - The boat on an episode that is coming goes up and down evenly again. Since 1.2.0 it rose slowly and dropped back in one frame. How much of the episode is here grows without a stutter, in the strip and in the ring.

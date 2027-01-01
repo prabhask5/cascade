@@ -64,13 +64,15 @@ export async function oneEpisode(
   db: Db,
   number: number,
 ): Promise<Episode & { listen: Listen | null }> {
-  const { data } = await db.from("cr_episodes").select(EPISODE).eq("number", number).maybeSingle();
+  const data = check(
+    await db.from("cr_episodes").select(EPISODE).eq("number", number).maybeSingle(),
+    "read the episode",
+  );
   if (!data) throw new ApiError("not_found", "There is no such episode.");
-  const { data: listen } = await db
-    .from("cr_listens")
-    .select(LISTEN)
-    .eq("number", number)
-    .maybeSingle();
+  const listen = check(
+    await db.from("cr_listens").select(LISTEN).eq("number", number).maybeSingle(),
+    "read what was heard",
+  );
   return { ...(data as unknown as Episode), listen: (listen as unknown as Listen | null) ?? null };
 }
 
