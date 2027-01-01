@@ -552,6 +552,63 @@ import Wire
     #expect(phone.store.waiting == 0 && phone.store.library.stories.isEmpty)
   }
 
+  /// 10:00 on the iPhone, then 50:00 on the iPad: what the player took long ago is no step back.
+  @Test func anOldPlaceOfThePlayerDoesNotPutTheOtherDeviceBack() async throws {
+    let world = World.invented()
+    let phone = try await Phone(world, "iPhone ab1").connected()
+    let base = phone.store.keepPlace(513, second: 600, duration: 4380)
+    #expect(await eventually { phone.store.waiting == 0 })
+    let pad = try await Phone(world, "iPad cd2").connected()
+    pad.passes(600)
+    phone.passes(1200)
+    pad.store.keepPlace(513, second: 3000, duration: 4380)
+    #expect(await eventually { phone.store.library.listens[513]?.second == 3000 })
+    let next = phone.store.keepPlace(513, second: 605, duration: 4380, base: base)
+    #expect(next == base)
+    phone.store.keepPlace(513, second: 610, duration: 4380, base: next)
+    #expect(await eventually { phone.store.waiting == 0 })
+    #expect(world.listen(513)?["second"]?.number == 3000)
+    #expect(phone.store.library.listens[513]?.second == 3000)
+  }
+  @Test func nothingIsDoneForNobody() async throws {
+    let world = World.invented()
+    let phone = try await Phone(world).connected()
+    var left = 0
+    phone.store.leaves = { left += 1 }
+    await phone.store.forgetHere()
+    #expect(left == 1)
+    phone.store.keepPlace(513, second: 100, duration: 4380)
+    await phone.store.settled()
+    #expect(phone.store.waiting == 0)
+    try await phone.store.connect("other.example.com", token: World.token)
+    #expect(phone.store.account != nil)
+  }
+  @Test func aForgottenPasscodeIsNoWayInForAnotherCascade() async throws {
+    let world = World.invented()
+    let phone = try await Phone(world).connected()
+    await #expect(throws: Store.NotConnected.notThisOne) {
+      try await phone.store.connect("other.example.com", token: World.token, onlyThis: true)
+    }
+    #expect(phone.store.library.stories.count == 8)
+    try await phone.store.connect(World.address, token: World.token, onlyThis: true)
+  }
+  @Test func whatIsSaidAsSentIsCountedAsItWaited() async throws {
+    let world = World.invented()
+    let phone = try await Phone(world).connected()
+    world.mood { _, path in path == "notes" ? .noSignal : nil }
+    for second in stride(from: 5.0, through: 300, by: 5) {
+      phone.store.keepPlace(550, second: second, duration: 2760)
+    }
+    await phone.store.settled()
+    #expect(phone.store.waiting == 1)
+    let before = phone.store.sent
+    world.well()
+    phone.store.signal(false)
+    phone.store.signal(true)
+    #expect(await eventually { phone.store.waiting == 0 })
+    #expect(phone.store.sent == before + 1)
+  }
+
   @Test func wrongAddresses() async throws {
     let world = World.invented()
     let store = Phone(world).store

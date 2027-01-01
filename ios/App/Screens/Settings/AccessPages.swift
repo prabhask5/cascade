@@ -342,6 +342,8 @@ struct TokensPage: View {
           copied("Address", store.account?.address.name ?? "")
           copied("Token", token)
         }
+        .onAppear { desk.showsSecret = true }
+        .onDisappear { desk.showsSecret = false }
         .foregroundStyle(Tone.ink).padding(16)
         .background(Tone.sheet, in: .rect(cornerRadius: 26)).padding(.bottom, 14)
         .transition(.scale(scale: 0.95).combined(with: .opacity))
@@ -382,7 +384,7 @@ struct TokensPage: View {
       HStack {
         Text(text).ui(16.5, .medium).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
           .frame(maxWidth: .infinity, alignment: .leading)
-        CopyKey(text: text, name: "Copy \(what.lowercased())")
+        CopyKey(text: text, name: "Copy \(what.lowercased())", isSecret: what == "Token")
       }
       .padding(.leading, 20).padding(.trailing, 7).frame(minHeight: 56)
       .background(Tone.ground, in: .capsule)
@@ -427,10 +429,18 @@ struct TokensPage: View {
 struct CopyKey: View {
   let text: String
   let name: String
+  /// It stays on this phone, and for ten minutes.
+  var isSecret = false
   @State private var done = false
   var body: some View {
     Button {
-      UIPasteboard.general.string = text
+      if isSecret {
+        UIPasteboard.general.setItems(
+          [["public.utf8-plain-text": text]],
+          options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(600)])
+      } else {
+        UIPasteboard.general.string = text
+      }
       Haptics.shared.play(.tick)
       done = true
       Task {

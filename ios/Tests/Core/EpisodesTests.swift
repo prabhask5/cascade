@@ -157,6 +157,20 @@ import Wire
     #expect(phone.store.clearHeard() == [513])
   }
 
+  @Test func oneThatIsFetchedToBeHeardAgainStaysItsDay() async throws {
+    let world = World.invented()
+    let phone = try await Phone(world).connected()
+    phone.store.heard(550)
+    phone.passes(5 * 86_400)
+    phone.store.episodes.get(550)
+    #expect(await eventually { phone.store.episodes.here == [550] })
+    await phone.store.arrive()
+    #expect(phone.store.episodes.here == [550])
+    phone.passes(86_500)
+    await phone.store.arrive()
+    #expect(phone.store.episodes.here.isEmpty)
+  }
+
   @Test func aRideTakesTheNextThreeAlong() async throws {
     let world = World.invented()
     let phone = try await Phone(world).connected()

@@ -260,12 +260,18 @@ struct Root: View {
       desk.lock.comesBack()
       desk.store.sight(true)
       Task {
+        await desk.store.rereadAccount()
+        if desk.store.account != nil, desk.before == .connect, !desk.lock.isLocked {
+          desk.connected()
+        }
+      }
+      Task {
         await Updates.shared.check()
         desk.sayIfNewer()
       }
     case .inactive:
       // (Face ID takes the front, too: then nothing is covered)
-      Veil.shared.covers(desk.lock.isOn && desk.lock.face == .no)
+      Veil.shared.covers(desk.lock.isOn && desk.lock.face == .no || desk.showsSecret)
     case .background:
       desk.lock.goesAway()
       desk.player.keepPlace()
@@ -375,6 +381,10 @@ private nonisolated struct Column: Shape {
   static func shutsAll(_ desk: Desk) {
     desk.choosing = nil
     desk.changing = false
+    desk.question = nil
+    desk.sheet = nil
+    desk.held = nil
+    if !desk.proofRuns { desk.proof?.done(false) }
     for scene in UIApplication.shared.connectedScenes {
       for window in (scene as? UIWindowScene)?.windows ?? [] where window.windowLevel == .normal {
         window.endEditing(true)

@@ -163,14 +163,14 @@ private struct BlockView: View {
     case .box(_, let inner): plate(inner, Tone.sheet, 20)
     case .list(let list):
       VStack(alignment: .leading, spacing: small ? 2 : 6) {
-        ForEach(list.items) { item in
+        ForEach(Array(list.items.enumerated()), id: \.element.id) { place, item in
           HStack(alignment: .firstTextBaseline, spacing: 8) {
             Group {
               if let done = item.isDone {
                 Glyph(.check, 16, weight: 2.4).opacity(done ? 1 : 0.25)
                   .accessibilityLabel(done ? "Done" : "Not done")
               } else {
-                Text(list.start.map { "\($0 + (item.id - (list.items.first?.id ?? 0)))." } ?? "•")
+                Text(list.mark(at: place))
                   .font(.custom("CascadeRead-Regular", fixedSize: letters.size * (small ? 0.8 : 1)))
                   .monospacedDigit()
               }

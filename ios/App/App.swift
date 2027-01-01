@@ -92,6 +92,7 @@ private struct LiveApp: View {
   /// The player asks the store for what it plays, and tells it how far it is.
   static func join(_ desk: Desk, _ album: Album) {
     let (store, player) = (desk.store, desk.player)
+    store.leaves = { [weak player] in player?.close() }
     player.hooks = .init(
       file: { store.episodes.file($0) },
       away: { number in
@@ -101,7 +102,8 @@ private struct LiveApp: View {
       },
       hasSignal: { store.hasSignal },
       listen: { store.library.listens[$0] },
-      keeps: { store.keepPlace($0, second: $1, duration: $2) },
+      keeps: { store.keepPlace($0, second: $1, duration: $2, base: $3) ?? $3 },
+      isPrivate: { [weak desk] in desk?.lock.isOn ?? false },
       heard: { number in
         store.heard(number)
         desk.say("Heard to the end.", "It goes from this phone a day later.")
@@ -169,15 +171,19 @@ private struct LiveApp: View {
     withObservationTracking {
       _ = (
         store.waiting, store.reach.state, store.library.settings.speed, store.isSignedOut,
-        store.episodes.all
+        store.episodes.all,
+        // (another device's place in what stands in the player)
+        desk.player.episode.flatMap { store.library.listens[$0.number]?.at }
       )
     } onChange: {
       Task { @MainActor in
         let live = Live.shared
         live.desk.signal()
         live.desk.player.hears(live.store.episodes.all)
+        live.desk.player.looksAgain()
         live.desk.player.setSpeed(live.store.library.settings.speed)
-        Outside.tell(live.store.episodes, live.store.library)
+        Outside.tell(
+          live.store.episodes, live.store.library, isLocked: live.desk.lock.isOn)
         live.watch()
       }
     }
@@ -241,6 +247,9 @@ final class Delegate: NSObject, UIApplicationDelegate {
     didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
     _ = Face.ready
+    // (a widget, a control or Siri may start the app with no page at all)
+    Outside.join()
+    Exports.clear()
     return true
   }
   func application(

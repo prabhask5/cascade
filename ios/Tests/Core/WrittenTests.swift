@@ -22,6 +22,21 @@ import Testing
     }
   }
 
+  @Test func aListIsNumberedByItsItems() throws {
+    func marks(_ html: String) throws -> [String] {
+      let all = Written(html: html).blocks.compactMap { block -> Block.List? in
+        if case .list(let list) = block.what { list } else { nil }
+      }
+      let list = try #require(all.first)
+      return list.items.indices.map { list.mark(at: $0) }
+    }
+    let three = "<li><p>a</p><p>b</p></li><li>c</li><li>d</li></ol>"
+    #expect(try marks("<ol>" + three) == ["1.", "2.", "3."])
+    #expect(try marks("<ol start=\"7\">" + three) == ["7.", "8.", "9."])
+    #expect(try marks("<ol start=\"9223372036854775807\">" + three).count == 3)
+    #expect(
+      try marks("<ul>" + three.replacingOccurrences(of: "ol", with: "ul")) == ["•", "•", "•"])
+  }
   @Test func everythingATextCanHave() throws {
     let text = Written(html: World.everything)
     #expect(

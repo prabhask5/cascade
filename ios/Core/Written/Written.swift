@@ -81,6 +81,10 @@ public struct Block: Hashable, Identifiable, Sendable {
     /// The number of the first; nil for dots.
     public let start: Int?
     public let items: [Item]
+    /// "3." for the third, whatever its blocks are numbered. A feed may begin at any number at all.
+    public func mark(at place: Int) -> String {
+      start.map { "\(min(max($0, -999_999), 999_999) + place)." } ?? "•"
+    }
   }
   public struct Term: Hashable, Identifiable, Sendable {
     public let id: Int

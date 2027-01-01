@@ -59,7 +59,12 @@ actor Cellar {
   }
   /// The pictures of cards that no story here has any more, and those no text has.
   func tidy(keeping wanted: [Picture]) {
-    let names = Set(wanted.map { Self.safe($0.path) })
+    var names = Set(wanted.map { Self.safe($0.path) })
+    for one in (try? FileManager.default.contentsOfDirectory(atPath: texts.path)) ?? [] {
+      guard let html = try? String(contentsOf: texts.appendingPathComponent(one), encoding: .utf8)
+      else { continue }
+      names.formUnion(Self.pictures(in: html).map { Self.safe($0.path) })
+    }
     for one in (try? FileManager.default.contentsOfDirectory(atPath: pictures.path)) ?? []
     where !names.contains(one) {
       try? FileManager.default.removeItem(at: pictures.appendingPathComponent(one))
@@ -116,6 +121,8 @@ struct Memory: Codable, Sendable {
   /// When new stories were last asked for.
   var dealtAt: Date?
   var titlesAt: Date?
+  /// When pictures that nothing shows any more were last taken away.
+  var tidiedAt: Date?
   var counts: Counts?
   /// How many lines a list of the server's had, to keep its room.
   var lengths: [String: Int] = [:]
@@ -135,6 +142,7 @@ struct Memory: Codable, Sendable {
     pinned = (try? all.decode([Int].self, forKey: .pinned)) ?? []
     dealtAt = try? all.decode(Date.self, forKey: .dealtAt)
     titlesAt = try? all.decode(Date.self, forKey: .titlesAt)
+    tidiedAt = try? all.decode(Date.self, forKey: .tidiedAt)
     counts = try? all.decode(Counts.self, forKey: .counts)
     lengths = (try? all.decode([String: Int].self, forKey: .lengths)) ?? [:]
     home = try? all.decode(Home.self, forKey: .home)

@@ -102,6 +102,8 @@ public final class Store {
   public private(set) var isLive = false
   /// How many things wait to be sent.
   public private(set) var waiting = 0
+  /// Before everything is taken off the iPhone: what plays ends, and says its last place to the one it was heard from.
+  @ObservationIgnored public var leaves: @MainActor () -> Void = {}
   public private(set) var notTaken: [NotTaken] = []
   /// Kept, and not taken yet, though the server answers.
   public private(set) var held: [Outbox.Held] = []
@@ -168,13 +170,18 @@ public final class Store {
     counts = memory.counts
     let folder = parts.folder.appendingPathComponent("episodes")
     let free = { @Sendable in Crate.freeRoom(at: folder) }
-    episodes = Episodes(Crate(folder, room: parts.room ?? free), parts.carrier, parts.pace)
+    episodes = Episodes(
+      Crate(folder, room: parts.room ?? free, now: parts.now), parts.carrier, parts.pace)
   }
 
   // MARK: Opening
 
+  /// The file could not be opened, and what is done now lies in another that is gone with the app.
+  @ObservationIgnored private var isMakeshift = false
+
   private struct Opened: Sendable {
     var shelf: Shelf?
+    var isMakeshift = false
     var library = Library()
     var seq: Int64 = 0
     var isNew = true
@@ -187,6 +194,7 @@ public final class Store {
     let opened = await Self.read(file, cellar)
     shelf = opened.shelf
     keeping = opened.keeping
+    isMakeshift = opened.isMakeshift
     seq = opened.seq
     var all = opened.library
     for one in fresh { all.did(one.note) }
@@ -225,6 +233,7 @@ public final class Store {
       out.keeping = .full
     }
     if out.shelf == nil {
+      out.isMakeshift = true
       // For as long as the app is open. (Where not even that can be written, memory is all there is.)
       let other = FileManager.default.temporaryDirectory
         .appendingPathComponent("cascade-\(UUID().uuidString)").appendingPathComponent("open.shelf")
@@ -500,6 +509,10 @@ public final class Store {
 
   /// Done here at once; sent soon after.
   @discardableResult func act(_ deed: Deed) -> Note {
+    // (signed out, there is nobody it could be for)
+    guard account != nil || stage == .opening else {
+      return Note(at: Moment(parts.now()), deed)
+    }
     // Two things done in the same thousandth still have an order.
     last = max(last + 1, (parts.now().timeIntervalSince1970 * 1000).rounded(.down))
     let note = Note(at: Moment(ms: last), deed)
@@ -520,7 +533,7 @@ public final class Store {
         if refusesToKeep { throw CocoaError(.fileWriteOutOfSpace) }
         try await shelf.did(note.change)
         if let at = fresh.firstIndex(where: { $0.note.id == note.id }) { fresh[at].isKept = true }
-        if keeping == .full { keeping = .fine }
+        if keeping == .full, !isMakeshift { keeping = .fine }
         sendSoon()
       } catch {
         keeping = .full  // it is shown, and tried again with the next thing that happens
@@ -563,6 +576,7 @@ public final class Store {
   }
   private func take(_ now: Holding, _ sure: Set<String>) {
     fresh.removeAll { sure.contains($0.note.id) }
+    let before = library.notes
     let kept = Self.notes(of: now)
     let known = Set(kept.map(\.id))
     let notes = (kept + fresh.map(\.note).filter { !known.contains($0.id) })
@@ -570,6 +584,7 @@ public final class Store {
     if notes != library.notes { library.keep(notes: notes) }
     let wait = Set(now.waiting.map(\.id))
     let went = unsent.subtracting(wait).filter { id in !fresh.contains { $0.note.id == id } }
+    let wasUnsent = unsent
     unsent = wait
     let refused = now.refused.filter { !seen.contains($0.change.id) }.compactMap { one in
       one.change.body.object.flatMap(Note.init(row:)).map {
@@ -579,7 +594,11 @@ public final class Store {
     }
     if refused.count > notTaken.count { say(.notTaken) }
     if refused != notTaken { notTaken = refused }
-    let taken = went.subtracting(refused.map(\.id)).count
+    // (counted as it waited: a place that was said every five seconds is one thing)
+    let gone = went.subtracting(refused.map(\.id))
+    let waited = before.filter { wasUnsent.contains($0.id) }
+    let taken =
+      Note.squeezed(waited).count - Note.squeezed(waited.filter { !gone.contains($0.id) }).count
     if taken > 0 {
       sent += taken
       sentSinceLost += taken
@@ -862,6 +881,14 @@ public final class Store {
     {
       await take(titles: got.body)
     }
+    guard mine == life, !Task.isCancelled,
+      memory.tidiedAt.map({ parts.now().timeIntervalSince($0) > 86_400 }) ?? true
+    else { return }
+    let shown =
+      library.stories.values.flatMap { [Picture.card($0.art), .wide($0.art)] }
+      + library.episodes.keys.map { .episode($0) }
+    await cellar.tidy(keeping: shown)
+    remember { $0.tidiedAt = parts.now() }
   }
   private func take(titles body: Data) async {
     guard let new = await Self.read(titles: body) else { return }
@@ -925,7 +952,9 @@ public final class Store {
 
   /// Whether what is here comes from another Cascade than this. What is not known to be the same is another.
   func isAnother(_ new: Memory.Home) -> Bool {
-    guard !library.stories.isEmpty || !library.episodes.isEmpty || waiting > 0 || !notTaken.isEmpty
+    guard
+      !library.stories.isEmpty || !library.episodes.isEmpty || waiting > 0 || !notTaken.isEmpty
+        || isMakeshift
     else { return false }
     let known =
       memory.home ?? account.map { Memory.Home(address: $0.address.name, supabase: nil) }
@@ -935,12 +964,13 @@ public final class Store {
   }
 
   /// The account is good: it is kept, and everything begins.
-  func use(_ new: Account, _ found: About, _ home: Memory.Home) async {
+  /// False: the keychain did not keep it, and nothing has begun.
+  func use(_ new: Account, _ found: About, _ home: Memory.Home) async -> Bool {
+    guard new.keep(in: parts.vault) else { return false }
     await pause()
     life += 1
     pulling = nil
     bringing = nil
-    new.keep(in: parts.vault)
     account = new
     about = found
     (reach, wasSignedOut, failures) = (Reach(), false, 0)
@@ -952,12 +982,24 @@ public final class Store {
     await outbox?.signedIn()
     episodes.carryOn()
     await arrive()
+    return true
+  }
+  /// The keychain gave no answer at the start, as it does before the iPhone was unlocked once: it is asked again.
+  public func rereadAccount() async {
+    guard stage == .unconnected, account == nil, let found = Account.kept(in: parts.vault) else {
+      return
+    }
+    account = found
+    stage = library.isFilled ? .ready : .filling(0, of: 0)
+    await begin()
+    await arrive()
   }
   func know(_ found: About) { about = found }
 
   /// Nothing of the owner's stays on this iPhone.
   /// False: it could not be taken off, and is never sent to another server all the same.
   @discardableResult func forget() async -> Bool {
+    leaves()
     await pause()
     life += 1
     pulling = nil
@@ -987,8 +1029,27 @@ public final class Store {
     stage = .unconnected
     return isEmpty
   }
+  /// The file and whatever was laid beside it.
+  private static func names(of file: URL) -> [URL] {
+    let (folder, name) = (file.deletingLastPathComponent(), file.lastPathComponent)
+    let all = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+    return all.filter { $0.hasPrefix(name) && !$0.hasSuffix(".lock") }
+      .map { folder.appendingPathComponent($0) }
+  }
   /// A full iPhone cannot write that its file is empty. Then the file goes, which takes no room.
   private func empties() async -> Bool {
+    if isMakeshift {
+      // (what could not be opened goes as well: nothing of it may turn up in another Cascade later)
+      for name in Self.names(of: file) {
+        do { try FileManager.default.removeItem(at: name) } catch CocoaError.fileNoSuchFile {} catch
+        {
+          return false
+        }
+      }
+      shelf = try? Shelf.open(at: file)
+      isMakeshift = shelf == nil
+      return true
+    }
     guard let old = shelf else { return true }
     do {
       if let clears = parts.clears { try await clears(old) } else { try await old.clear() }

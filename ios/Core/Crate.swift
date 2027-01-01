@@ -7,6 +7,8 @@ actor Crate {
     let size: Int64
     var type: String
     var have: Set<Int>
+    /// When it was asked for.
+    var at: Date?
 
     /// How many pieces a file of this size is.
     static func count(_ size: Int64) -> Int { Int((size + Crate.piece - 1) / Crate.piece) }
@@ -23,9 +25,15 @@ actor Crate {
   nonisolated let folder: URL
   private let room: @Sendable () -> Int64
 
-  init(_ folder: URL, room: @escaping @Sendable () -> Int64) {
+  private let now: @Sendable () -> Date
+
+  init(
+    _ folder: URL, room: @escaping @Sendable () -> Int64,
+    now: @escaping @Sendable () -> Date = { Date() }
+  ) {
     self.folder = folder
     self.room = room
+    self.now = now
   }
 
   /// (AVFoundation knows a file by the end of its name.)
@@ -59,7 +67,7 @@ actor Crate {
     }
     drop(number)
     try Data().write(to: file(number, type))
-    let new = Kept(number: number, size: size, type: type, have: [])
+    let new = Kept(number: number, size: size, type: type, have: [], at: now())
     try write(new)
     return new
   }

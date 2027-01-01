@@ -1,3 +1,4 @@
+import AVFoundation
 import Core
 import CoreGraphics
 import Foundation
@@ -53,6 +54,66 @@ import Testing
     player.hooks.says = { said.append($0) }
     player.play(Episode(number: 7, title: "Seven"))
     #expect(!player.wantsToPlay && said.count == 1)
+  }
+}
+
+@MainActor @Suite struct SoundTests {
+  /// A second of a tone in a real file, as the phone has an episode.
+  private func tone(_ seconds: Double) throws -> URL {
+    let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).caf")
+    let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1))
+    let file = try AVAudioFile(forWriting: url, settings: format.settings)
+    let count = AVAudioFrameCount(44_100 * seconds)
+    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count))
+    buffer.frameLength = count
+    for at in 0..<Int(count) {
+      buffer.floatChannelData?[0][at] = 0.5 * sin(Float(at) * 2 * .pi * 440 / 44_100)
+    }
+    try file.write(from: buffer)
+    return url
+  }
+  /// The sound's own thread reads how loud it is: that ended the app where the main actor's closure did it.
+  @Test func aFileIsPlayedToItsEndAndCanBePlayedAgain() async throws {
+    let url = try tone(3)
+    defer { try? FileManager.default.removeItem(at: url) }
+    let player = Player()
+    var heard = 0
+    var loudest = 0.0
+    player.hooks.file = { _ in url }
+    player.hooks.heard = { _ in heard += 1 }
+    player.play(Episode(number: 7, title: "Seven"))
+    for _ in 0..<300 where heard == 0 {
+      loudest = max(loudest, player.loudness)
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    #expect(heard == 1)
+    #expect(loudest > 0.05)
+    #expect(player.second < 1 && !player.wantsToPlay)
+    player.play()
+    for _ in 0..<200 where !player.isPlaying { try await Task.sleep(for: .milliseconds(50)) }
+    #expect(player.isPlaying)
+    player.close()
+  }
+  @Test func anotherDevicesPlaceIsTakenWhileNothingPlays() {
+    let player = Player()
+    player.device = "iPhone"
+    var row = Listen(number: 7, second: 600, at: Moment(ms: 1000), device: "iPhone")
+    player.hooks.listen = { _ in row }
+    player.load(Episode(number: 7, title: "Seven"))
+    #expect(player.second == 600)
+    row = Listen(number: 7, second: 3000, furthest: 3000, at: Moment(ms: 2000), device: "iPad")
+    player.looksAgain()
+    #expect(player.second == 3000)
+  }
+}
+
+@MainActor @Suite struct QuestionTests {
+  @Test func aLockShutsWhatWasAsked() async {
+    let desk = await Staged("locked").desk
+    desk.ask("Take it away?", "For good.", verb: "Take it away") {}
+    #expect(desk.question != nil)
+    Veil.shutsAll(desk)
+    #expect(desk.question == nil && desk.sheet == nil)
   }
 }
 

@@ -115,7 +115,9 @@ public final class Episodes {
   /// Lets go of what was heard more than a day ago, unless it was kept, or plays.
   func tidy(_ listens: [Int: Listen], playing: Int?, now: Date) {
     for number in here where number != playing && !pinned.contains(number) {
-      guard let listen = listens[number], listen.heard, let at = listen.heardAt?.date,
+      guard let listen = listens[number], listen.heard, let heard = listen.heardAt?.date,
+        // (one that was fetched to be heard again has its day from then on)
+        case let at = max(heard, kept[number]?.at ?? .distantPast),
         now.timeIntervalSince(at) > 86_400
       else { continue }
       drop(number)
@@ -218,7 +220,11 @@ public final class Episodes {
     guard let size = sound.size, size > 0 else { return missed(number) }
     let begun: Crate.Kept
     do {
-      if kept[number]?.size != size, await !crate.fits(size) {
+      // (the others that are on their way need their room, too)
+      let others = kept.values.reduce(Int64(0)) {
+        $1.isWhole || $1.number == number ? $0 : $0 + $1.size - $1.bytes
+      }
+      if kept[number]?.size != size, await !crate.fits(size + others) {
         fail(number, Self.noRoom)
         return nil
       }
@@ -274,6 +280,7 @@ public final class Episodes {
 
   private func hear(_ word: Carried) async {
     switch word {
+    case .rest(let done): done()
     case .moved(let name, let bytes):
       guard let piece = Piece(name), flying[name] != nil, let one = kept[piece.number] else {
         return

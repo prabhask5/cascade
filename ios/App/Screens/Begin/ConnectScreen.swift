@@ -91,7 +91,8 @@ struct ConnectScreen: View {
       .defaultScrollAnchor(.bottom)
     }
     .onAppear {
-      if isAgain, let account = desk.store.account {
+      // (on a locked phone nobody is told where its Cascade is)
+      if isAgain, !desk.lock.isLocked, let account = desk.store.account {
         address = account.address.name
         look()
       }
@@ -174,7 +175,8 @@ struct ConnectScreen: View {
         }
       }
       do throws(Store.NotConnected) {
-        try await desk.store.connect(address, token: given, leaving: leaving)
+        try await desk.store.connect(
+          address, token: given, leaving: leaving, onlyThis: desk.lock.isLocked)
         writes = nil
         Haptics.shared.play(.success)
         Sounds.shared.play(.threeBars)
@@ -188,6 +190,7 @@ struct ConnectScreen: View {
         switch error {
         case .address, .server: addressWrong = Self.why(error)
         case .another(let waiting): change(waiting)
+        case .notThisOne: addressWrong = Self.why(error)
         default: tokenWrong = Self.why(error)
         }
       }
@@ -218,6 +221,7 @@ struct ConnectScreen: View {
     case .trouble(.notKept): "This phone could not put away what is on it. Make some room first."
     case .server(.trouble), .trouble: "Your server can’t be reached."
     case .another: "This is another Cascade."
+    case .notThisOne: "This is another Cascade than the one on this phone."
     case .notAToken, .unknownToken: "Your server does not know this token."
     }
   }

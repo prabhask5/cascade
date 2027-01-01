@@ -17,7 +17,10 @@ struct FromBelow: View {
           .accessibilityHidden(true).transition(.opacity)
       }
       if let question = desk.question {
-        QuestionSheet(question: question) { desk.question = nil }.id(question.id).transition(rise)
+        QuestionSheet(question: question) {
+          // (its own deed may have asked the next one)
+          if desk.question?.id == question.id { desk.question = nil }
+        }.id(question.id).transition(rise)
       }
       if let proof = desk.proof {
         ProofSheet(desk: desk, proof: proof, store: desk.store).id(proof.id).transition(rise)

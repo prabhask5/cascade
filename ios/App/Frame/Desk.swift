@@ -136,6 +136,9 @@ import Wire
   /// The passcode of this phone is forgotten: connecting again shows whose phone it is.
   var isForgotten = false
 
+  /// Something stands on the page that nobody else may read, also where there is no lock.
+  var showsSecret = false
+
   // MARK: Going on
 
   func go(_ to: Tab) {
@@ -612,6 +615,7 @@ import Wire
   /// Nothing of the owner's is here any more.
   func left() {
     clear()
+    Exports.clear()
     player.close()
     withAnimation(Move.house(450)) { before = .connect }
     tellWidgets()

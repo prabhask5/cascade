@@ -56,8 +56,6 @@ struct ListenScreen: View {
 
   private var head: some View {
     ZStack(alignment: .topLeading) {
-      ArtView(picture: .wide("episode/show"), colour: Tone.but, position: 0.3, side: 430)
-        .frame(height: 236).padding(.horizontal, -12).offset(y: -12)
       Text("This American Life").font(Face.name(34, .largeTitle)).foregroundStyle(Tone.ink)
         .accessibilityAddTraits(.isHeader)
         .fixedSize(horizontal: false, vertical: true)
@@ -67,6 +65,11 @@ struct ListenScreen: View {
         .padding(.trailing, Measure.margin).padding(.top, Measure.keys)
     }
     .frame(minHeight: 212, alignment: .top)
+    .background {
+      // (as high as the name needs it with large letters)
+      ArtView(picture: .wide("episode/show"), colour: Tone.but, position: 0.3, side: 430)
+        .padding(-12).clipped()
+    }
     .overlay(alignment: .bottom) {
       CutEdge(turn: 1).fill(Tone.ground).frame(height: 35).shadow(
         color: Tone.shade, radius: 5, y: -5

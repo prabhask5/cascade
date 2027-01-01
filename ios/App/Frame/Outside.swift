@@ -140,13 +140,13 @@ import WidgetKit
       await end(ComingActivity.self, nil, nil, .immediate)
     }
   }
-  static func tell(_ episodes: Episodes, _ library: Library) {
+  static func tell(_ episodes: Episodes, _ library: Library, isLocked: Bool) {
     guard !Motion.isStill, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
     let all = episodes.all.values.filter { $0.step == .coming }.sorted { $0.number < $1.number }
     for (number, one) in coming where !all.contains(where: { $0.number == number }) {
       coming[number] = nil
       let isHere = episodes.all[number]?.step == .here
-      let title = library.episodes[number]?.title ?? "Episode \(number)"
+      let title = isLocked ? "An episode" : library.episodes[number]?.title ?? "Episode \(number)"
       let last = ActivityContent(
         state: ComingActivity.ContentState(
           title: title, part: isHere ? 1 : 0, more: 0, isHere: isHere),
@@ -158,7 +158,8 @@ import WidgetKit
     // (one of them is shown, and how many more there are)
     guard let first = all.first else { return }
     let state = ComingActivity.ContentState(
-      title: library.episodes[first.number]?.title ?? "Episode \(first.number)",
+      title: isLocked
+        ? "An episode" : library.episodes[first.number]?.title ?? "Episode \(first.number)",
       part: (first.part * 50).rounded() / 50, more: all.count - 1, isHere: false)
     let content = ActivityContent(state: state, staleDate: nil)
     if let there = coming[first.number] {

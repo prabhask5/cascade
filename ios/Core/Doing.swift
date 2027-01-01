@@ -46,14 +46,21 @@ extension Store {
   }
 
   /// Every five seconds while it plays, and each time it stops or jumps.
-  public func keepPlace(_ number: Int, second: Double, duration: Double?) {
-    guard second.isFinite, second >= 1 else { return }
+  ///
+  /// `base`: the `at` of the row that the player took its place from. Nil: what is shown here now. Answers the `at` to
+  /// go on from: another device's place, which it has not seen, is never taken for one it went back from.
+  @discardableResult public func keepPlace(
+    _ number: Int, second: Double, duration: Double?, base: Moment? = nil
+  ) -> Moment? {
+    guard second.isFinite, second >= 1 else { return base }
     let length = duration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
     // It goes on from what is shown here.
     act(
       .listen(
         number, second: second, duration: length, device: parts.device,
-        base: library.listens[number]?.at ?? .never))
+        base: base ?? library.listens[number]?.at ?? .never))
+    guard let now = library.listens[number], now.device == parts.device else { return base }
+    return now.at
   }
   public func heard(_ number: Int, _ heard: Bool = true) { act(.heard(number, heard)) }
   public func list(_ number: Int, _ on: Bool) {
@@ -291,6 +298,8 @@ extension Store {
     case unknownToken
     /// What is on this iPhone comes from another Cascade, and so many changes were not sent to that one.
     case another(waiting: Int)
+    /// It is another Cascade, and only the one that is here was asked for.
+    case notThisOne
     case trouble(Trouble)
   }
   /// Whether a Cascade is there: asked before there is a token, and without one.
@@ -310,8 +319,8 @@ extension Store {
     }
     do throws(Trouble) { return try await Server(bare).about() } catch { throw .trouble(error) }
   }
-  /// `leaving`: what another Cascade did not get yet may be lost.
-  public func connect(_ typed: String, token: String, leaving: Bool = false)
+  /// `onlyThis`: another Cascade than the one that is here is refused. `leaving`: what another Cascade did not get yet may be lost.
+  public func connect(_ typed: String, token: String, leaving: Bool = false, onlyThis: Bool = false)
     async throws(NotConnected)
   {
     guard let token = Account.token(typed: token, begins: "cr_") else { throw .notAToken }
@@ -327,10 +336,11 @@ extension Store {
       address: address.name, supabase: (try? await server.place())?.supabaseURL)
     // (before anything of this iPhone's can be sent there)
     if isAnother(home) {
+      if onlyThis { throw .notThisOne }
       if waiting > 0, !leaving { throw .another(waiting: waiting) }
       guard await forget() else { throw .trouble(.notKept) }
     }
-    await use(new, about, home)
+    guard await use(new, about, home) else { throw .trouble(.notKept) }
   }
   /// What the server says of itself now: how long its passcode is, whether it is new enough.
   public func lookAtServer() async throws(NotConnected) -> About {

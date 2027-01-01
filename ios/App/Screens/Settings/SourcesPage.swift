@@ -372,6 +372,18 @@ struct HerePage: View {
   }
 }
 
+/// What is taken out lies in a folder of its own for as long as it is being shared, and nowhere afterwards.
+enum Exports {
+  private static let folder = FileManager.default.temporaryDirectory.appending(path: "out")
+  static func write(_ data: Data, as name: String) throws -> URL {
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let url = folder.appending(path: name)
+    try data.write(to: url, options: [.atomic, .completeFileProtection])
+    return url
+  }
+  static func clear() { try? FileManager.default.removeItem(at: folder) }
+}
+
 /// Feeds as OPML, and everything as one file, both ways.
 struct FilesPage: View {
   let desk: Desk
@@ -413,7 +425,7 @@ struct FilesPage: View {
       allowedContentTypes: chooses == .feeds
         ? [.xml, .plainText, .init(filenameExtension: "opml") ?? .xml] : [.json]
     ) { result in if case .success(let url) = result { bring(url) } }
-    .sheet(item: $file, onDismiss: clear) {
+    .sheet(item: $file, onDismiss: Exports.clear) {
       ShareSheet(url: $0.url).presentationDetents([.medium, .large])
     }
   }
@@ -426,18 +438,9 @@ struct FilesPage: View {
       guard let server = desk.store.server else { throw Trouble.signedOut }
       let data = what == .feeds ? try await server.feeds() : try await server.everything()
       let day = Date().formatted(.iso8601.year().month().day())
-      let url = FileManager.default.temporaryDirectory
-        .appending(path: what == .feeds ? "cascade-feeds.opml" : "cascade-\(day).json")
-      try data.write(to: url, options: .atomic)
+      let url = try Exports.write(
+        data, as: what == .feeds ? "cascade-feeds.opml" : "cascade-\(day).json")
       file = ShownFile(url: url)
-    }
-  }
-  /// What was taken out lies nowhere on this phone any more.
-  private func clear() {
-    let folder = FileManager.default.temporaryDirectory
-    let all = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-    for name in all where name.hasPrefix("cascade-") {
-      try? FileManager.default.removeItem(at: folder.appending(path: name))
     }
   }
   private func bring(_ url: URL) {

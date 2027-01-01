@@ -54,11 +54,13 @@ struct PlayerScreen: View {
   }
   /// The waves are as high as the sound is loud.
   private struct Loud: View {
+    @Environment(\.isSeen) private var isSeen
     let player: Player
     let sea: SeaModel
     var body: some View {
-      TimelineView(.animation(minimumInterval: 1 / 15, paused: !player.isPlaying || Motion.isStill))
-      { _ in
+      TimelineView(
+        .animation(minimumInterval: 1 / 15, paused: !player.isPlaying || Motion.isStill || !isSeen)
+      ) { _ in
         let _ = { sea.loudness = player.isPlaying ? 0.4 + player.loudness * 0.6 : 0.1 }()
         Color.clear
       }

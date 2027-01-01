@@ -22,6 +22,8 @@ public enum Carried: Sendable {
   /// The file is the listener's: it takes it away.
   case came(String, status: Int, headers: [String: String], file: URL)
   case lost(String, Trouble)
+  /// Everything before it was told: then the system may put the app to sleep.
+  case rest(@Sendable () -> Void)
 }
 
 /// Over the app's own transport, for as long as it is open.
@@ -89,6 +91,8 @@ public final class PlainCarrier: Carrier {
       self.name = name
       self.folder = folder
       super.init()
+      // (pieces nobody took before the app ended: they are asked for again)
+      try? FileManager.default.removeItem(at: folder)
       try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
       _ = session
     }
@@ -165,7 +169,7 @@ public final class PlainCarrier: Carrier {
     ) {
       guard let error, let name = task.taskDescription else { return }
       let code = (error as? URLError)?.code
-      if code == .cancelled { return }
+      // (called off here, nobody waits for it any more; called off by the system, it is asked for again)
       let isFull = code == .cannotCreateFile || code == .cannotWriteToFile
       say(
         .lost(name, isFull ? .notKept : code == .notConnectedToInternet ? .noSignal : .notAnswering)
@@ -182,7 +186,7 @@ public final class PlainCarrier: Carrier {
         defer { state.done = nil }
         return state.done
       }
-      if let done { DispatchQueue.main.async(execute: done) }
+      if let done { say(.rest { DispatchQueue.main.async(execute: done) }) }
     }
   }
 #endif

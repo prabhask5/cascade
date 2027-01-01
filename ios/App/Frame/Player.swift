@@ -34,9 +34,12 @@ import Wire
     var away: @MainActor (Int) -> AVURLAsset? = { _ in nil }
     var hasSignal: @MainActor () -> Bool = { true }
     var listen: @MainActor (Int) -> Listen? = { _ in nil }
-    var keeps: @MainActor (_ number: Int, _ second: Double, _ duration: Double) -> Void = {
-      _, _, _ in
-    }
+    /// `base`: the row it took its place from. Answers the one to go on from.
+    var keeps:
+      @MainActor (_ number: Int, _ second: Double, _ duration: Double, _ base: Moment) -> Moment =
+        { _, _, _, base in base }
+    /// Whether nothing of what is heard may be read outside the app.
+    var isPrivate: @MainActor () -> Bool = { false }
     var heard: @MainActor (Int) -> Void = { _ in }
     /// Has the server get it, and brings it here.
     var fetch: @MainActor (Int) -> Void = { _ in }
@@ -61,6 +64,10 @@ import Wire
   @ObservationIgnored private var waiting: Task<Void, Never>?
   @ObservationIgnored private var art: MPMediaItemArtwork?
   @ObservationIgnored private var wasCut = false
+  /// When the system stopped it by itself, which is told a moment before or after the reason.
+  @ObservationIgnored private var fellSilent: Date?
+  /// The `at` of the row its place is from.
+  @ObservationIgnored private var tookAt = Moment.never
   /// Whether what is in it ever gave a sound.
   @ObservationIgnored private var hasSounded = false
 
@@ -90,15 +97,30 @@ import Wire
     episode = new
     duration = listen?.duration ?? Double(new.minutes ?? 0) * 60
     second = Playing.start(listen)
+    tookAt = listen?.at ?? .never
     parts = Playing.parts(of: new, duration: duration)
     ask = Playing.asks(listen, device: device)
     trouble = nil
     sound.replaceCurrentItem(with: nil)
     watches = []
     art = nil
-    take()
+    // (one that is not here is asked for when it is played, and not because the app was opened)
+    if hooks.file(new.number) != nil { take() }
     describe()
     hooks.told()
+  }
+
+  /// Another device heard further, or went back: while nothing plays here, its place is the one.
+  func looksAgain() {
+    guard let episode, !wantsToPlay, !isPlaying, let listen = hooks.listen(episode.number),
+      listen.at != tookAt
+    else { return }
+    tookAt = listen.at
+    guard listen.device != device || listen.heard else { return }
+    second = Playing.start(listen)
+    ask = Playing.asks(listen, device: device)
+    seekSound(to: second)
+    tell()
   }
 
   /// The file, or its address. False when neither is to be had.
@@ -148,6 +170,9 @@ import Wire
   func play(_ new: Episode? = nil) {
     if let new { load(new) }
     guard let episode else { return }
+    looksAgain()
+    // (a time that has passed meanwhile would stop it at once)
+    if let sleep, sleep.isOver(now: Date(), second: second) { self.sleep = nil }
     wantsToPlay = true
     trouble = nil
     if sound.currentItem == nil || sound.currentItem?.status == .failed, !take() {
@@ -177,6 +202,7 @@ import Wire
   func pause() {
     wantsToPlay = false
     wished = nil
+    (wasCut, fellSilent) = (false, nil)
     sound.pause()
     waits = false
   }
@@ -292,7 +318,10 @@ import Wire
       trouble = nil
     case .paused:
       // (iOS stopped it: a call, or the headphones were pulled out)
-      if wantsToPlay, wished == nil, !isSeeking, was { wantsToPlay = false }
+      if wantsToPlay, wished == nil, !isSeeking, was {
+        wantsToPlay = false
+        fellSilent = Date()
+      }
       if was { keep(now: true) }
       loudness = 0
     default: sayIfItWaits()
@@ -323,16 +352,23 @@ import Wire
     }
     if isPlaying, Date().timeIntervalSince(kept) > Playing.keepsEvery { keep() }
   }
-  @objc private func ended() {
+  // (told on whatever thread the sound was on)
+  @objc nonisolated private func ended() { Task { @MainActor in isOver() } }
+  private func isOver() {
     guard let episode else { return }
     wantsToPlay = false
     isPlaying = false
     sleep = nil
     hooks.heard(episode.number)
+    // (nothing came after it: Play begins it again)
+    if self.episode?.number == episode.number {
+      second = 0
+      seekSound(to: 0)
+    }
     tell()
     hooks.told()
   }
-  @objc private func broke() { stopped() }
+  @objc nonisolated private func broke() { Task { @MainActor in stopped() } }
   private func stopped() {
     guard let episode else { return }
     let number = episode.number
@@ -356,7 +392,12 @@ import Wire
     hooks.told()
   }
   /// A call, or another app that plays.
-  @objc nonisolated private func cut() { Task { @MainActor in wasCut = isPlaying || wantsToPlay } }
+  @objc nonisolated private func cut() {
+    Task { @MainActor in
+      let justNow = fellSilent.map { Date().timeIntervalSince($0) < 3 } ?? false
+      wasCut = isPlaying || wantsToPlay || justNow
+    }
+  }
   /// It is over, and iOS says that going on is right.
   @objc nonisolated private func resumes() {
     Task { @MainActor in
@@ -367,7 +408,7 @@ import Wire
   private func keep(now: Bool = false) {
     guard let episode, second >= 1 || now, sound.currentItem != nil || now else { return }
     kept = Date()
-    hooks.keeps(episode.number, second, duration)
+    tookAt = hooks.keeps(episode.number, second, duration, tookAt)
   }
   /// The app goes out of sight.
   func keepPlace() { if isPlaying { keep(now: true) } }
@@ -420,16 +461,18 @@ import Wire
   }
   private func tell() {
     guard let episode, hasControls else { return }
+    let isPrivate = hooks.isPrivate()
     var info: [String: Any] = [
-      MPMediaItemPropertyTitle: episode.title,
-      MPMediaItemPropertyArtist: "This American Life, episode \(episode.number)",
+      MPMediaItemPropertyTitle: isPrivate ? "Cascade" : episode.title,
+      MPMediaItemPropertyArtist: isPrivate
+        ? "" : "This American Life, episode \(episode.number)",
       MPMediaItemPropertyPlaybackDuration: duration,
       MPNowPlayingInfoPropertyElapsedPlaybackTime: second,
       MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? speed : 0,
       MPNowPlayingInfoPropertyDefaultPlaybackRate: speed,
       MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
     ]
-    if let art { info[MPMediaItemPropertyArtwork] = art }
+    if let art, !isPrivate { info[MPMediaItemPropertyArtwork] = art }
     MPNowPlayingInfoCenter.default().nowPlayingInfo = info
   }
 
@@ -463,31 +506,37 @@ nonisolated final class Meter: @unchecked Sendable {
   deinit { value.deallocate() }
   var level: Double { Double(value.pointee) }
 
+  /// (written outside of any actor: the system calls these on the thread of the sound, and a closure of the main
+  /// actor's ends the app there)
+  private static func calls(_ value: UnsafeMutablePointer<Float>) -> MTAudioProcessingTapCallbacks {
+    MTAudioProcessingTapCallbacks(
+      version: kMTAudioProcessingTapCallbacksVersion_0,
+      clientInfo: UnsafeMutableRawPointer(value),
+      init: { _, info, storage in storage.pointee = info }, finalize: nil, prepare: nil,
+      unprepare: nil,
+      process: { tap, frames, _, buffers, out, flags in
+        guard MTAudioProcessingTapGetSourceAudio(tap, frames, buffers, flags, nil, out) == noErr
+        else { return }
+        let level = MTAudioProcessingTapGetStorage(tap).assumingMemoryBound(to: Float.self)
+        var sum: Float = 0
+        var count = 0
+        for buffer in UnsafeMutableAudioBufferListPointer(buffers) {
+          guard let data = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
+          let all = Int(buffer.mDataByteSize) / MemoryLayout<Float>.size
+          for at in stride(from: 0, to: all, by: 8) { sum += data[at] * data[at] }
+          count += all / 8
+        }
+        let loud = count > 0 ? min(1, (sum / Float(count)).squareRoot() * 5) : 0
+        level.pointee += (loud - level.pointee) * 0.3
+      })
+  }
+
   func listen(to item: AVPlayerItem) {
     let asset = item.asset
     let value = value
     Task { @MainActor in
       guard let track = try? await asset.loadTracks(withMediaType: .audio).first else { return }
-      var calls = MTAudioProcessingTapCallbacks(
-        version: kMTAudioProcessingTapCallbacksVersion_0,
-        clientInfo: UnsafeMutableRawPointer(value),
-        init: { _, info, storage in storage.pointee = info }, finalize: nil, prepare: nil,
-        unprepare: nil,
-        process: { tap, frames, _, buffers, out, flags in
-          guard MTAudioProcessingTapGetSourceAudio(tap, frames, buffers, flags, nil, out) == noErr
-          else { return }
-          let level = MTAudioProcessingTapGetStorage(tap).assumingMemoryBound(to: Float.self)
-          var sum: Float = 0
-          var count = 0
-          for buffer in UnsafeMutableAudioBufferListPointer(buffers) {
-            guard let data = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
-            let all = Int(buffer.mDataByteSize) / MemoryLayout<Float>.size
-            for at in stride(from: 0, to: all, by: 8) { sum += data[at] * data[at] }
-            count += all / 8
-          }
-          let loud = count > 0 ? min(1, (sum / Float(count)).squareRoot() * 5) : 0
-          level.pointee += (loud - level.pointee) * 0.3
-        })
+      var calls = Self.calls(value)
       var tap: MTAudioProcessingTap?
       guard
         MTAudioProcessingTapCreate(
