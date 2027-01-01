@@ -322,8 +322,8 @@ nonisolated struct OpeningFilm: Sendable {
       from = s
       let e = eio(lp)
       b.x = mix(s.0.x, land.x, e)
-      // (it falls with the water until then: that is caught within 60 ms, and not from one frame to the next)
-      let caught = fell * 25 * (1 - exp(-(ms - 1990) / 25)) * (1 - e)
+      // (it falls with the water until then: that is caught within 80 ms, and not from one frame to the next)
+      let caught = fell * 32 * (1 - exp(-(ms - (was?.ms ?? 1990)) / 32)) * (1 - e)
       b.y = mix(s.0.y, land.y, e) + sin(.pi * lp) * h * 0.16 + caught
       b.size = mix(s.0.z, land.z, e)
       b.angle = mix(s.1, 0, e) + sin(lp * .pi * 2) * 0.5
