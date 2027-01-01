@@ -23,6 +23,10 @@ final class MemoryVault: Vault {
   let room = Mutexed<Int64>(.max)
   var name: String
   private(set) var store: Store
+  /// Before it is opened: its file can not be emptied.
+  var clearsFail = false {
+    didSet { store = Self.make(folder, vault, world, name, clock, room, clearsFail) }
+  }
 
   init(_ world: World, _ name: String = "iPhone ab1") {
     self.world = world
@@ -35,7 +39,7 @@ final class MemoryVault: Vault {
 
   private static func make(
     _ folder: URL, _ vault: MemoryVault, _ world: World, _ name: String, _ clock: Mutexed<Date>,
-    _ room: Mutexed<Int64>
+    _ room: Mutexed<Int64>, _ clearsFail: Bool = false
   ) -> Store {
     var parts = Store.Parts(
       folder: folder, vault: vault, transport: world, carrier: PlainCarrier(world), device: name)
@@ -48,6 +52,7 @@ final class MemoryVault: Vault {
     parts.pace.live.longest = .milliseconds(80)
     parts.now = { clock.get() }
     parts.room = { room.get() }
+    if clearsFail { parts.clears = { _ in throw CocoaError(.fileWriteOutOfSpace) } }
     return Store(parts)
   }
   func connected() async throws -> Phone {
@@ -60,7 +65,7 @@ final class MemoryVault: Vault {
   func restarts() async {
     await store.settled()
     await store.stops()
-    store = Self.make(folder, vault, world, name, clock, room)
+    store = Self.make(folder, vault, world, name, clock, room, clearsFail)
     await store.open()
   }
   func passes(_ seconds: Double) { clock.set(clock.get().addingTimeInterval(seconds)) }

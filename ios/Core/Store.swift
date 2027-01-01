@@ -20,6 +20,8 @@ public final class Store {
     public var now: @Sendable () -> Date = { Date() }
     /// How much room is left, in bytes. Nil: as the system says.
     public var room: (@Sendable () -> Int64)?
+    /// For a test: how the file is emptied.
+    var clears: (@Sendable (Shelf) async throws -> Void)?
 
     public init(
       folder: URL, vault: any Vault, transport: any Transport, carrier: any Carrier, device: String
@@ -158,7 +160,7 @@ public final class Store {
 
   public init(_ parts: Parts) {
     self.parts = parts
-    try? FileManager.default.createDirectory(at: parts.folder, withIntermediateDirectories: true)
+    Cellar.make(parts.folder)
     tape = Tape(parts.transport)
     cellar = Cellar(parts.folder)
     pictures = Pictures(cellar, parts.pace)
@@ -686,8 +688,8 @@ public final class Store {
   private func takeAll(_ mine: Int) async throws(Trouble) {
     guard let connection, let shelf else { return }
     let asked = await shelf.asks()
-    var after = memory.anew ? 0 : seq
-    var isAnew = memory.anew || after == 0 && !library.stories.isEmpty && library.isFilled
+    var after = seq
+    var isAnew = after == 0 && !library.stories.isEmpty && library.isFilled
     // (the file was damaged: what it had is here, but not up to where)
     if after == 0, !library.stories.isEmpty, !library.isFilled { isAnew = true }
     var new = Library()
@@ -733,7 +735,6 @@ public final class Store {
           sources: page.sources, settings: page.settings)
         if isLast {
           library = library.carried(into: new)
-          remember { $0.anew = false }
         }
       } else {
         show(page)
@@ -922,9 +923,19 @@ public final class Store {
 
   // MARK: Connecting, and leaving
 
-  /// The account is good: it is kept, and everything begins. `isOther`: the address is another than before.
-  func use(_ new: Account, _ found: About) async {
-    let isOther = account.map { $0.address != new.address } ?? false
+  /// Whether what is here comes from another Cascade than this. What is not known to be the same is another.
+  func isAnother(_ new: Memory.Home) -> Bool {
+    guard !library.stories.isEmpty || !library.episodes.isEmpty || waiting > 0 || !notTaken.isEmpty
+    else { return false }
+    let known =
+      memory.home ?? account.map { Memory.Home(address: $0.address.name, supabase: nil) }
+    guard let known else { return true }
+    if let was = known.supabase, let now = new.supabase { return was != now }
+    return known.address != new.address
+  }
+
+  /// The account is good: it is kept, and everything begins.
+  func use(_ new: Account, _ found: About, _ home: Memory.Home) async {
     await pause()
     life += 1
     pulling = nil
@@ -933,7 +944,9 @@ public final class Store {
     account = new
     about = found
     (reach, wasSignedOut, failures) = (Reach(), false, 0)
-    if isOther { remember { $0.anew = true } }
+    remember {
+      $0.home = .init(address: home.address, supabase: home.supabase ?? $0.home?.supabase)
+    }
     if stage != .ready { stage = library.isFilled ? .ready : .filling(0, of: 0) }
     await begin()
     await outbox?.signedIn()
@@ -943,7 +956,8 @@ public final class Store {
   func know(_ found: About) { about = found }
 
   /// Nothing of the owner's stays on this iPhone.
-  func forget() async {
+  /// False: it could not be taken off, and is never sent to another server all the same.
+  @discardableResult func forget() async -> Bool {
     await pause()
     life += 1
     pulling = nil
@@ -955,17 +969,39 @@ public final class Store {
     account = nil
     token.value = nil
     await pictures.use(nil)
-    try? await shelf?.clear()
+    let isEmpty = await empties()
     await episodes.clear()
     await cellar.clear()
+    let home = memory.home
     memory = Memory()
-    try? FileManager.default.removeItem(at: memoryFile)
+    if isEmpty {
+      try? FileManager.default.removeItem(at: memoryFile)
+    } else {
+      remember { $0.home = home }
+    }
     library = Library()
     (seq, unsent, notTaken, held, waiting, sent, sentAt) = (0, [], [], [], 0, 0, nil)
     (titles, counts, about, total) = (nil, nil, nil, nil)
     (reach, wasSignedOut, failures, hasCaughtUp) = (Reach(), false, 0, false)
     keeping = .fine
     stage = .unconnected
+    return isEmpty
+  }
+  /// A full iPhone cannot write that its file is empty. Then the file goes, which takes no room.
+  private func empties() async -> Bool {
+    guard let old = shelf else { return true }
+    do {
+      if let clears = parts.clears { try await clears(old) } else { try await old.clear() }
+      return true
+    } catch {
+      shelf = nil
+      do { try FileManager.default.removeItem(at: file) } catch CocoaError.fileNoSuchFile {} catch {
+        shelf = old
+        return false
+      }
+      shelf = try? Shelf.open(at: file)
+      return true
+    }
   }
 
   /// Signed out of the web app's point of view it is the same sign-in: what sends reads the connection each time.

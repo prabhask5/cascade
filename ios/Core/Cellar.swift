@@ -119,8 +119,13 @@ struct Memory: Codable, Sendable {
   var counts: Counts?
   /// How many lines a list of the server's had, to keep its room.
   var lengths: [String: Int] = [:]
-  /// Another address was given: what its server has takes the place of what is here.
-  var anew = false
+  /// Whose it is, what is kept here. It outlives a sign-in that the keychain lost.
+  var home: Home?
+  struct Home: Codable, Equatable, Sendable {
+    var address: String
+    /// The same Supabase at another address is the same Cascade.
+    var supabase: String?
+  }
 
   init() {}
   // (each by itself: what one version did not write another does not stumble over)
@@ -132,7 +137,7 @@ struct Memory: Codable, Sendable {
     titlesAt = try? all.decode(Date.self, forKey: .titlesAt)
     counts = try? all.decode(Counts.self, forKey: .counts)
     lengths = (try? all.decode([String: Int].self, forKey: .lengths)) ?? [:]
-    anew = (try? all.decode(Bool.self, forKey: .anew)) ?? false
+    home = try? all.decode(Home.self, forKey: .home)
   }
 
   static func kept(at file: URL) -> Memory {

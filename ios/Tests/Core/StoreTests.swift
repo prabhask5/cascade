@@ -500,6 +500,58 @@ import Wire
     #expect(await eventually { world.item("w-emu")?["state"] == "finished" })
   }
 
+  /// An iPhone that was restored from a backup: its file is there, and the keychain has no sign-in.
+  @Test func whatWasNotSentNeverGoesToAnotherCascade() async throws {
+    let world = World.invented()
+    let phone = try await Phone(world).connected()
+    await phone.store.brought()
+    world.mood { _, path in path == "notes" ? .notAnswering : nil }
+    phone.store.done("w-emu")
+    await phone.restarts()
+    #expect(phone.store.waiting == 1)
+    Account.forget(in: phone.vault)
+    await phone.restarts()
+    #expect(phone.store.stage == .unconnected)
+    world.well()
+    let sent = world.asked.count { $0 == "POST notes" }
+    await #expect(throws: Store.NotConnected.another(waiting: 1)) {
+      try await phone.store.connect("other.example.com", token: World.token)
+    }
+    #expect(Account.kept(in: phone.vault) == nil && phone.store.account == nil)
+    #expect(phone.store.waiting == 1)
+    try await phone.store.connect("other.example.com", token: World.token, leaving: true)
+    #expect(await eventually { phone.store.stage == .ready })
+    #expect(phone.store.library.stories["w-emu"]?.state == .table)
+    await phone.restarts()
+    #expect(phone.store.waiting == 0)
+    #expect(world.asked.count { $0 == "POST notes" } == sent)
+  }
+  @Test func whatWasNotSentGoesToItsOwnCascadeAfterALostSignIn() async throws {
+    let world = World.invented()
+    let phone = try await Phone(world).connected()
+    world.mood { _, path in path == "notes" ? .notAnswering : nil }
+    phone.store.done("w-emu")
+    await phone.restarts()
+    Account.forget(in: phone.vault)
+    await phone.restarts()
+    world.well()
+    try await phone.store.connect(World.address, token: World.token)
+    #expect(await eventually { world.item("w-emu")?["state"] == "finished" })
+  }
+  /// A full iPhone: its file cannot be written anew, and nothing of it may come back.
+  @Test func aFileThatCannotBeEmptiedIsTakenAway() async throws {
+    let world = World.invented()
+    let phone = Phone(world)
+    phone.clearsFail = true
+    _ = try await phone.connected()
+    world.mood { _, path in path == "notes" ? .notAnswering : nil }
+    phone.store.done("w-emu")
+    await phone.store.settled()
+    #expect(await phone.store.forgetHere())
+    await phone.restarts()
+    #expect(phone.store.waiting == 0 && phone.store.library.stories.isEmpty)
+  }
+
   @Test func wrongAddresses() async throws {
     let world = World.invented()
     let store = Phone(world).store

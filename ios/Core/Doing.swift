@@ -289,6 +289,8 @@ extension Store {
     case notAToken
     /// "Your server does not know this token."
     case unknownToken
+    /// What is on this iPhone comes from another Cascade, and so many changes were not sent to that one.
+    case another(waiting: Int)
     case trouble(Trouble)
   }
   /// Whether a Cascade is there: asked before there is a token, and without one.
@@ -308,17 +310,27 @@ extension Store {
     }
     do throws(Trouble) { return try await Server(bare).about() } catch { throw .trouble(error) }
   }
-  public func connect(_ typed: String, token: String) async throws(NotConnected) {
+  /// `leaving`: what another Cascade did not get yet may be lost.
+  public func connect(_ typed: String, token: String, leaving: Bool = false)
+    async throws(NotConnected)
+  {
     guard let token = Account.token(typed: token, begins: "cr_") else { throw .notAToken }
     let (address, about) = try await find(typed)
     let new = Account(address: address, token: token)
+    let server = Server(Connection(address: address, token: token, transport: tape))
     do throws(Trouble) {
-      _ = try await Connection(address: address, token: token, transport: tape)
-        .read("settings", as: JSON.self)
+      _ = try await server.connection.read("settings", as: JSON.self)
     } catch {
       throw error == .signedOut ? .unknownToken : .trouble(error)
     }
-    await use(new, about)
+    let home = Memory.Home(
+      address: address.name, supabase: (try? await server.place())?.supabaseURL)
+    // (before anything of this iPhone's can be sent there)
+    if isAnother(home) {
+      if waiting > 0, !leaving { throw .another(waiting: waiting) }
+      guard await forget() else { throw .trouble(.notKept) }
+    }
+    await use(new, about, home)
   }
   /// What the server says of itself now: how long its passcode is, whether it is new enough.
   public func lookAtServer() async throws(NotConnected) -> About {
@@ -331,14 +343,17 @@ extension Store {
   /// Stops this iPhone's own token, with the web app's passcode, and takes everything off it. Where the server did not
   /// say that it is done nothing is forgotten: a token that was not stopped goes on working for whoever finds it.
   public func disconnect(passcode: String) async throws(NotProven) {
-    guard let server else { return await forget() }
+    guard let server else {
+      guard await forget() else { throw .trouble(.notKept) }
+      return
+    }
     do throws(NotProven) {
       try await server.signOut(passcode: passcode)
     } catch {
       guard error == .trouble(.signedOut) else { throw error }
     }
-    await forget()
+    guard await forget() else { throw .trouble(.notKept) }
   }
   /// Only here: with no signal, or without the passcode. The token goes on working until it is stopped.
-  public func forgetHere() async { await forget() }
+  @discardableResult public func forgetHere() async -> Bool { await forget() }
 }
