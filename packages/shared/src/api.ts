@@ -220,6 +220,12 @@ export const changePasscodeRequestSchema = z.object({
   passcode: newPasscode,
   confirm: passcode,
 });
+/** As the document says it: which of the two says the passcode there is. */
+const describedChange = changePasscodeRequestSchema.extend({
+  current: changePasscodeRequestSchema.shape.current
+    .optional()
+    .describe("Needed with a session. With an API token the `proof` says it"),
+});
 /** The same with an API token: the passcode there is comes as the proof. */
 export const newPasscodeRequestSchema = changePasscodeRequestSchema.omit({ current: true });
 
@@ -640,6 +646,8 @@ export interface Route {
   auth: "open" | "setup" | "browser" | "session" | "cookie" | "owner";
   query?: z.ZodType;
   request?: z.ZodType;
+  /** What the document says is asked for, where that is not just what the server looks at. */
+  described?: z.ZodType;
   response?: z.ZodType;
   status?: number;
   /** For an answer that is not JSON. */
@@ -779,6 +787,7 @@ export const ROUTES: readonly Route[] = [
     auth: "session",
     proof: true,
     request: changePasscodeRequestSchema,
+    described: describedChange,
     response: ok,
   },
   {
@@ -1204,7 +1213,7 @@ export function openApiDocument(version: string): Record<string, unknown> {
     const content = route.type
       ? { [route.type]: { schema: { type: "string", format: "binary" } } }
       : route.response && json(route.response);
-    const takes = [route.request, route.proof && proofSchema]
+    const takes = [route.described ?? route.request, route.proof && proofSchema]
       .filter((schema) => schema instanceof z.ZodType)
       .map((schema) => z.toJSONSchema(schema, { io: "input" }));
     const sent = takes.length
@@ -1220,6 +1229,10 @@ export function openApiDocument(version: string): Record<string, unknown> {
       ...(route.auth === "owner" ? { security: [{ bearer: [] }] } : {}),
       ...(route.auth === "session"
         ? { security: [{ session: [] }, ...(route.proof ? [{ bearer: [] }] : [])] }
+        : {}),
+      // (Open to anybody until there is a passcode.)
+      ...(route.auth === "setup" && route.proof
+        ? { security: [{ session: [] }, { bearer: [] }, {}] }
         : {}),
       ...(route.auth === "browser" ? { security: [{ cookie: [] }] } : {}),
       ...(route.auth === "cookie" ? { security: [{ bearer: [] }, { cookie: [] }] } : {}),
