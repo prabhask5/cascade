@@ -80,6 +80,8 @@ struct Root: View {
     .animation(Move.house(300), value: desk.island.word == nil)
     .preferredColorScheme(look)
     .onChange(of: system, initial: true) { if look == nil { desk.systemIsDark = system == .dark } }
+    // (what stands outside the app, in widgets and in Spotlight, goes at once when it is locked)
+    .onChange(of: desk.lock.isOn) { desk.tellWidgets() }
     .onChange(of: phase, initial: true) { _, now in moved(now) }
     .fullScreenCover(item: $desk.choosing) { what in
       switch what {

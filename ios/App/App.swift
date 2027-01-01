@@ -1,6 +1,7 @@
 import AVFoundation
 import BackgroundTasks
 import Core
+import CoreSpotlight
 import Network
 import Standards
 import SwiftUI
@@ -39,6 +40,12 @@ private struct LiveApp: View {
   var body: some View {
     Root(desk: live.desk, album: live.album, models: live.models, opening: live.takeOpening())
       .onOpenURL { live.open($0) }
+      .onContinueUserActivity(CSSearchableItemActionType) { found in
+        guard let id = found.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+          let url = URL(string: "cascade://story")?.appending(path: id)
+        else { return }
+        live.open(url)
+      }
       .task { await live.start() }
   }
 }
@@ -215,6 +222,7 @@ private struct LiveApp: View {
   /// What the widgets show is written where they can read it.
   func tellWidgets() {
     Outside.write(store, desk.player, isLocked: desk.lock.isOn, album)
+    Outside.index(store.library, isLocked: desk.lock.isOn, album)
   }
 }
 

@@ -1,6 +1,7 @@
 import ActivityKit
 import AppIntents
 import Core
+import CoreSpotlight
 import Standards
 import SwiftUI
 import UIKit
@@ -47,6 +48,42 @@ import WidgetKit
       WidgetCenter.shared.reloadAllTimelines()
     }
     tell(player, isLocked: isLocked)
+  }
+  // MARK: Spotlight
+
+  private static var found: [String: Int] = [:]
+  private static var hasCleared = false
+  /// Titles of what is on the phone, and the few words under them; never a text. Nothing of it while the lock is on.
+  static func index(_ library: Library, isLocked: Bool, _ album: Album) {
+    guard CSSearchableIndex.isIndexingAvailable() else { return }
+    let index = CSSearchableIndex.default()
+    if !hasCleared {
+      // (what another day left: which that was is not kept)
+      hasCleared = true
+      index.deleteAllSearchableItems()
+    }
+    var new: [String: Int] = [:]
+    var items: [CSSearchableItem] = []
+    if !isLocked {
+      for story in library.stories.values
+      where library.texts.contains(story.id) && story.state != .removed {
+        let mark = [story.title, story.blurb, story.label].hashValue
+        new[story.id] = mark
+        guard found[story.id] != mark else { continue }
+        let about = CSSearchableItemAttributeSet(contentType: .text)
+        about.title = story.title
+        about.contentDescription = [story.label, story.blurb].filter { !$0.isEmpty }
+          .joined(separator: ". ")
+        about.thumbnailData = small(album.now(.card(story.art), side: 200))
+        items.append(
+          CSSearchableItem(
+            uniqueIdentifier: story.id, domainIdentifier: "stories", attributeSet: about))
+      }
+    }
+    let gone = found.keys.filter { new[$0] == nil }
+    found = new
+    if !gone.isEmpty { index.deleteSearchableItems(withIdentifiers: Array(gone)) }
+    if !items.isEmpty { index.indexSearchableItems(items) }
   }
   private static func small(_ image: UIImage?) -> Data? {
     guard let image else { return nil }
