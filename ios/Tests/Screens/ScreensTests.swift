@@ -47,6 +47,12 @@ final class ScreensTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["said"].waitForExistence(timeout: 4))
   }
 
+  @MainActor func testAStorysTextIsThere() {
+    let app = open("story")
+    XCTAssertTrue(app.staticTexts["story-title"].waitForExistence(timeout: 20))
+    XCTAssertTrue(app.staticTexts["Its colour"].waitForExistence(timeout: 10))
+  }
+
   @MainActor func testTheThreeTabsSearchAndSettings() {
     let app = open("browse")
     XCTAssertTrue(app.buttons["tab-listen"].waitForExistence(timeout: 20))

@@ -82,6 +82,8 @@ private struct Glassy: ViewModifier {
   }
 }
 nonisolated extension Tone {
+  /// Behind every sea that fills the screen.
+  static let sky = pair(0xE4EAFB, 0x202140)
   /// The sign of the page one is at: by night the lilac of the drop under it would swallow it.
   static let here = pair(0x3B3670, 0xFFFFFF)
   /// Thick enough that no letter is read through it.

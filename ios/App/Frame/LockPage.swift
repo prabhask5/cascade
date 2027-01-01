@@ -57,6 +57,8 @@ struct LockPage: View {
       }
       .ignoresSafeArea()
     }
+    // (the sea is a layer of its own that comes a moment later: nothing is ever seen where it is not yet)
+    .background { Tone.sky.padding(-120).ignoresSafeArea() }
     .opacity(goes ? 0 : 1).scaleEffect(goes ? 1.06 : 1)
     .accessibilityElement(children: .contain).accessibilityLabel("Locked")
     .task(id: lock.rests) { await count() }
@@ -183,7 +185,10 @@ struct LockPage: View {
 
 /// Among the open apps, and in every picture the system takes: a boat, and nothing that was read.
 struct Cover: View {
-  var body: some View { SeaView(.lock).ignoresSafeArea().accessibilityLabel("Cascade") }
+  var body: some View {
+    SeaView(.lock).ignoresSafeArea().background { Tone.sky.ignoresSafeArea() }
+      .accessibilityLabel("Cascade")
+  }
 }
 
 /// A passcode for this phone is chosen: twice. Or the one there is asked for first.
