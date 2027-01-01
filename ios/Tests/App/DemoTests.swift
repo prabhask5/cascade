@@ -71,6 +71,31 @@ import Testing
     var isThere: Bool { true }
     func knows(_ why: String) async -> Bool { false }
   }
+  @Test func aKeychainThatGivesNoAnswerKeepsItShut() async {
+    final class Answers { var gone = true }
+    let (pocket, keychain) = (Pocket(), Answers())
+    let other = Lock(in: pocket, rounds: 1000, biometry: Never())
+    #expect(await other.choose("246810"))
+    let data = pocket.data(for: "lock")
+    _ = pocket.set(nil, for: "lock")
+    let lock = Lock(
+      in: pocket, rounds: 1000, biometry: Never(), isOutOfReach: { keychain.gone })
+    #expect(lock.isLocked && lock.isOn)
+    #expect(await lock.enter("111111") == .wrong)
+    #expect(lock.isLocked)
+    // It answers again, and there is a lock.
+    _ = pocket.set(data, for: "lock")
+    keychain.gone = false
+    #expect(await lock.enter("111111") == .wrong)
+    #expect(await lock.enter("246810") == .right)
+    // Or there is none: then nothing stays shut.
+    _ = pocket.set(nil, for: "lock")
+    keychain.gone = true
+    let none = Lock(in: pocket, rounds: 1000, biometry: Never(), isOutOfReach: { keychain.gone })
+    keychain.gone = false
+    none.reread()
+    #expect(!none.isLocked && !none.isOn)
+  }
   @Test func itIsOffUntilItIsSwitchedOnAndHoldsAfterFiveWrongOnes() async {
     let lock = Lock(in: Pocket(), rounds: 1000, biometry: Never())
     #expect(!lock.isOn && !lock.isLocked)

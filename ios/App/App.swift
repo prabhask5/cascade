@@ -81,7 +81,10 @@ private struct LiveApp: View {
     let player = Player()
     player.device = device
     album = Album(store.pictures)
-    desk = Desk(store: store, lock: Lock(in: Standards.shared), player: player)
+    desk = Desk(
+      store: store,
+      lock: Lock(in: Standards.shared, isOutOfReach: { Keychain.isOutOfReach("lock") }),
+      player: player)
     Self.join(desk, album)
     desk.tellWidgets = { [weak self] in self?.tellWidgets() }
   }

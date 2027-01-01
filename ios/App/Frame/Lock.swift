@@ -50,27 +50,42 @@ import Wire
   /// A passcode is being looked at: a moment, for it is slow on purpose.
   private(set) var isLooking = false
   private var kept: Kept?
+  /// The keychain gave no answer: whether there is a lock is not known, and until it is, the app stays shut.
+  private(set) var isUnread = false
 
   @ObservationIgnored private let vault: any Vault
   @ObservationIgnored private let key: String
   @ObservationIgnored private let rounds: Int
   @ObservationIgnored private let biometry: any Biometry
+  @ObservationIgnored private let isOutOfReach: @MainActor () -> Bool
   @ObservationIgnored private var left: ContinuousClock.Instant?
 
   init(
     in vault: any Vault, key: String = "lock", rounds: Int = 210_000,
-    biometry: any Biometry = FaceID()
+    biometry: any Biometry = FaceID(), isOutOfReach: @escaping @MainActor () -> Bool = { false }
   ) {
     self.vault = vault
     self.key = key
     self.rounds = rounds
     self.biometry = biometry
-    let found = vault.data(for: key).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }
+    self.isOutOfReach = isOutOfReach
+    let data = vault.data(for: key)
+    let found = data.flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }
     kept = found
-    isLocked = found != nil
+    let isUnread = found == nil && (data != nil || isOutOfReach())
+    self.isUnread = isUnread
+    isLocked = found != nil || isUnread
+  }
+  /// Asks the keychain once more. Where it says that there is no lock, the app opens.
+  func reread() {
+    guard isUnread else { return }
+    let data = vault.data(for: key)
+    kept = data.flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }
+    isUnread = kept == nil && (data != nil || isOutOfReach())
+    if kept == nil, !isUnread { opened() }
   }
 
-  var isOn: Bool { kept != nil }
+  var isOn: Bool { kept != nil || isUnread }
   var usesFace: Bool { kept?.face ?? false }
   var after: After { kept?.after ?? .fiveMinutes }
   /// How many squares.
@@ -159,6 +174,8 @@ import Wire
 
   /// Whether it is the right one. It does not open by itself: the picture has its ending first.
   func enter(_ code: String) async -> Answer {
+    reread()
+    guard !isUnread else { return .wrong }
     guard let now = kept else { return .right }
     guard rests == nil, !isLooking else { return .rests }
     isLooking = true
@@ -223,6 +240,18 @@ import Wire
     if left < 60 { return left == 1 ? "a second" : "\(left) seconds" }
     let minutes = Int((Double(left) / 60).rounded(.up))
     return minutes >= 60 ? "an hour" : minutes == 1 ? "a minute" : "\(minutes) minutes"
+  }
+}
+
+/// Whether the keychain has no answer at all, which is something else than "there is none".
+enum Keychain {
+  static func isOutOfReach(_ key: String) -> Bool {
+    let asked: [CFString: Any] = [
+      kSecClass: kSecClassGenericPassword, kSecAttrService: "standards.shared",
+      kSecAttrAccount: key, kSecMatchLimit: kSecMatchLimitOne,
+    ]
+    let said = SecItemCopyMatching(asked as CFDictionary, nil)
+    return said != errSecSuccess && said != errSecItemNotFound
   }
 }
 

@@ -52,6 +52,7 @@ struct LockPage: View {
     .task(id: lock.rests) { await count() }
     .task { await begin() }
     .onChange(of: phase) { _, now in
+      if now == .active { lock.reread() }
       if now == .active, !keysAreUp, lock.face == .no { Task { await begin() } }
     }
     .onChange(of: lock.face) { _, now in
@@ -82,6 +83,7 @@ struct LockPage: View {
   }
 
   private func begin() async {
+    lock.reread()
     guard lock.usesFace, lock.hasFace else { return keys() }
     guard phase == .active else { return }
     await look()
@@ -115,7 +117,9 @@ struct LockPage: View {
       checks = false
       switch answer {
       case .right: right()
-      case .wrong: wrong("Not that one.")
+      case .wrong:
+        wrong(
+          lock.isUnread ? "This phone gives no answer. Try again in a moment." : "Not that one.")
       case .rests: wrong("")
       }
     }

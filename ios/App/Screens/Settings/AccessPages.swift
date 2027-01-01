@@ -296,7 +296,8 @@ struct DevicesPage: View {
         code in
         try await store.disconnect(passcode: code)
       }
-      if done { desk.left() }
+      // (also where its file could not be emptied: that was said, and nothing is shown of it)
+      if done || store.account == nil { desk.left() }
     }
   }
   /// The server cannot be told: its token is only forgotten here.
@@ -308,8 +309,11 @@ struct DevicesPage: View {
         : "There is no signal, so its token is not stopped. Stop it later in the web app, under API tokens.",
       verb: "Disconnect"
     ) {
-      await store.forgetHere()
+      let isEmpty = await store.forgetHere()
       desk.left()
+      if !isEmpty {
+        desk.say("This phone could not be emptied.", "Take Cascade off it to be sure.")
+      }
     }
   }
 }

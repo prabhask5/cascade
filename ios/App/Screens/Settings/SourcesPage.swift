@@ -407,7 +407,9 @@ struct FilesPage: View {
       allowedContentTypes: chooses == .feeds
         ? [.xml, .plainText, .init(filenameExtension: "opml") ?? .xml] : [.json]
     ) { result in if case .success(let url) = result { bring(url) } }
-    .sheet(item: $file) { ShareSheet(url: $0.url).presentationDetents([.medium, .large]) }
+    .sheet(item: $file, onDismiss: clear) {
+      ShareSheet(url: $0.url).presentationDetents([.medium, .large])
+    }
   }
   private func choose(_ what: What) {
     chooses = what
@@ -422,6 +424,14 @@ struct FilesPage: View {
         .appending(path: what == .feeds ? "cascade-feeds.opml" : "cascade-\(day).json")
       try data.write(to: url, options: .atomic)
       file = ShownFile(url: url)
+    }
+  }
+  /// What was taken out lies nowhere on this phone any more.
+  private func clear() {
+    let folder = FileManager.default.temporaryDirectory
+    let all = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+    for name in all where name.hasPrefix("cascade-") {
+      try? FileManager.default.removeItem(at: folder.appending(path: name))
     }
   }
   private func bring(_ url: URL) {

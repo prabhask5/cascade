@@ -239,6 +239,8 @@ private struct ProofSheet: View {
       case .oldServer: wrong("Your Cascade has to be updated for this.")
       case .unanswered: wrong("No answer came. Look at the list: it may have been done.")
       case .trouble(.signedOut): proof.done(false)
+      case .trouble(.notKept):
+        wrong("Signed out, but this phone could not be emptied. Take Cascade off it.")
       case .trouble(.refused(let no)) where !no.message.isEmpty: wrong(no.message)
       case .trouble: wrong(proof.failed)
       }

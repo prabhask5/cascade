@@ -152,24 +152,25 @@ struct ConnectScreen: View {
       return false
     }
   }
-  private func connect() {
+  private func connect(leaving: Bool = false) {
     guard !tries else { return }
     guard !address.isEmpty else {
       tokenWrong = "First, where your Cascade is."
       return
     }
+    guard !token.isEmpty else { return look() }
     let given = token
+    tries = true
     Task {
+      defer { tries = false }
       if found == nil {
         while looks { try? await Task.sleep(for: .milliseconds(50)) }
         if found == nil {
           guard await find(address) else { return }
         }
       }
-      tries = true
-      defer { tries = false }
       do throws(Store.NotConnected) {
-        try await desk.store.connect(address, token: given)
+        try await desk.store.connect(address, token: given, leaving: leaving)
         writes = nil
         Haptics.shared.play(.success)
         Sounds.shared.play(.threeBars)
@@ -182,9 +183,23 @@ struct ConnectScreen: View {
         Sounds.shared.play(.lowBars)
         switch error {
         case .address, .server: addressWrong = Self.why(error)
+        case .another(let waiting): change(waiting)
         default: tokenWrong = Self.why(error)
         }
       }
+    }
+  }
+  private func change(_ waiting: Int) {
+    writes = nil
+    let what =
+      waiting == 1 ? "One thing was" : "\(Words.count(waiting)) things were"
+    desk.ask(
+      "Change to this Cascade?",
+      "It is another one. \(what) not sent to the one before, and would be lost.",
+      verb: "Change to it"
+    ) {
+      desk.question = nil
+      connect(leaving: true)
     }
   }
   static func why(_ error: Store.NotConnected) -> String {
@@ -197,6 +212,8 @@ struct ConnectScreen: View {
     case .server(.notSetUp): "Nobody has set this Cascade up yet."
     case .server(.trouble(.noSignal)), .trouble(.noSignal): "There is no signal."
     case .server(.trouble), .trouble: "Your server can’t be reached."
+    case .trouble(.notKept): "This phone could not put away what is on it. Make some room first."
+    case .another: "This is another Cascade."
     case .notAToken, .unknownToken: "Your server does not know this token."
     }
   }

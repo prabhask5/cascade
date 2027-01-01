@@ -10,7 +10,6 @@ struct Root: View {
   let models: Models
   /// The film plays over it.
   @State var opening: Bool
-  @State private var isCovered = false
   @State private var top: CGFloat = 59
   @Environment(\.scenePhase) private var phase
   @Environment(\.colorScheme) private var system
@@ -40,7 +39,7 @@ struct Root: View {
       } else if desk.before == .connect {
         ConnectScreen(desk: desk, isAgain: desk.store.account != nil).transition(.opacity)
       } else {
-        pages
+        pages.accessibilityHidden(desk.lock.isLocked)
         if desk.before == .filling {
           FirstTime(desk: desk) { desk.before = nil }.zIndex(2)
         }
@@ -57,7 +56,8 @@ struct Root: View {
         LockPage(lock: desk.lock) { withAnimation(Move.house(560)) { desk.lock.opened() } }.zIndex(
           6)
       }
-      IslandView(island: desk.island, top: top).zIndex(7)
+      // (what it says is the owner's: it waits until the lock is open)
+      if !desk.lock.isLocked { IslandView(island: desk.island, top: top).zIndex(7) }
       if opening {
         OpeningView(
           land: desk.lock.isLocked
@@ -66,7 +66,6 @@ struct Root: View {
         ) { opening = false }
         .zIndex(8)
       }
-      if isCovered { Cover().zIndex(9) }
     }
     .onGeometryChange(for: CGFloat.self) {
       $0.safeAreaInsets.top
@@ -76,12 +75,13 @@ struct Root: View {
     .environment(\.pictures, album)
     .environment(\.isSpokenOver, desk.island.word != nil)
     // (a message takes the place of the clock, as the island's own do)
-    .statusBarHidden(desk.island.word != nil && top >= 55)
+    .statusBarHidden(desk.island.word != nil && top >= 55 && !desk.lock.isLocked)
     .animation(Move.house(300), value: desk.island.word == nil)
     .preferredColorScheme(look)
     .onChange(of: system, initial: true) { if look == nil { desk.systemIsDark = system == .dark } }
     // (what stands outside the app, in widgets and in Spotlight, goes at once when it is locked)
     .onChange(of: desk.lock.isOn) { desk.tellWidgets() }
+    .onChange(of: desk.lock.isLocked) { _, locked in if locked { Veil.shutsAll(desk) } }
     .onChange(of: phase, initial: true) { _, now in moved(now) }
     .fullScreenCover(item: $desk.choosing) { what in
       switch what {
@@ -215,7 +215,7 @@ struct Root: View {
   private func moved(_ now: ScenePhase) {
     switch now {
     case .active:
-      isCovered = false
+      Veil.shared.covers(false)
       desk.lock.comesBack()
       desk.store.sight(true)
       Task {
@@ -224,7 +224,7 @@ struct Root: View {
       }
     case .inactive:
       // (Face ID takes the front, too: then nothing is covered)
-      isCovered = desk.lock.isOn && desk.lock.face == .no
+      Veil.shared.covers(desk.lock.isOn && desk.lock.face == .no)
     case .background:
       desk.lock.goesAway()
       desk.player.keepPlace()
@@ -297,6 +297,39 @@ private struct DayNightWave: View {
 /// As wide as its page and as high as anything: what hangs over at a side is not seen in the next page.
 private nonisolated struct Column: Shape {
   func path(in box: CGRect) -> Path { Path(box.insetBy(dx: 0, dy: -400)) }
+}
+
+/// What the app switcher shows while the lock is on: in a window of its own, over every sheet.
+@MainActor final class Veil {
+  static let shared = Veil()
+  private var window: UIWindow?
+  func covers(_ on: Bool) {
+    guard on else {
+      window?.isHidden = true
+      window = nil
+      return
+    }
+    guard window == nil,
+      let scene = UIApplication.shared.connectedScenes.first(where: { $0 is UIWindowScene })
+        as? UIWindowScene
+    else { return }
+    let new = UIWindow(windowScene: scene)
+    new.windowLevel = .alert + 1
+    new.rootViewController = UIHostingController(rootView: Cover())
+    new.isHidden = false
+    window = new
+  }
+  /// It locks: no key of a keyboard reaches a page any more, and nothing lies over the lock.
+  static func shutsAll(_ desk: Desk) {
+    desk.choosing = nil
+    desk.changing = false
+    for scene in UIApplication.shared.connectedScenes {
+      for window in (scene as? UIWindowScene)?.windows ?? [] where window.windowLevel == .normal {
+        window.endEditing(true)
+        window.rootViewController?.dismiss(animated: false)
+      }
+    }
+  }
 }
 
 /// What is on the phone was written by a newer version: this one leaves it as it is.
