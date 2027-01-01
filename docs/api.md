@@ -18,7 +18,7 @@ The simplest is an API token, made in **Settings → API tokens**. It does not r
 Authorization: Bearer cr_…
 ```
 
-It opens everything except what is only the owner's: signing in and out, the passcode and passkeys, changing the Supabase connection, and making or stopping tokens. Those answer `403`.
+Alone it opens everything except what is only the owner's: signing out, devices, the passcode and passkeys, updating the tables, and making or stopping tokens. Those answer `403 needs_proof`, and take the token with the passcode in the body of that very request: `"proof": { "passcode": "…" }` beside whatever the route takes ([more](iphone-app.md#8-what-needs-the-passcode)). Making a passkey and connecting another Supabase are for a browser alone.
 
 A client can also sign in with the passcode:
 
