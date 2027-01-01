@@ -14,8 +14,9 @@ const tick = (ms = 40) => new Promise<void>((done) => setTimeout(() => !isGone &
 export const rest = (ms: number) => tick(ms * quick());
 /** A phone on its side is none: there it asks to be turned, and what is under that stays as it was. */
 export const isWide = () =>
-  matchMedia("(min-width: 900px) and (min-height: 501px), (min-width: 900px) and (pointer: fine)")
-    .matches;
+  matchMedia(
+    "(min-width: 900px) and (min-height: 501px), (min-width: 900px) and (pointer: fine), (min-width: 1000px)",
+  ).matches;
 
 // ── finding things ─────────────────────────────────────────────────────────
 type Words = string | RegExp;
