@@ -155,6 +155,7 @@ struct ConnectionPage: View {
     .padding(.horizontal, 14).padding(.vertical, 12)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .background(colour, in: .rect(cornerRadius: 20))
+    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     .accessibilityElement(children: .combine)
   }
   @ViewBuilder private var speed: some View {

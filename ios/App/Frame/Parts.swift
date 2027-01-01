@@ -297,6 +297,8 @@ struct PageTitle: View {
       .fixedSize(horizontal: false, vertical: true)
       .padding(.horizontal, 4).padding(.bottom, 12)
       .frame(maxWidth: .infinity, alignment: .leading)
+      // (as large as the longest of them fits without a word being broken)
+      .dynamicTypeSize(...DynamicTypeSize.accessibility2)
       // (a message would cut through its letters)
       .opacity(isSpokenOver ? 0 : 1).animation(Move.house(300), value: isSpokenOver)
   }
@@ -550,7 +552,8 @@ struct PaperField<Before: View, After: View>: View {
       before()
       TextField(hint, text: $text, prompt: Text(hint).foregroundStyle(Tone.soft))
         .ui(16.5, .medium).foregroundStyle(Tone.ink).tint(Tone.deep)
-      after()
+      // (the field keeps room for what is typed)
+      after().dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
     .padding(.leading, 20).padding(.trailing, 7)
     .frame(minHeight: 56)

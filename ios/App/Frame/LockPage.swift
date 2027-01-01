@@ -227,7 +227,8 @@ struct ChoosePasscode: View {
         }
         .padding(.horizontal, Measure.margin)
         Spacer(minLength: 20)
-        Text(title).font(Face.name(24, .title2)).foregroundStyle(.white)
+        Text(title).font(Face.name(24, .title2)).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+          .foregroundStyle(.white)
           .multilineTextAlignment(.center).padding(.horizontal, 30)
           .accessibilityAddTraits(.isHeader)
         Dots(filled: code.count, of: of, shaken: shaken, checks: checks).padding(.top, 22)

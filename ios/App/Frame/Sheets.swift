@@ -298,6 +298,8 @@ private struct SleepSheet: View {
         ) { player.sleep = .end(part?.to ?? max(0, player.duration - 1)) }
       }
       .padding(EdgeInsets(top: 0, leading: 14, bottom: 22, trailing: 14))
+      // (five rows have to fit on the screen)
+      .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
   }
   private func says(_ sleep: Playing.Sleep) -> String {
@@ -442,7 +444,7 @@ struct HeldMenu: View {
             .accessibilityIdentifier("menu-\(item.name)")
           }
         }
-        .foregroundStyle(Tone.ink)
+        .foregroundStyle(Tone.ink).dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .padding(8).frame(width: wide)
         .onGeometryChange(for: CGFloat.self) {
           $0.size.height
