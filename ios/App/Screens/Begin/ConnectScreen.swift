@@ -211,8 +211,8 @@ struct ConnectScreen: View {
     case .server(.tooNew): "This Cascade is newer than the app. Update the app."
     case .server(.notSetUp): "Nobody has set this Cascade up yet."
     case .server(.trouble(.noSignal)), .trouble(.noSignal): "There is no signal."
-    case .server(.trouble), .trouble: "Your server can’t be reached."
     case .trouble(.notKept): "This phone could not put away what is on it. Make some room first."
+    case .server(.trouble), .trouble: "Your server can’t be reached."
     case .another: "This is another Cascade."
     case .notAToken, .unknownToken: "Your server does not know this token."
     }
