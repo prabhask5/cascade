@@ -1,19 +1,6 @@
 import Core
 import SwiftUI
 
-/// Where a card lies on the screen, for what grows or folds out of it. Kept and not watched.
-@MainActor final class Spot { var frame = CGRect.zero }
-
-extension View {
-  func spot(_ spot: Spot) -> some View {
-    onGeometryChange(for: CGRect.self) {
-      $0.frame(in: .global)
-    } action: {
-      spot.frame = $0
-    }
-  }
-}
-
 /// A story on the table: a picture of cut paper, what it is, its name, a few words and how long it takes.
 struct Card: View {
   let story: Story
@@ -25,23 +12,23 @@ struct Card: View {
   @State private var spot = Spot()
   @State private var pushed = CGSize.zero
   @State private var heldBelow = false
-  @State private var isGone = false
   @State private var lit = false
+  @State private var lift = InTheAir()
   @State private var presses = false
   @Environment(\.dynamicTypeSize) private var size
 
+  private var air: InTheAir {
+    InTheAir(
+      x: pushed.width, y: pushed.height + lift.y, scale: (presses ? 0.97 : 1) * lift.scale,
+      turn: (heldBelow ? -1 : 1) * pushed.width / 16 + lift.turn,
+      lean: pushed.width / 9 + lift.lean,
+      tip: lift.tip)
+  }
   var body: some View {
     front
-      .scaleEffect(presses ? 0.97 : 1)
-      .rotationEffect(
-        .degrees((heldBelow ? -1 : 1) * Double(pushed.width) / 16),
-        anchor: .center
-      )
-      .rotation3DEffect(.degrees(Double(pushed.width) / 9), axis: (0, 1, 0), perspective: 0.5)
-      .offset(pushed)
-      .opacity(isGone ? 0 : 1)
+      .modifier(air)
       .background {
-        if abs(pushed.width) > 2, !isGone {
+        if abs(pushed.width) > 2 {
           Text("Remove").ui(15, .bold).foregroundStyle(Tone.ink)
             .padding(.horizontal, 18).frame(height: 44).glassy(in: .capsule)
             .opacity(min(1, abs(pushed.width) / 60))
@@ -49,74 +36,51 @@ struct Card: View {
       }
       .modifier(
         Pushes(
-          pushed: $pushed, heldBelow: $heldBelow, isGone: $isGone, height: { spot.frame.height },
+          pushed: $pushed, heldBelow: $heldBelow, height: { spot.frame.height },
           width: { spot.frame.width }, isOn: !read && story.state != .finished
-        ) { desk.remove(story) }
-      )
-      .spot(spot)
-      .onChange(of: story) { was, now in
-        if isGone, now.state != .removed {
-          isGone = false
-          withAnimation(Move.house(500)) { pushed = .zero }
+        ) { x, speed in
+          desk.remove(
+            story, pushed: Push(x: x, speed: speed, turn: (heldBelow ? -1 : 1) * x / 16))
+          // (what flies on is a copy, which begins where the finger let go)
+          pushed = .zero
         }
-      }
+      )
+      .modifier(Lies(spot: spot, id: story.id, desk: desk))
+      .spot(spot)
+      .onChange(of: pictureHeight, initial: true) { spot.look = .card(picture: pictureHeight) }
       .onChange(of: desk.changed.contains(story.id), initial: true) { _, changed in
         if changed { light() }
       }
   }
 
   private var front: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      ArtView(
-        picture: .card(story.art), colour: story.kind.colour, position: ArtView.position(story.art)
-      )
-      .frame(height: pictureHeight)
-      VStack(alignment: .leading, spacing: 0) {
-        Text(story.label).ui(13, .semibold, like: .footnote).foregroundStyle(Tone.soft)
-          .lineLimit(size.isAccessibilitySize ? nil : 1)
-        Text(story.title).font(Face.name(19)).foregroundStyle(Tone.ink).lineSpacing(-1)
-        if !story.blurb.isEmpty {
-          Text(story.blurb).font(Face.read(15, .subheadline)).foregroundStyle(Tone.ink)
-            .lineSpacing(1).padding(.top, 5)
-        }
-        Text("\(story.minutes) min").ui(13, .medium, like: .footnote).foregroundStyle(Tone.soft)
-          .padding(.top, 5)
+    CardFace(story: story)
+      .overlay { if lit { Light() } }
+      .clipShape(.rect(cornerRadius: 20))
+      .overlay(alignment: .topLeading) {
+        if ribbon { Ribbon().frame(width: 18, height: 44).padding(.leading, 14).offset(y: -2) }
       }
-      .multilineTextAlignment(story.title.isRightToLeft ? .trailing : .leading)
-      .fixedSize(horizontal: false, vertical: true)
-      .frame(maxWidth: .infinity, alignment: story.title.isRightToLeft ? .trailing : .leading)
-      .padding(EdgeInsets(top: 10, leading: 13, bottom: 15, trailing: 13))
-    }
-    .background(Tone.sheet)
-    .overlay { if lit { Light() } }
-    .clipShape(.rect(cornerRadius: 20))
-    .overlay(alignment: .topLeading) {
-      if ribbon { Ribbon().frame(width: 18, height: 44).padding(.leading, 14).offset(y: -2) }
-    }
-    .compositingGroup()
-    .shadow(color: Color(hex: 0x141432).opacity(0.14), radius: 11, y: 8)
-    .shadow(color: Color(hex: 0x141432).opacity(0.10), radius: 1.5, y: 2)
-    .contentShape(.rect(cornerRadius: 20))
-    .onTapGesture { desk.open(story.id, from: spot.frame) }
-    .onLongPressGesture(minimumDuration: 0.43) {
-      hold()
-    } onPressingChanged: { down in
-      withAnimation(down ? .easeOut(duration: 0.1) : Move.house(350)) { presses = down }
-    }
-    .overlay(alignment: .topTrailing) { corner }
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(
-      "\(story.label). \(story.title). \(story.blurb) \(story.minutes) minutes"
-    )
-    .accessibilityAddTraits(.isButton)
-    .accessibilityAction { desk.open(story.id, from: spot.frame) }
-    .accessibilityAction(named: "What to do with it") { hold() }
-    .accessibilityIdentifier("card-\(story.id)")
+      .compositingGroup()
+      .shadow(color: Color(hex: 0x141432).opacity(0.14), radius: 11, y: 8)
+      .shadow(color: Color(hex: 0x141432).opacity(0.10), radius: 1.5, y: 2)
+      .contentShape(.rect(cornerRadius: 20))
+      .onTapGesture { desk.open(story.id, from: spot.frame) }
+      .onLongPressGesture(minimumDuration: 0.43) {
+        hold()
+      } onPressingChanged: { down in
+        withAnimation(down ? .easeOut(duration: 0.1) : Move.house(350)) { presses = down }
+      }
+      .overlay(alignment: .topTrailing) { corner }
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(
+        "\(story.label). \(story.title). \(story.blurb) \(story.minutes) minutes"
+      )
+      .accessibilityAddTraits(.isButton)
+      .accessibilityAction { desk.open(story.id, from: spot.frame) }
+      .accessibilityAction(named: "What to do with it") { hold() }
+      .accessibilityIdentifier("card-\(story.id)")
   }
-  private var pictureHeight: CGFloat {
-    let sum = story.id.utf8.reduce(UInt32(7)) { $0 &* 31 &+ UInt32($1) }
-    return story.blurb.isEmpty ? 120 + CGFloat(sum % 27) : 86 + CGFloat(sum % 41)
-  }
+  private var pictureHeight: CGFloat { CardFace.pictureHeight(story) }
   @ViewBuilder private var corner: some View {
     if read {
       HStack(spacing: 5) {
@@ -147,11 +111,63 @@ struct Card: View {
   private func light() {
     guard !Motion.isStill else { return }
     Haptics.shared.play(.tick)
+    guard !Move.isLess else { return }
     lit = true
     Task {
-      try? await Task.sleep(for: .milliseconds(1400))
+      // (lifted as by a hand from the other side, and laid down)
+      withAnimation(.easeInOut(duration: 0.385)) {
+        lift = InTheAir(y: -9, scale: 1.03, lean: -7, tip: 9)
+      }
+      try? await Task.sleep(for: .milliseconds(385))
+      withAnimation(.easeInOut(duration: 0.385)) { lift = InTheAir(y: 2, tip: -2) }
+      try? await Task.sleep(for: .milliseconds(385))
+      withAnimation(.easeOut(duration: 0.33)) { lift = InTheAir() }
+      try? await Task.sleep(for: .milliseconds(630))
       lit = false
     }
+  }
+}
+
+/// The sheet of a card, with nothing to press on it.
+struct CardFace: View {
+  let story: Story
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      ArtView(
+        picture: .card(story.art), colour: story.kind.colour, position: ArtView.position(story.art)
+      )
+      .frame(height: Self.pictureHeight(story))
+      CardWords(story: story)
+    }
+    .background(Tone.sheet)
+    .clipShape(.rect(cornerRadius: 20))
+  }
+  static func pictureHeight(_ story: Story) -> CGFloat {
+    let sum = story.id.utf8.reduce(UInt32(7)) { $0 &* 31 &+ UInt32($1) }
+    return story.blurb.isEmpty ? 120 + CGFloat(sum % 27) : 86 + CGFloat(sum % 41)
+  }
+}
+/// What is written on it.
+struct CardWords: View {
+  let story: Story
+  @Environment(\.dynamicTypeSize) private var size
+  var body: some View {
+    let side: HorizontalAlignment = story.title.isRightToLeft ? .trailing : .leading
+    VStack(alignment: side, spacing: 0) {
+      Text(story.label).ui(13, .semibold, like: .footnote).foregroundStyle(Tone.soft)
+        .lineLimit(size.isAccessibilitySize ? nil : 1)
+      Text(story.title).font(Face.name(19)).foregroundStyle(Tone.ink).lineSpacing(-1)
+      if !story.blurb.isEmpty {
+        Text(story.blurb).font(Face.read(15, .subheadline)).foregroundStyle(Tone.ink)
+          .lineSpacing(1).padding(.top, 5)
+      }
+      Text("\(story.minutes) min").ui(13, .medium, like: .footnote).foregroundStyle(Tone.soft)
+        .padding(.top, 5)
+    }
+    .multilineTextAlignment(story.title.isRightToLeft ? .trailing : .leading)
+    .fixedSize(horizontal: false, vertical: true)
+    .frame(maxWidth: .infinity, alignment: Alignment(horizontal: side, vertical: .center))
+    .padding(EdgeInsets(top: 10, leading: 13, bottom: 15, trailing: 13))
   }
 }
 
@@ -199,11 +215,10 @@ struct Ribbon: View {
 private struct Pushes: ViewModifier {
   @Binding var pushed: CGSize
   @Binding var heldBelow: Bool
-  @Binding var isGone: Bool
   let height: () -> CGFloat
   let width: () -> CGFloat
   let isOn: Bool
-  let off: @MainActor () -> Void
+  let off: @MainActor (_ x: CGFloat, _ speed: CGFloat) -> Void
   @State private var isFar = false
 
   func body(content: Content) -> some View {
@@ -228,15 +243,7 @@ private struct Pushes: ViewModifier {
               pushed = .zero
             }
           }
-          let way: CGFloat = x < 0 ? -1 : 1
-          let fast = max(620, abs(speed))
-          let time = Double(min(0.6, max(0.24, 480 / fast)))
-          withAnimation(Move.or(.timingCurve(0.2, 0.5, 0.7, 1, duration: time))) {
-            pushed = CGSize(width: way * 480, height: 120)
-          } completion: {
-            isGone = true
-            off()
-          }
+          off(x, speed.sign == x.sign ? speed : x < 0 ? -1 : 1)
         }))
   }
 }

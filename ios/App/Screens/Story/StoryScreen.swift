@@ -5,7 +5,9 @@ import UIKit
 /// A story: its picture, over which the page with its name and its text slides, and a foot that says how far it is.
 struct StoryScreen: View {
   let desk: Desk
+  let page: StoryPage
   let id: String
+  private var layer: Layer { page.layer }
   @State private var text: Written?
   @State private var why: Store.NoText?
   @State private var series: Series?
@@ -19,6 +21,7 @@ struct StoryScreen: View {
   @State private var away: AwayLink?
   @State private var ribbon: RibbonState?
   @State private var turn = 0
+  @State private var writes = false
   @State private var measured = Measured()
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.scenePhase) private var phase
@@ -37,11 +40,11 @@ struct StoryScreen: View {
 
   var body: some View {
     if let story = desk.library.stories[id] {
-      page(story)
+      whole(story)
     } else {
       EmptyPage(.nothing, "It is not here any more", "It was taken away on another device.", "Back")
       {
-        desk.page.close()
+        desk.closeStory()
       }
       .padding(Measure.margin).frame(maxHeight: .infinity).background(Tone.ground)
     }
@@ -58,7 +61,7 @@ struct StoryScreen: View {
     }
   }
 
-  private func page(_ story: Story) -> some View {
+  private func whole(_ story: Story) -> some View {
     let ground = ground(story)
     let high = high(story)
     return ZStack(alignment: .top) {
@@ -68,6 +71,7 @@ struct StoryScreen: View {
         position: ArtView.position(story.art), side: 430
       )
       .frame(height: high + 28).padding(.horizontal, -14).offset(y: -14)
+      .overlay(alignment: .top) { CardPicture(story: story, page: page, wide: desk.size.width) }
       .overlay(alignment: .topTrailing) { hanging(story) }
       ScrollViewReader { to in
         ScrollView {
@@ -79,9 +83,11 @@ struct StoryScreen: View {
               .padding(.horizontal, Measure.text).padding(.bottom, 160)
               .frame(maxWidth: .infinity, minHeight: 640, alignment: .topLeading)
               .background(ground)
-              .modifier(Comes(q: desk.page.q, from: 0.22, to: 0.55))
+              .modifier(Comes(layer: layer, from: 0.22, to: 0.55))
           }
         }
+        // (its cut edge begins where the picture of the card ends, and stays there)
+        .modifier(Comes(layer: layer, from: 0, to: 0.12, up: lower(high)))
         .scrollPosition($at)
         .scrollIndicators(.hidden)
         .onScrollGeometryChange(for: Scrolled.self) {
@@ -101,12 +107,17 @@ struct StoryScreen: View {
       FootWaves(
         colours: [story.kind.colour, story.kind.colour, story.kind.colour], height: 92,
         ground: ground,
-        rests: desk.page.q < 1)
-      keys(story).modifier(Comes(q: desk.page.q, from: 0.45, to: 0.9, scale: 0.8))
-      foot(story).modifier(Comes(q: desk.page.q, from: 0.45, to: 0.9, scale: 0.8))
+        rests: !layer.isOpen
+      )
+      .modifier(Comes(layer: layer, from: 0.35, to: 0.8))
+      keys(story).modifier(Comes(layer: layer, from: 0.45, to: 0.9, scale: 0.8))
+      foot(story).modifier(Comes(layer: layer, from: 0.45, to: 0.9, scale: 0.8))
+      CardGhost(story: story, page: page, wide: desk.size.width)
     }
     .ignoresSafeArea()
-    .gesture(EdgeBack(layer: desk.page))
+    .gesture(EdgeBack(layer: layer))
+    // (by the edge of the screen, too: what was read is told before the page looks for its place)
+    .onChange(of: layer.isOpen) { _, isOpen in if !isOpen { tell(isLeaving: true) } }
     .task(id: turn) { await fetch(story) }
     .task { series = story.kind == .tale ? try? await desk.store.server?.series(of: id) : nil }
     .onAppear {
@@ -128,6 +139,11 @@ struct StoryScreen: View {
     .sheet(item: $away) { SafariSheet(url: $0.url).ignoresSafeArea() }
   }
   private struct Scrolled: Equatable { let y, content, screen: CGFloat }
+  private var lineHeight: CGFloat { CGFloat(desk.library.settings.textSize) * 1.55 }
+  private func lower(_ high: CGFloat) -> CGFloat {
+    guard case .card(let picture) = page.place.look, page.place.box.width > 1 else { return 60 }
+    return picture * desk.size.width / page.place.box.width - (high - 54) - 22
+  }
   private var letters: Letters { Letters(size: desk.library.settings.textSize, type: type) }
 
   // MARK: The page
@@ -152,9 +168,10 @@ struct StoryScreen: View {
       if let text {
         if text.blocks.count < 140 {
           InnerBlocks(blocks: text.blocks, letters: letters, colour: story.kind.colour)
-            .transition(.opacity)
+            .overlay(alignment: .top) { if writes { Writes(ground: ground, line: lineHeight) } }
         } else {
           ProseView(blocks: text.blocks, letters: letters, colour: story.kind.colour)
+            .overlay(alignment: .top) { if writes { Writes(ground: ground, line: lineHeight) } }
         }
         end(story, ground)
       } else if let why {
@@ -338,7 +355,15 @@ struct StoryScreen: View {
       let got = try await desk.store.text(of: id)
       waits = false
       why = nil
-      withAnimation(Move.or(.easeOut(duration: 0.45))) { text = got }
+      // (from its beginning it is written line by line; further down it is there)
+      writes = text == nil && !still && !Motion.isStill && (reading?.start ?? 0) <= 0
+      text = got
+      if writes {
+        Task {
+          try? await Task.sleep(for: .seconds(Writes.length))
+          writes = false
+        }
+      }
     } catch {
       let no = error
       waits = false
@@ -394,16 +419,14 @@ struct StoryScreen: View {
     if !step.isNothing { desk.store.read(id, step) }
   }
   private func back() {
-    Haptics.shared.play(.tap)
-    Sounds.shared.play(.slide)
     tell(isLeaving: true)
-    desk.page.close()
+    desk.closeStory()
   }
   /// The page folds up into its card, which folds into a boat.
   private func finish(_ story: Story) {
-    let from = desk.story?.from
-    desk.page.close()
-    desk.finish(story, from: from ?? CGRect(x: 112, y: 320, width: 179, height: 230))
+    // (it is done with: how far it was read is not told any more)
+    reading = nil
+    desk.finishOpen(story)
   }
   private func open(_ url: URL) -> OpenURLAction.Result {
     switch url.scheme {
@@ -427,6 +450,84 @@ struct StoryScreen: View {
     default: return .systemAction
     }
     return .handled
+  }
+}
+
+/// The picture of the card over the page's own, which is cut otherwise: one goes as the other comes.
+private struct CardPicture: View {
+  let story: Story
+  let page: StoryPage
+  let wide: CGFloat
+  var body: some View {
+    if case .card(let high) = page.place.look, page.place.box.width > 1 {
+      ArtView(
+        picture: .card(story.art), colour: story.kind.colour,
+        position: ArtView.position(story.art)
+      )
+      .frame(width: wide, height: high * wide / page.place.box.width)
+      .modifier(Comes(layer: page.layer, from: 0.06, to: 0.4, goes: true))
+    }
+  }
+}
+/// The words of the card, which are gone before the page's own come.
+private struct CardGhost: View {
+  let story: Story
+  let page: StoryPage
+  let wide: CGFloat
+  var body: some View {
+    let box = page.place.box
+    if box.width > 1 {
+      Group {
+        switch page.place.look {
+        case .card(let high):
+          CardWords(story: story).frame(maxHeight: .infinity, alignment: .top)
+            .background(Tone.sheet).padding(.top, high)
+        case .strip: CarryFace(story: story).background(story.kind.colour)
+        case .plain, .key: EmptyView()
+        }
+      }
+      .frame(width: box.width, height: box.height, alignment: .top)
+      .scaleEffect(wide / box.width, anchor: .topLeading)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .modifier(Comes(layer: page.layer, from: 0, to: 0.24, goes: true))
+      .allowsHitTesting(false).accessibilityHidden(true)
+    }
+  }
+}
+
+/// Strips of the page's own paper lie over the first lines and are drawn away to the right, one after another. Only
+/// what one sees at first: the text under them is whole, and nothing of it is masked.
+private struct Writes: View {
+  static let lines = 20
+  static let length = Double(lines) * 0.07 + 0.62
+  let ground: Color
+  let line: CGFloat
+  @State private var time = 0.0
+  var body: some View {
+    Strips(time: time, line: line).fill(ground)
+      .frame(height: CGFloat(Self.lines) * line).padding(.horizontal, -4)
+      .allowsHitTesting(false).accessibilityHidden(true)
+      .onAppear { withAnimation(.linear(duration: Self.length)) { time = Self.length } }
+  }
+  private nonisolated struct Strips: Shape {
+    var time: Double
+    let line: CGFloat
+    var animatableData: Double {
+      get { time }
+      set { time = newValue }
+    }
+    func path(in box: CGRect) -> Path {
+      var path = Path()
+      for at in 0..<Int((box.height / line).rounded()) {
+        let t = eo((time - Double(at) * 0.07) / 0.62)
+        guard t < 1 else { continue }
+        path.addRect(
+          CGRect(
+            x: box.minX + box.width * t, y: box.minY + CGFloat(at) * line,
+            width: box.width * (1 - t), height: line + 0.5))
+      }
+      return path
+    }
   }
 }
 

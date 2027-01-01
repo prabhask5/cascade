@@ -48,9 +48,10 @@ struct Root: View {
       // (a page over the whole screen has its own)
       if !desk.changing { FromBelow(desk: desk).zIndex(desk.isForgotten ? 6.4 : 4) }
       if let wave = desk.wave {
-        DayNightWave(toNight: wave == .night || (wave == .system && desk.systemIsDark ?? false)) {
-          desk.waved()
-        }
+        DayNightWave(
+          toNight: wave == .night || (wave == .system && desk.systemIsDark ?? false),
+          falls: desk.waveFalls
+        ) { desk.waved() }
         .zIndex(5)
       }
       if desk.lock.isLocked {
@@ -71,9 +72,9 @@ struct Root: View {
       if !desk.lock.isLocked { IslandView(island: desk.island, top: top).zIndex(7) }
       if opening {
         OpeningView(
-          land: desk.lock.isLocked
-            ? nil : desk.landing.map { CGPoint(x: $0.frame.minX + 110, y: $0.frame.midY + 8) },
-          waits: desk.store.stage == .opening
+          land: { desk.land }, waits: desk.store.stage == .opening,
+          isLocked: { desk.lock.isLocked },
+          tells: { desk.raise($0 == .bar ? .bar : .up) }
         ) { opening = false }
         .zIndex(8)
       }
@@ -82,6 +83,13 @@ struct Root: View {
       $0.safeAreaInsets.top
     } action: {
       top = $0
+    }
+    .onAppear {
+      desk.album = album
+      if opening { desk.curtain = .down }
+    }
+    .onChange(of: opening && desk.store.stage != .opening, initial: true) { _, isReady in
+      if isReady { desk.waitsUnderTheFilm() }
     }
     .environment(\.pictures, album)
     .environment(\.isSpokenOver, desk.island.word != nil)
@@ -140,31 +148,41 @@ struct Root: View {
         .tint(Tone.ink)
         if desk.isSearching {
           SearchScreen(desk: desk, model: models.search)
-            .modifier(Circled(q: desk.searching.q)).ignoresSafeArea(.keyboard)
+            .modifier(Circled(layer: desk.searching)).ignoresSafeArea(.keyboard)
+            .allowsHitTesting(desk.searching.isOpen)
+            .onAppear { desk.searching.appeared() }
         }
       }
-      .modifier(Under(layer: desk.page, to: 0.94))
-      if let story = desk.story {
-        StoryScreen(desk: desk, id: story.id).id(story.id)
-          .modifier(Grown(q: desk.page.q, from: story.from, radius: 20))
+      .spot(desk.places.inner)
+      .modifier(Under(layers: desk.pages.map(\.layer), to: 0.94))
+      ForEach(desk.pages) { page in
+        if let story = page.story {
+          StoryScreen(desk: desk, page: page, id: story.id)
+            .onAppear { page.layer.appeared() }
+            .id(story.id)
+            .modifier(Grown(layer: page.layer, place: page.place, size: size))
+            .allowsHitTesting(page.layer.isOpen)
+            .accessibilityHidden(!page.layer.isOpen)
+            .environment(\.isSeen, page.layer.isOpen && !desk.playerIsOpen)
+            .zIndex(Double(page.order))
+        }
       }
-      if let card = desk.folding.card {
-        FoldView(
-          picture: album.now(.card(card.story.art), side: 200), colour: card.story.kind.colour,
-          from: card.from, backwards: card.isBack, waterTop: waterTop
-        ) { desk.folding.ended(card.id) }
-        .id(card.id)
+      ForEach(desk.flights.all) { flight in
+        FlightView(flight: flight, desk: desk, waterTop: waterTop) { desk.comesDown(flight) }
       }
+      .zIndex(100)
     }
-    .modifier(Under(layer: desk.playing, to: 0.95))
+    .spot(desk.places.outer)
+    .modifier(Under(layers: [desk.playing], to: 0.95))
     .overlay {
       if desk.player.episode != nil {
-        PlayerScreen(desk: desk)
-          .environment(\.isSeen, desk.playing.q > 0.001 || desk.playing.isOpen)
-          .modifier(Grown(q: desk.playing.q, from: smallPlayer, radius: 31))
-          .opacity(desk.playing.q > 0.001 || desk.playing.isOpen ? 1 : 0)
+        PlayerScreen(desk: desk, small: smallPlayer)
+          .environment(\.isSeen, desk.playing.isOut)
+          .modifier(Unfolded(layer: desk.playing, box: smallPlayer, size: size))
           .allowsHitTesting(desk.playing.isOpen)
           .accessibilityHidden(!desk.playing.isOpen)
+          .onAppear { desk.playing.appeared() }
+          .onDisappear { desk.playing.disappeared() }
       }
     }
     .overlay {
@@ -173,9 +191,16 @@ struct Root: View {
   }
   @State private var size = CGSize(width: 402, height: 874)
   private var waterTop: CGFloat { size.height - 85 }
+  /// The small player, where it stands now. Where there is none the large one comes from below the screen.
   private var smallPlayer: CGRect {
-    CGRect(
-      x: Measure.glass, y: size.height - 95 - 62, width: size.width - 2 * Measure.glass, height: 62)
+    let isSmall = desk.bar.isSmall
+    let side = Measure.glass + (isSmall ? 68 : 0)
+    let high: CGFloat = isSmall ? 58 : 62
+    let low = hasMini ? Measure.glass + (isSmall ? 0 : 74) : -high - 20
+    return CGRect(x: side, y: size.height - low - high, width: size.width - 2 * side, height: high)
+  }
+  private var hasMini: Bool {
+    desk.player.episode != nil && (desk.tab == .listen || desk.player.isPlaying)
   }
 
   private var tabs: some View {
@@ -185,7 +210,8 @@ struct Root: View {
         page(.browse, wide) { BrowseScreen(desk: desk, model: models.browse) }
         page(.listen, wide) { ListenScreen(desk: desk, model: models.listen) }
         page(.saved, wide) { SavedScreen(desk: desk, model: models.saved) }
-        FootBar(desk: desk)
+        FootBar(desk: desk, hasMini: hasMini)
+          .environment(\.isSeen, desk.story == nil && !desk.playerIsOpen && !desk.searching.isOpen)
       }
     }
     .background(Tone.ground.ignoresSafeArea())
@@ -196,6 +222,7 @@ struct Root: View {
         height: $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom)
     } action: {
       size = $0
+      desk.size = $0
     }
   }
   /// Side by side, and each keeps its place while the app lives.
@@ -217,8 +244,7 @@ struct Root: View {
     if desk.playerIsOpen { return 122 }
     if desk.story != nil { return 97 }
     if !desk.path.isEmpty { return 40 }
-    let mini = desk.player.episode != nil && (desk.tab == .listen || desk.player.isPlaying)
-    return mini && !desk.bar.isSmall ? 169 : 97
+    return hasMini && !desk.bar.isSmall ? 169 : 97
   }
 
   // MARK: In front, and away
@@ -247,21 +273,27 @@ struct Root: View {
 }
 
 /// The search comes out of its key as a circle.
-private struct Circled: ViewModifier, Animatable {
-  var q: CGFloat
-  var animatableData: CGFloat {
-    get { q }
-    set { q = newValue }
-  }
-  func body(content: Content) -> some View {
-    content.mask {
-      GeometryReader { room in
-        let high = room.size.height + room.safeAreaInsets.top + room.safeAreaInsets.bottom
-        let side = 2 * 950 * max(0, q)
-        Circle().frame(width: side, height: side)
-          .position(x: room.size.width - 53, y: high - 53)
+private struct Circled: ViewModifier {
+  let layer: Layer
+  func body(content: Content) -> some View { content.modifier(Drawn(q: layer.q)) }
+  private struct Drawn: ViewModifier, Animatable {
+    var q: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var still
+    var animatableData: CGFloat {
+      get { q }
+      set { q = newValue }
+    }
+    func body(content: Content) -> some View {
+      content.mask {
+        GeometryReader { room in
+          let high = room.size.height + room.safeAreaInsets.top + room.safeAreaInsets.bottom
+          let side = 2 * 950 * (still ? 1 : max(0, q))
+          Circle().frame(width: side, height: side)
+            .position(x: room.size.width - 53, y: high - 53)
+        }
+        .ignoresSafeArea()
       }
-      .ignoresSafeArea()
+      .opacity(still ? q : 1)
     }
   }
 }
@@ -269,9 +301,10 @@ private struct Circled: ViewModifier, Animatable {
 /// Two sheets of paper rise over the page; at the top the colours change under them.
 private struct DayNightWave: View {
   let toNight: Bool
-  let changed: @MainActor () -> Void
+  let falls: Bool
+  let ends: @MainActor () -> Void
   @State private var up = false
-  @State private var gone = false
+  @State private var turn = 0
   var body: some View {
     GeometryReader { room in
       let high = room.size.height + 300
@@ -291,16 +324,20 @@ private struct DayNightWave: View {
         }
       }
     }
-    .ignoresSafeArea().opacity(gone ? 0 : 1).accessibilityHidden(true)
-    .onAppear {
-      withAnimation(.timingCurve(0.45, 0, 0.35, 1, duration: 0.56)) {
-        up = true
-      } completion: {
-        changed()
-      }
-    }
-    .onDisappear {}
+    .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+    .onAppear { goes(up: true) }
+    // (pressed again on the way it turns round where it is)
+    .onChange(of: falls) { goes(up: !falls) }
     .transition(.opacity.animation(.easeOut(duration: 0.36)))
+  }
+  private func goes(up: Bool) {
+    turn += 1
+    let mine = turn
+    withAnimation(.timingCurve(0.45, 0, 0.35, 1, duration: 0.56)) {
+      self.up = up
+    } completion: {
+      if mine == turn { ends() }
+    }
   }
 }
 

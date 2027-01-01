@@ -14,6 +14,15 @@ import Wire
   private(set) var hasMore = false
   private(set) var failed = false
   private var turn = 0
+  /// While new ones are fetched only these lie on the table: the others come with the boat.
+  private(set) var table: Set<String>?
+  func holds(_ library: Library) { table = Set(library.browse(.all).map(\.id)) }
+  /// The new ones, the topmost first.
+  func letsGo(_ library: Library) -> [String] {
+    guard let table else { return [] }
+    self.table = nil
+    return library.browse(filter).map(\.id).filter { !table.contains($0) }
+  }
 
   static let grades = [
     "Safe", "Euclid", "Keter", "Thaumiel", "Neutralized", "Explained", "Esoteric", "Pending",
@@ -66,13 +75,12 @@ struct BrowseScreen: View {
   let model: BrowseModel
   @State private var pull = Pull()
   @State private var endAsked = false
-  @Environment(\.accessibilityReduceMotion) private var still
-
   /// What a finger does at the top of the page, and the trip that follows.
   @MainActor @Observable final class Pull {
     /// How far the page has gone down by itself.
     var held: CGFloat = 0
     var over: CGFloat = 0
+    /// From letting go until the page is closed again.
     var isAway = false
     @ObservationIgnored var far = false
     @ObservationIgnored let sea = SeaModel()
@@ -83,22 +91,18 @@ struct BrowseScreen: View {
   private var quiet: Source? {
     model.filter == .feed ? library.activeSources.first { $0.isOn && $0.trouble != nil } : nil
   }
-  private var stories: [Story] { library.browse(model.filter) }
+  private var stories: [Story] {
+    let all = library.browse(model.filter)
+    guard let table = model.table else { return all }
+    return all.filter { table.contains($0.id) }
+  }
 
   var body: some View {
     ZStack(alignment: .top) {
-      if pull.over > 1 || pull.held > 0 {
-        SeaView(.pull, model: pull.sea).frame(height: 210).ignoresSafeArea()
-      }
+      PullSea(pull: pull)
       page
-        .background {
-          Tone.ground.clipShape(
-            .rect(cornerRadius: min(36, (pull.over + pull.held) / 3))
-          )
-          .offset(y: pull.held > 0 ? 0 : pull.over)
-          .ignoresSafeArea()
-        }
-        .offset(y: pull.held)
+        .background { PullGround(pull: pull) }
+        .modifier(PullHeld(pull: pull))
       FootWaves()
     }
     .background(Tone.ground.ignoresSafeArea())
@@ -198,7 +202,9 @@ struct BrowseScreen: View {
     } else {
       Table(items: stories, height: \.guessedHeight) { story in
         Card(story: story, desk: desk)
-          .transition(.scale(scale: 0.9).combined(with: .opacity).combined(with: .offset(y: 60)))
+          // (what goes by a hand is in the air by then: nothing of it stays behind)
+          .transition(
+            .asymmetric(insertion: .scale(scale: 0.9).combined(with: .opacity), removal: .opacity))
       }
       .grey(!desk.store.hasSignal)
       Key("Fetch more now", .glass, waits: desk.presses.shows("more"), wide: false) { more() }
@@ -261,41 +267,58 @@ struct BrowseScreen: View {
   private func scrolled(_ y: CGFloat) {
     desk.bar.scrolled(to: y)
     desk.isDown = y > 60
-    guard pull.held == 0 else { return }
     let over = max(0, -y)
     guard over != pull.over else { return }
     pull.over = over
+    guard !pull.isAway else { return }
     let far = over > 104
     if far != pull.far {
       pull.far = far
       if far {
         Haptics.shared.play(.thud)
         Sounds.shared.play(.plop)
+        pull.sea.touched()
       }
     }
   }
   private func fetch() {
-    guard pull.held == 0 else { return }
+    guard !pull.isAway else { return }
     guard desk.store.hasSignal else { return desk.sayNoSignal() }
     desk.presses.press("pull") {
       Haptics.shared.play(.rise)
       Sounds.shared.play(.wave)
+      pull.isAway = true
+      pull.far = false
+      model.holds(library)
       withAnimation(Move.house(500)) { pull.held = 136 }
       pull.sea.leaves()
       let began = ContinuousClock.now
       let dealt = await desk.deal(below: false, kind: model.filter)
       try? await Task.sleep(until: began + .milliseconds(900), clock: .continuous)
       pull.sea.returns()
-      try? await Task.sleep(for: .milliseconds(still ? 100 : 950))
-      withAnimation(Move.house(500)) { pull.held = 0 }
+      try? await Task.sleep(for: .milliseconds(Move.isLess ? 100 : 950))
+      // (the boat is there: the page closes, and what it brought is thrown from it)
+      withAnimation(Move.house(500)) {
+        pull.held = 0
+      } completion: {
+        pull.isAway = false
+      }
+      comes(from: -260)
       if dealt > 0 {
         Haptics.shared.play(.success)
         Sounds.shared.play(.twoBars)
       }
     }
   }
+  private func comes(from y: CGFloat) {
+    withAnimation(Move.house(500)) { desk.deals(model.letsGo(library), from: y) }
+  }
   private func more() {
-    desk.presses.press("more") { _ = await desk.deal(below: true, kind: model.filter) }
+    desk.presses.press("more") {
+      model.holds(library)
+      _ = await desk.deal(below: true, kind: model.filter)
+      comes(from: 320)
+    }
   }
   private func nearTheEnd() {
     if model.library != nil {
@@ -311,6 +334,31 @@ struct BrowseScreen: View {
       }
     }
   }
+}
+
+// What a pull moves is drawn by itself: the table is not made anew for each point of it.
+
+/// The sea that is uncovered over the page.
+private struct PullSea: View {
+  let pull: BrowseScreen.Pull
+  var body: some View {
+    if pull.over > 1 || pull.isAway {
+      SeaView(.pull, model: pull.sea).frame(height: 210).ignoresSafeArea()
+    }
+  }
+}
+/// The sheet the page lies on goes down with what is on it.
+private struct PullGround: View {
+  let pull: BrowseScreen.Pull
+  var body: some View {
+    Tone.ground.clipShape(.rect(cornerRadius: min(36, (pull.over + pull.held) / 3)))
+      .offset(y: pull.over)
+      .ignoresSafeArea()
+  }
+}
+private struct PullHeld: ViewModifier {
+  let pull: BrowseScreen.Pull
+  func body(content: Content) -> some View { content.offset(y: pull.held) }
 }
 
 /// The whole library of SCP, 50 at a time.

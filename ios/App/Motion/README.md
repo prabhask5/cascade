@@ -28,7 +28,7 @@ What a page tells its sea:
 | `looking(true)` | Face ID looks: a light goes along the water |
 | `lamp(true)` | The lighthouse is lit: the address is right |
 | `step(1)` | The boat goes down a fall, 0 to 2 |
-| `loudness`, `tilt` | The height of the waves, 0 to 1; the lean of the phone, -1 to 1. Neither draws a page anew |
+| `loudness` | The height of the waves, 0 to 1. It draws no page anew. How the phone is held every sea reads by itself (`Lean`) |
 | `leaves()`, `returns()` | The boat of a pull |
 
 `SeaPress` draws them with `Sea.metal`; one for the app, made beside the main thread (`SeaPress.make {}`). Where there is no graphics chip (`canDraw`), `SeaState.draw` draws the same flat. Glass over a sea has real water to bend, so a sea lies under it and never beside it.
@@ -36,18 +36,19 @@ What a page tells its sea:
 ## The opening: `OpeningView`
 
 ```swift
-OpeningView(land: middleOfTheBoatOnCarryOn, waits: store.stage == .opening) { opening = false }
+OpeningView(
+  land: { desk.land }, waits: store.stage == .opening, isLocked: { lock.isLocked },
+  tells: { cue in … }
+) { opening = false }
 ```
 
-2.6 seconds over the whole screen, on every cold start and never on coming back; a tap skips it. From 1.4 s on the page is seen behind the water, so it has to be there: until `waits` is false the film stays under water, and the water goes on. `land` is on the screen, in points; nil: the middle of the bar. Sounds and haptics follow the film's own time. `Film.step(ms:_:_:)` and `Film.boat` give any moment to a test.
+2.6 seconds over the whole screen, on every cold start and never on coming back; a tap skips it. From 1.4 s on the page is seen behind the water, so it has to be there: until `waits` is false the film stays under water, and the water goes on. `land` is asked until the boat leaps, in points on the screen; nil: the middle of the bar. `tells` says when the bar rises and the cards are dealt (2100) and when the boat is down (2440); a tap says both at once. With the lock on the film ends under water. Sounds and haptics follow the film's own time. `Film.step(ms:_:_:)` and `Film.boat` give any moment to a test.
 
-## A card that is done with: `FoldView`
+## Places, and what is in the air: `Places`, `Flights`
 
-```swift
-FoldView(picture:, colour:, from: card, backwards: false, waterTop: heightOfTheWater) { takeAway() }
-```
+A card says where it lies with `.spot(spot)` and is known by its story with `Lies`. Nothing is measured while one scrolls: the place is asked when something needs it (`desk.places.find`). A card whose page is open or that flies keeps its room and is not seen (`isOut`).
 
-1.5 seconds: it folds, falls on the water, sails off. `backwards: true` is Undo, and begins where the card is when it is still in the air. Over the whole screen, and gone when it calls back.
+`Flights` has what is in the air: a card that folds into a boat (`FoldView`, 1.5 seconds, its sheet is a picture of the card itself), one pushed off the table (`Push`), one on its way to Saved (`ToSaved`). Each is drawn from its own time (`Turning`); Undo turns the boat round where it is, or brings it back from where it sailed to. `Entrance` is how a card comes in: dealt, or back from its side.
 
 ## Sounds and haptics: `Sounds.shared`, `Haptics.shared`
 

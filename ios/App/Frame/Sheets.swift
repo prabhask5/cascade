@@ -392,6 +392,7 @@ struct HeldMenu: View {
   let desk: Desk
   let held: Desk.Held
   @State private var isOpen = false
+  @State private var isClosing = false
   @State private var high: CGFloat = 0
   @Environment(\.dynamicTypeSize) private var size
 
@@ -424,8 +425,8 @@ struct HeldMenu: View {
         VStack(spacing: 2) {
           ForEach(items) { item in
             Button {
-              close()
-              item.run()
+              // (the card is laid down first: what comes then begins with it)
+              close { item.run() }
             } label: {
               HStack(spacing: 13) {
                 Glyph(item.sign)
@@ -465,11 +466,14 @@ struct HeldMenu: View {
     .ignoresSafeArea()
     .onAppear { withAnimation(Move.house(480)) { isOpen = true } }
   }
-  private func close() {
+  private func close(then run: @escaping @MainActor () -> Void = {}) {
+    guard !isClosing else { return }
+    isClosing = true
     withAnimation(Move.or(.easeIn(duration: 0.18))) {
       isOpen = false
     } completion: {
       if desk.held?.id == held.id { desk.held = nil }
+      run()
     }
   }
   @ViewBuilder private var lifted: some View {

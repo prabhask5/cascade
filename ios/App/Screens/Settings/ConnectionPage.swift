@@ -379,6 +379,30 @@ struct ConnectionPage: View {
   }
 }
 
+/// The way of one boat over its strait and back. An answer changes how fast it goes, and never where it is.
+nonisolated struct Crossing {
+  /// 0 to 1: over, a turn, back, a turn.
+  private(set) var at: Double
+  private var last: Double?
+  init(at: Double) { self.at = at }
+  /// Forty times the real answer, between 0.9 and 6 seconds.
+  static func round(_ answer: Int?) -> Double { min(6, max(0.9, Double(answer ?? 60) * 40 / 1000)) }
+  mutating func step(to time: Double, answer: Int?) {
+    let dt = min(0.1, max(0, time - (last ?? time)))
+    last = time
+    at = (at + dt / Self.round(answer)).truncatingRemainder(dividingBy: 1)
+  }
+  /// How far over it is, 0 to 1.
+  var over: Double {
+    at < 0.42 ? eio(at / 0.42) : at < 0.52 ? 1 : at < 0.94 ? 1 - eio((at - 0.52) / 0.42) : 0
+  }
+  /// Which way it looks: 1 there, -1 back, and through 0 as it turns.
+  var looks: Double {
+    at < 0.42
+      ? 1 : at < 0.52 ? cos(.pi * seg(at, 0.42, 0.52)) : -cos(.pi * seg(at, 0.94, 1))
+  }
+}
+
 /// This phone, the server and Supabase as three shores, and a boat for each question. It takes as long as the answer.
 private struct Shores: View {
   let here: Int?
@@ -387,6 +411,8 @@ private struct Shores: View {
   let supabaseAnswers: Bool?
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.colorScheme) private var scheme
+  @State private var boats = Boats()
+  @MainActor private final class Boats { var all = [Crossing(at: 0.1), Crossing(at: 0.4)] }
   var body: some View {
     ZStack(alignment: .top) {
       TimelineView(.animation(minimumInterval: 1 / 60, paused: still || Motion.isStill)) { clock in
@@ -434,17 +460,13 @@ private struct Shores: View {
     ] {
       let begin = (strait == 0 ? 0.24 : 0.61) * w
       let end = (strait == 0 ? 0.39 : 0.76) * w
-      // (the round is 40 times the real answer, between 0.9 and 6 seconds)
-      let round = min(6, max(0.9, Double(answer ?? 60) * 40 / 1000))
-      let p = (time + Double(strait) * 0.9).truncatingRemainder(dividingBy: round) / round
-      let go =
-        !well
-        ? 0.3 : p < 0.42 ? eio(p / 0.42) : p < 0.52 ? 1 : p < 0.94 ? 1 - eio((p - 0.52) / 0.42) : 0
-      let x = begin + (end - begin) * go
-      let back = well && p > 0.47 && p < 0.97
+      // (one that gets no answer lies still where it is)
+      if well { boats.all[strait].step(to: time, answer: answer) }
+      let way = boats.all[strait]
+      let x = begin + (end - begin) * way.over
       var boat = pen
       boat.translateBy(x: x, y: level(x) - 4)
-      boat.scaleBy(x: back ? -1 : 1, y: 1)
+      boat.scaleBy(x: abs(way.looks) < 0.05 ? 0.05 : way.looks, y: 1)
       River.boat(in: boat, at: .zero, half: 13, lean: sin(time * 1.7 + Double(strait)) * 0.08)
     }
     var water = Path()

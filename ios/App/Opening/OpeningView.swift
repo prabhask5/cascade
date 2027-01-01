@@ -6,9 +6,13 @@ import SwiftUI
 /// behind it, and a slow start stays on the last sea.
 struct OpeningView: View {
   /// Where the boat comes down, on the screen. Nil: in the middle of the bar.
-  let land: CGPoint?
+  let land: @MainActor () -> CGPoint?
   /// The page is not there yet.
   let waits: Bool
+  /// The lock lies under it: then the film ends under water, and the lock's own sea is there.
+  let isLocked: @MainActor () -> Bool
+  /// What has to happen on the page under it.
+  let tells: @MainActor (Film.Cue) -> Void
   let done: @MainActor () -> Void
   @State private var film = Film()
   @State private var drawnBy = Hand.nobody
@@ -23,11 +27,12 @@ struct OpeningView: View {
       // (the sky it begins with)
       case .nobody: Color(hex: SeaParts().look(scheme == .dark).sky)
       case .chip:
-        FilmLayer(film: film, land: land, waits: waits, isNight: scheme == .dark, over: end)
+        FilmLayer(
+          film: film, land: land, waits: waits, isNight: scheme == .dark, over: end)
       case .pen:
         TimelineView(.animation) { clock in
           Canvas { pen, size in
-            film.step(to: clock.date, size, land, waits: waits)
+            film.step(to: clock.date, size, land: land, waits: waits)
             film.draw(pen, size, night: scheme == .dark)
           }
           .onChange(of: film.time(clock.date) >= OpeningFilm.length) { _, over in if over { end() }
@@ -51,26 +56,38 @@ struct OpeningView: View {
           try? await Task.sleep(for: .milliseconds(10))
         }
       }
+      film.tells = { cue in
+        if cue != .covered { return tells(cue) }
+        // (everything is under water: what comes up is the lock)
+        if isLocked() { skip(0.36) }
+      }
       film.begin()
       drawnBy = SeaPress.shared == nil ? .pen : .chip
     }
   }
-  private func skip() {
+  private func skip(_ seconds: Double = 0.2) {
     guard !skipped else { return }
     film.isLeft = true
-    withAnimation(.easeOut(duration: 0.2)) {
+    tells(.bar)
+    tells(.landed)
+    withAnimation(.easeOut(duration: seconds)) {
       skipped = true
     } completion: {
       done()
     }
   }
-  private func end() { if !skipped { done() } }
+  private func end() {
+    guard !skipped else { return }
+    tells(.bar)
+    tells(.landed)
+    done()
+  }
 }
 
 /// The film on the graphics chip, over the page that is there already.
 private struct FilmLayer: UIViewRepresentable {
   let film: Film
-  let land: CGPoint?
+  let land: @MainActor () -> CGPoint?
   let waits: Bool
   let isNight: Bool
   let over: @MainActor () -> Void
@@ -95,7 +112,7 @@ private struct FilmLayer: UIViewRepresentable {
 
   @MainActor final class Hand: NSObject, MTKViewDelegate {
     let film: Film
-    var land: CGPoint?
+    var land: @MainActor () -> CGPoint? = { nil }
     var waits = false
     var isNight = false
     var over: (@MainActor () -> Void)?
@@ -106,7 +123,7 @@ private struct FilmLayer: UIViewRepresentable {
     func draw(in view: MTKView) {
       guard view.window != nil, view.bounds.width > 1, let press = SeaPress.shared else { return }
       let now = Date()
-      film.step(to: now, view.bounds.size, land, waits: waits)
+      film.step(to: now, view.bounds.size, land: land, waits: waits)
       if film.at > 700, !isBare {
         isBare = true
         view.backgroundColor = .clear
@@ -133,6 +150,14 @@ private struct FilmLayer: UIViewRepresentable {
   private var sun: Double?
   private(set) var zoom = 1.0
   private var felt = 0
+  enum Cue { case covered, bar, landed }
+  private static let cues: [(ms: Double, cue: Cue)] = [
+    (1400, .covered), (2100, .bar), (2440, .landed),
+  ]
+  private var told = 0
+  var tells: (@MainActor (Cue) -> Void)?
+  /// Where the boat comes down. Once it leaps it keeps to that.
+  private var aim: CGPoint?
   /// Somebody touched it: it says nothing any more.
   var isLeft = false
   private static let senses: [(ms: Double, feel: Haptics.Feel, sound: Sound)] = [
@@ -151,7 +176,9 @@ private struct FilmLayer: UIViewRepresentable {
   /// While the page is not ready the film stands at the sea that covers it.
   func time(_ now: Date) -> Double { now.timeIntervalSince(start) * 1000 - lag }
 
-  func step(to now: Date, _ size: CGSize, _ land: CGPoint?, waits: Bool) {
+  func step(
+    to now: Date, _ size: CGSize, land: @MainActor () -> CGPoint?, waits: Bool
+  ) {
     var ms = time(now)
     if waits, ms > 1380 {
       lag += ms - 1380
@@ -160,7 +187,15 @@ private struct FilmLayer: UIViewRepresentable {
       sea?.step(max(0, min(0.05, now.timeIntervalSince(seen))))
     }
     seen = now
-    step(ms: ms, size, land)
+    if at < OpeningFilm.leaps, ms > 1700 { aim = land() }
+    step(ms: ms, size, aim)
+    while told < Self.cues.count, at >= Self.cues[told].ms {
+      let cue = Self.cues[told].cue
+      told += 1
+      guard !isLeft, let tells else { continue }
+      // (not while the page is being drawn)
+      Task { tells(cue) }
+    }
     while felt < Self.senses.count, at >= Self.senses[felt].ms {
       let one = Self.senses[felt]
       felt += 1

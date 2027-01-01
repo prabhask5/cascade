@@ -5,6 +5,9 @@ import SwiftUI
 /// about. The keys float below.
 struct PlayerScreen: View {
   let desk: Desk
+  /// The small one it grows out of, on the screen.
+  let small: CGRect
+  private var layer: Layer { desk.playing }
   @State private var sea = SeaModel()
   @State private var under: Double?
   @State private var pulled: CGFloat = 0
@@ -16,25 +19,30 @@ struct PlayerScreen: View {
         Tone.ground
         SeaView(.player, model: sea).frame(height: 262)
           .overlay { Loud(player: player, sea: sea) }
+          .modifier(Comes(layer: layer, from: 0.1, to: 0.5))
         ScrollView {
           VStack(spacing: 0) {
             CutEdge(turn: 1).fill(Tone.ground).frame(height: 35).padding(.bottom, -1)
               .shadow(color: Tone.shade, radius: 5, y: -5)
+              .modifier(Comes(layer: layer, from: 0.2, to: 0.6))
             content(episode)
               .padding(.horizontal, Measure.text).padding(.top, 2).padding(.bottom, 204)
               .frame(maxWidth: .infinity, minHeight: 680, alignment: .topLeading)
-              .background(Tone.ground)
+              .background(Tone.ground.modifier(Comes(layer: layer, from: 0.2, to: 0.6)))
           }
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .padding(.top, 226)
         FootWaves(
-          colours: [Tone.apr, Tone.rose, Tone.aqua], height: 122, rests: desk.playing.q < 1,
-          under: 110)
-        keys
-        controls
+          colours: [Tone.apr, Tone.rose, Tone.aqua], height: 122,
+          rests: !layer.isOpen, under: 110
+        )
+        .modifier(Comes(layer: layer, from: 0.35, to: 0.8))
+        keys.modifier(Comes(layer: layer, from: 0.82, to: 1, up: 70))
+        controls.modifier(Comes(layer: layer, from: 0.82, to: 1, up: 70))
       }
+      .coordinateSpace(.named(Carried.space))
       .ignoresSafeArea()
       .background(Tone.ground.ignoresSafeArea())
       .contentShape(.rect)
@@ -60,7 +68,8 @@ struct PlayerScreen: View {
   }
 
   private var pull: some Gesture {
-    DragGesture(minimumDistance: 12)
+    // (on the screen: the page itself moves with the finger)
+    DragGesture(minimumDistance: 12, coordinateSpace: .global)
       .onChanged { drag in
         // (from the picture of the sea alone: the page under it scrolls)
         guard drag.startLocation.y < 300, drag.translation.height > 0 || pulled > 0,
@@ -87,27 +96,33 @@ struct PlayerScreen: View {
     VStack(alignment: .leading, spacing: 0) {
       Text(episode.title).font(Face.name(28, .title)).foregroundStyle(Tone.ink)
         .accessibilityAddTraits(.isHeader).accessibilityIdentifier("playing-title")
+        .modifier(Carried(layer: layer, to: MiniPlayer.inside(small).name, scale: 16 / 28))
       Text(player.trouble ?? "This American Life, episode \(episode.number)")
         .ui(14, .semibold, like: .footnote)
         .foregroundStyle(player.trouble == nil ? Tone.soft : Tone.wrong)
         .accessibilityIdentifier("playing-line")
+        .modifier(Comes(layer: layer, from: 0.96, to: 1))
       river
-      if let ask = player.ask { asked(ask) }
-      parts
-      if !episode.summary.isEmpty {
-        Text("About it").font(Face.name(22, .title2)).accessibilityAddTraits(.isHeader)
-          .padding(.top, 20).padding(.bottom, 6)
-        Text(episode.summary).font(Face.read(18)).lineSpacing(5).padding(.bottom, 16)
-          .textSelection(.enabled)
-      } else {
-        Color.clear.frame(height: 16)
+      VStack(alignment: .leading, spacing: 0) {
+        if let ask = player.ask { asked(ask) }
+        parts
+        if !episode.summary.isEmpty {
+          Text("About it").font(Face.name(22, .title2)).accessibilityAddTraits(.isHeader)
+            .padding(.top, 20).padding(.bottom, 6)
+          Text(episode.summary).font(Face.read(18)).lineSpacing(5).padding(.bottom, 16)
+            .textSelection(.enabled)
+        } else {
+          Color.clear.frame(height: 16)
+        }
+        here(episode)
+        onList(episode)
+        if let url = URL(string: episode.url) {
+          Link("Open its page", destination: url).ui(15, .bold).foregroundStyle(Tone.deep)
+            .underline()
+            .frame(minHeight: 44)
+        }
       }
-      here(episode)
-      onList(episode)
-      if let url = URL(string: episode.url) {
-        Link("Open its page", destination: url).ui(15, .bold).foregroundStyle(Tone.deep).underline()
-          .frame(minHeight: 44)
-      }
+      .modifier(Comes(layer: layer, from: 0.82, to: 1, up: 70))
     }
     .foregroundStyle(Tone.ink)
     .fixedSize(horizontal: false, vertical: true)
@@ -116,32 +131,35 @@ struct PlayerScreen: View {
   private var river: some View {
     let length = max(1, player.duration)
     return VStack(spacing: 0) {
-      LiveRiver(player: player, under: under)
-        .frame(height: 104).padding(.horizontal, -8).padding(.top, 2)
-        .contentShape(.rect)
-        .gesture(
-          DragGesture(minimumDistance: 0)
-            .onChanged { drag in
-              if under == nil { Haptics.shared.play(.tick) }
-              under = River(boat: 27, inset: 16).place(
-                under: drag.location.x, in: CGSize(width: riverWidth, height: 104))
-            }
-            .onEnded { _ in
-              if let under { player.seek(to: under * length) }
-              under = nil
-              Haptics.shared.play(.tap)
-              Sounds.shared.play(.plop)
-            }
-        )
-        .onGeometryChange(for: CGFloat.self) {
-          $0.size.width
-        } action: {
-          riverWidth = $0
-        }
-        .accessibilityElement().accessibilityLabel("Where it is")
-        .accessibilityValue("\(Words.clock(player.second)) of \(Words.clock(player.duration))")
-        .accessibilityAdjustableAction { player.by($0 == .increment ? 30 : -15) }
-        .accessibilityIdentifier("river")
+      CarriedRiver(
+        player: player, under: under, layer: layer, to: MiniPlayer.inside(small).river,
+        wide: riverWidth
+      )
+      .frame(height: 104).padding(.horizontal, -8).padding(.top, 2)
+      .contentShape(.rect)
+      .gesture(
+        DragGesture(minimumDistance: 0)
+          .onChanged { drag in
+            if under == nil { Haptics.shared.play(.tick) }
+            under = River(boat: 27, inset: 16).place(
+              under: drag.location.x, in: CGSize(width: riverWidth, height: 104))
+          }
+          .onEnded { _ in
+            if let under { player.seek(to: under * length) }
+            under = nil
+            Haptics.shared.play(.tap)
+            Sounds.shared.play(.plop)
+          }
+      )
+      .onGeometryChange(for: CGFloat.self) {
+        $0.size.width
+      } action: {
+        riverWidth = $0
+      }
+      .accessibilityElement().accessibilityLabel("Where it is")
+      .accessibilityValue("\(Words.clock(player.second)) of \(Words.clock(player.duration))")
+      .accessibilityAdjustableAction { player.by($0 == .increment ? 30 : -15) }
+      .accessibilityIdentifier("river")
       HStack {
         let at = under.map { $0 * length } ?? player.second
         Text(Words.clock(at))
@@ -150,6 +168,7 @@ struct PlayerScreen: View {
       }
       .ui(14, .semibold, like: .footnote).monospacedDigit().foregroundStyle(Tone.ink)
       .padding(.bottom, 10)
+      .modifier(Comes(layer: layer, from: 0.96, to: 1))
     }
   }
   @State private var riverWidth: CGFloat = 370
@@ -377,5 +396,75 @@ extension Tone {
   /// The sheet of a part, as its stretch of the river.
   static func part(_ index: Int) -> Color {
     [rose, but, aqua, lil, peri, apr, pis][index % 7]
+  }
+}
+
+/// What the small player has too goes from its place there to its place here.
+private struct Carried: ViewModifier {
+  nonisolated static let space = "player"
+  let layer: Layer
+  /// Its corner in the small one.
+  let to: CGPoint
+  var scale: CGFloat = 1
+  func body(content: Content) -> some View {
+    content.modifier(Drawn(q: layer.q, x: to.x, y: to.y, scale: scale))
+  }
+  private struct Drawn: ViewModifier, Animatable {
+    var q: CGFloat
+    var x: CGFloat
+    var y: CGFloat
+    let scale: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var still
+    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
+      get { .init(q, .init(x, y)) }
+      set { (q, x, y) = (newValue.first, newValue.second.first, newValue.second.second) }
+    }
+    func body(content: Content) -> some View {
+      let left = still ? 0 : 1 - min(1.03, max(0, q))
+      let (toX, toY, small) = (x, y, scale)
+      content.visualEffect { view, room in
+        let here = room.frame(in: .named(Carried.space))
+        return
+          view
+          .scaleEffect(1 - (1 - small) * left, anchor: .topLeading)
+          .offset(x: (toX - here.minX) * left, y: (toY - here.minY) * left)
+      }
+    }
+  }
+}
+/// The river of the small one widens into the large one: it is drawn for each size, so that the boat is never pressed
+/// flat.
+private struct CarriedRiver: View {
+  let player: Player
+  let under: Double?
+  let layer: Layer
+  let to: CGRect
+  let wide: CGFloat
+  var body: some View {
+    Drawn(
+      q: layer.q, high: to.height, narrow: to.width, player: player, under: under, wide: wide
+    )
+    .modifier(Carried(layer: layer, to: to.origin))
+  }
+  private struct Drawn: View, Animatable {
+    var q: CGFloat
+    let high: CGFloat
+    let narrow: CGFloat
+    let player: Player
+    let under: Double?
+    let wide: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var still
+    var animatableData: CGFloat {
+      get { q }
+      set { q = newValue }
+    }
+    var body: some View {
+      let t = still ? 1 : min(1, max(0, q))
+      LiveRiver(
+        player: player, swing: 7 + 15 * t, line: 6 + 16 * t, heard: 2.4 + 3.6 * t, boat: 9 + 18 * t,
+        under: under,
+        room: t >= 1
+          ? nil : CGSize(width: narrow + (wide - narrow) * t, height: high + (104 - high) * t))
+    }
   }
 }

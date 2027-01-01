@@ -173,22 +173,16 @@ private struct Drifting: UIViewRepresentable {
 /// The bar, Search beside it, and the small player over them or, while one scrolls, between them.
 struct FootBar: View {
   let desk: Desk
-  @Namespace private var glass
+  let hasMini: Bool
   private var small: Bool { desk.bar.isSmall }
-  private var hasMini: Bool {
-    guard desk.player.episode != nil, !desk.playerIsOpen else { return false }
-    return desk.tab == .listen || desk.player.isPlaying
-  }
 
   var body: some View {
     GlassEffectContainer(spacing: 10) {
-      VStack(spacing: 10) {
-        if hasMini, !small { mini }
-        HStack(spacing: small ? 10 : 10) {
+      // (the small player is one thing: it goes between the two drops, and up again)
+      ZStack(alignment: .bottom) {
+        HStack(spacing: 10) {
           tabs
-          if small {
-            if hasMini { mini } else { Spacer(minLength: 0) }
-          }
+          if small { Spacer(minLength: 0) }
           Button {
             desk.search(true)
           } label: {
@@ -198,15 +192,24 @@ struct FootBar: View {
           }
           .buttonStyle(Gives())
           .accessibilityLabel("Search").accessibilityIdentifier("search")
-          .glassEffectID("search", in: glass)
+        }
+        .modifier(GivesWay(times: desk.bar.given, by: desk.bar.weight == .boat ? 5 : 4))
+        if hasMini {
+          MiniPlayer(player: desk.player, library: desk.library, small: small) {
+            desk.unfoldPlayer(true)
+          }
+          .padding(.horizontal, small ? 68 : 0).padding(.bottom, small ? 0 : 74)
+          .transition(.offset(y: 130).combined(with: .opacity))
         }
       }
     }
     .dynamicTypeSize(...DynamicTypeSize.xLarge)
     .padding(.horizontal, Measure.glass).padding(.bottom, Measure.glass)
     .frame(maxHeight: .infinity, alignment: .bottom)
+    .offset(y: desk.curtain == .down ? 130 : 0)
     .ignoresSafeArea()
     .animation(Move.house(500), value: hasMini)
+    .animation(Move.house(500), value: desk.curtain == .down)
   }
 
   private var tabs: some View {
@@ -220,7 +223,6 @@ struct FootBar: View {
     .frame(height: small ? 58 : 64)
     .frame(maxWidth: small ? 58 : .infinity)
     .glassy(in: .capsule)
-    .glassEffectID("tabs", in: glass)
   }
   /// The drop that stands under the tab one is at.
   private var drop: some View {
@@ -245,7 +247,13 @@ struct FootBar: View {
     } label: {
       VStack(spacing: 1) {
         Glyph(tab.sign, 24, weight: on ? 2.1 : 1.8)
-        if !small { Text(tab.name).font(.system(size: 11, weight: .semibold)).lineLimit(1) }
+        if !small {
+          Text(tab.name).font(.system(size: 11, weight: .semibold)).lineLimit(1).fixedSize()
+            .transition(
+              .asymmetric(
+                insertion: .opacity.animation(.easeOut(duration: 0.16).delay(0.2)),
+                removal: .opacity.animation(.easeOut(duration: 0.07))))
+        }
       }
       .foregroundStyle(on ? Tone.here : Tone.ink)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -257,16 +265,53 @@ struct FootBar: View {
     .accessibilityShowsLargeContentViewer { Label(tab.name, systemImage: "circle") }
     .accessibilityIdentifier("tab-\(tab)")
   }
-
-  private var mini: some View {
-    MiniPlayer(player: desk.player, library: desk.library, small: small) { desk.unfoldPlayer(true) }
-      .glassEffectID("mini", in: glass)
-      .transition(.offset(y: 130).combined(with: .opacity))
+}
+/// Something came down on it: it goes down a little, and comes back.
+struct GivesWay: ViewModifier {
+  let times: Int
+  var by: CGFloat = 5
+  @Environment(\.accessibilityReduceMotion) private var still
+  private nonisolated struct At {
+    var y: CGFloat = 0
+    var wide: CGFloat = 1
+    var high: CGFloat = 1
+  }
+  func body(content: Content) -> some View {
+    content.keyframeAnimator(initialValue: At(), trigger: still ? 0 : times) { view, at in
+      view.scaleEffect(x: at.wide, y: at.high).offset(y: at.y)
+    } keyframes: { _ in
+      KeyframeTrack(\.y) {
+        CubicKeyframe(by, duration: 0.17)
+        CubicKeyframe(-by * 0.4, duration: 0.17)
+        CubicKeyframe(0, duration: 0.17)
+      }
+      KeyframeTrack(\.wide) {
+        CubicKeyframe(1.012, duration: 0.17)
+        CubicKeyframe(0.996, duration: 0.17)
+        CubicKeyframe(1, duration: 0.17)
+      }
+      KeyframeTrack(\.high) {
+        CubicKeyframe(0.95, duration: 0.17)
+        CubicKeyframe(1.015, duration: 0.17)
+        CubicKeyframe(1, duration: 0.17)
+      }
+    }
   }
 }
 
 /// What plays: its name, its river, and the key that stops it.
 struct MiniPlayer: View {
+  private static let river: CGFloat = 214
+  /// Where its name and its river are, for the large one that grows out of it.
+  static func inside(_ box: CGRect) -> (name: CGPoint, river: CGRect) {
+    let lead: CGFloat = box.height < 60 ? 16 : 20
+    let top = box.midY - 22
+    let wide = min(river, max(40, box.width - lead - 61))
+    return (
+      CGPoint(x: box.minX + lead, y: top),
+      CGRect(x: box.minX + lead - 8, y: top + 18, width: wide + 8, height: 28)
+    )
+  }
   let player: Player
   let library: Library
   let small: Bool
@@ -279,7 +324,7 @@ struct MiniPlayer: View {
             Text(episode.title).font(Face.name(16)).lineLimit(1).foregroundStyle(Tone.ink)
             LiveRiver(player: player, swing: 7, line: 6, heard: 2.4, boat: 9)
               .frame(height: 28).padding(.vertical, -2).padding(.leading, -8)
-              .frame(maxWidth: 214, alignment: .leading)
+              .frame(maxWidth: Self.river, alignment: .leading)
           }
           .frame(maxWidth: .infinity, alignment: .leading)
           .contentShape(.rect)
@@ -314,9 +359,13 @@ struct LiveRiver: View {
   var boat: CGFloat = 27
   /// Under a finger.
   var under: Double?
+  /// Drawn in so much of its room, from the corner at the top.
+  var room: CGSize?
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.isSeen) private var isSeen
-  @State private var flow = Flow()
+  /// One for all of them: the small river and the large one run together.
+  private static let shared = Flow()
+  private var flow: Flow { Self.shared }
 
   @MainActor private final class Flow {
     var phase = 0.0
@@ -340,7 +389,7 @@ struct LiveRiver: View {
       let now = clock.date
       Canvas { pen, size in
         flow.step(to: now, plays: player.isPlaying, loudness: player.loudness)
-        river.draw(in: pen, size)
+        river.draw(in: pen, room ?? size)
       }
     }
     .accessibilityHidden(true)

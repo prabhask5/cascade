@@ -46,8 +46,18 @@ import Wire
   /// Whatever asks the server goes through it: once, and it shows that it waits.
   let presses = Presses()
   let bar = Bar()
-  /// The card that folds into a boat, or comes back as one.
-  let folding = Folding()
+  /// What is in the air: a card that folds into a boat, one that was pushed off, one on its way to Saved.
+  let flights = Flights()
+  /// Where every card lies that is on a page now.
+  @ObservationIgnored let places = Places()
+  @ObservationIgnored weak var album: Album?
+  /// The screen, in points.
+  @ObservationIgnored var size = CGSize(width: 402, height: 874)
+  /// The film of the opening: while it is down the bar, four cards and the mark on Carry on wait under it.
+  enum Curtain { case down, bar, up }
+  var curtain = Curtain.up
+  /// What was begun last gives way when the boat lands on it.
+  private(set) var landed = 0
   /// What was just changed on another device: a light goes over it.
   private(set) var changed: Set<String> = []
   /// Browse is scrolled down: what comes from elsewhere is said, and never put under the thumb.
@@ -57,14 +67,18 @@ import Wire
   var before: Before?
   /// The pages over the tabs, as the system stacks them.
   var path: [Setting] = []
-  private(set) var story: OpenStory?
+  /// Two, so that one can still go back into its card while the next one comes.
+  let pages = [StoryPage(0), StoryPage(1)]
+  private var front = 0
+  private var storyPage: StoryPage { pages[front] }
+  var story: OpenStory? { storyPage.story }
   /// The page of a story, between its card and the whole screen.
-  let page = Layer { Move.page }
+  var page: Layer { storyPage.layer }
   private(set) var isSearching = false
   /// The circle out of which the search comes.
   let searching = Layer { Move.search }
   /// The player lies over everything: 0 folded, 1 unfolded. A finger moves it.
-  let playing = Layer { Move.player }
+  let playing = Layer(stays: true) { Move.player }
   var playerIsOpen: Bool { playing.isOpen }
   var held: Held?
   var question: Question?
@@ -82,11 +96,7 @@ import Wire
     var id: Self { self }
   }
 
-  struct OpenStory: Identifiable, Equatable {
-    let id: String
-    /// The card it came out of, on the screen. Nil: it comes from below.
-    let from: CGRect?
-  }
+  struct OpenStory: Identifiable, Equatable { let id: String }
   struct Held: Identifiable {
     enum What {
       case story(Story)
@@ -143,15 +153,85 @@ import Wire
   }
   /// Opens a story: out of its card, or from below.
   func open(_ id: String, from: CGRect? = nil) {
-    guard story?.id != id else { return }
+    guard story?.id != id || !page.isOpen else { return }
     Haptics.shared.play(.tap)
     Sounds.shared.play(.slide)
     held = nil
-    story = OpenStory(id: id, from: from)
-    page.closed = { [self] in story = nil }
-    page.stand(false)
-    page.open()
+    if let same = pages.first(where: { $0.story?.id == id }) {
+      // (it is on its way back into its card, and turns round)
+      same.after = nil
+      show(same)
+      return same.layer.open()
+    }
+    let new = pages.first { $0.story == nil } ?? pages[1 - front]
+    ended(new)
+    new.place = place(of: id) ?? from.map { Place(box: $0) } ?? below
+    new.story = OpenStory(id: id)
+    new.layer.stand(false)
+    new.layer.closed = { [self] in ended(new) }
+    new.layer.leaves = { [self] in aim(new) }
+    show(new)
+    places.set(id, isOut: true)
+    new.layer.open()
   }
+  private func show(_ page: StoryPage) {
+    page.order = (pages.map(\.order).max() ?? 0) + 1
+    front = page.id
+  }
+  /// The story goes back to where its card lies now.
+  func closeStory() {
+    Haptics.shared.play(.tap)
+    Sounds.shared.play(.slide)
+    page.close()
+  }
+  /// While it was read its card may have gone to Carry on or to Saved: the page goes after it.
+  private func aim(_ page: StoryPage) {
+    guard page.story != nil, page.after == nil else { return }
+    page.place = goal(of: page)
+    Task {
+      // (what reading has moved is laid out by then, and the page has hardly left yet)
+      try? await Task.sleep(for: .milliseconds(34))
+      guard page.story != nil, page.after == nil else { return }
+      let goal = goal(of: page)
+      if goal != page.place { withAnimation(Move.page) { page.place = goal } }
+    }
+  }
+  private func goal(of page: StoryPage) -> Place {
+    guard let id = page.story?.id else { return below }
+    if let place = place(of: id) { return place }
+    // (Search has no card of it: back into the row it came from)
+    if searching.isOpen, page.place.look == .plain, page.place.box.minY < size.height {
+      return page.place
+    }
+    if tab != .saved, library.stories[id]?.isSaved == true, path.isEmpty {
+      return Place(
+        box: CGRect(x: savedKey.x - 44, y: savedKey.y - 28, width: 88, height: 56), look: .key)
+    }
+    return below
+  }
+  private func ended(_ page: StoryPage) {
+    guard let story = page.story else { return }
+    let after = page.after
+    if page.place.look == .key, after == nil, !page.layer.isOpen { bar.gives(.card) }
+    page.after = nil
+    page.story = nil
+    if let after { after() } else { places.set(story.id, isOut: false) }
+  }
+  /// Where its card can be seen. Under Search and Settings none can.
+  private func place(of id: String) -> Place? {
+    searching.isOut || !path.isEmpty ? nil : places.find(id, on: size)
+  }
+  private var below: Place {
+    Place(box: CGRect(x: 0, y: size.height + 20, width: size.width, height: 200))
+  }
+  /// The middle of the key of Saved, where the bar is now.
+  private var savedKey: CGPoint {
+    let y = size.height - Measure.glass - 32
+    guard !bar.isSmall else { return CGPoint(x: Measure.glass + 29, y: y) }
+    let wide = size.width - 2 * Measure.glass - 74
+    return CGPoint(x: Measure.glass + 4 + (wide - 8) / 6 * 5, y: y)
+  }
+
   /// From the end of a tale to the next one: a page of its own in the place of this one.
   func goOn(to entry: Entry) {
     if let id = entry.storyID, library.stories[id] != nil { return turn(to: id) }
@@ -165,7 +245,9 @@ import Wire
   private func turn(to id: String) {
     Haptics.shared.play(.tap)
     Sounds.shared.play(.slide)
-    withAnimation(Move.page) { story = OpenStory(id: id, from: nil) }
+    if let was = story?.id { places.set(was, isOut: false) }
+    places.set(id, isOut: true)
+    withAnimation(Move.page) { storyPage.story = OpenStory(id: id) }
   }
 
   func search(_ open: Bool) {
@@ -180,8 +262,45 @@ import Wire
       searching.close()
     }
   }
-  /// Where the boat of the opening comes down.
-  @ObservationIgnored var landing: Spot?
+  /// Where the boat of the opening comes down: the river of what was begun last, and how far along it.
+  @ObservationIgnored var landing: (spot: Spot, river: River)?
+  /// On the screen, as long as somebody could see it there. Nil: the middle of the bar.
+  var land: CGPoint? {
+    guard !lock.isLocked, let (spot, river) = landing else { return nil }
+    let box = spot.frame
+    guard box.width > 1, box.minY > 50, box.maxY < size.height - 90 else { return nil }
+    let at = river.mark(in: box.size)
+    return CGPoint(x: box.minX + at.x, y: box.minY + at.y)
+  }
+  /// The first four cards wait under the water.
+  func waitsUnderTheFilm() {
+    guard curtain == .down else { return }
+    for (at, story) in library.browse(.all).prefix(4).enumerated() {
+      places.set(story.id, enters: .dealt(at, from: 300, waits: true))
+    }
+  }
+  func raise(_ now: Curtain) {
+    guard curtain != now, curtain != .up else { return }
+    let isFirst = curtain == .down
+    curtain = now
+    if now == .up {
+      landed += 1
+      if land == nil { bar.gives(.boat) }
+    }
+    if isFirst { forgetEntrances() }
+  }
+  /// New cards are thrown on the table, the first six of them one after another.
+  func deals(_ new: [String], from y: CGFloat) {
+    for (at, id) in new.prefix(6).enumerated() { places.set(id, enters: .dealt(at, from: y)) }
+    forgetEntrances(new)
+  }
+  /// One that nobody had on the screen does not come in later, when somebody scrolls to it.
+  private func forgetEntrances(_ ids: [String]? = nil) {
+    Task {
+      try? await Task.sleep(for: .seconds(1.6))
+      for id in ids ?? library.browse(.all).prefix(4).map(\.id) { places.set(id, enters: nil) }
+    }
+  }
 
   func play(_ episode: Episode) {
     Haptics.shared.play(.tap)
@@ -212,8 +331,10 @@ import Wire
   /// A widget, a control or Siri leads here: whatever lay over it is gone.
   func clear() {
     path = []
-    page.stand(false)
-    story = nil
+    for page in pages {
+      page.layer.stand(false)
+      ended(page)
+    }
     searching.stand(false)
     isSearching = false
     playing.stand(false)
@@ -224,25 +345,105 @@ import Wire
 
   // MARK: What is done to a story, with its Undo
 
+  /// The card at `from`, or wherever it is seen, folds into a boat. With none in sight it is only said.
   func finish(_ story: Story, from: CGRect? = nil) {
-    guard !story.isFinished else { return }
+    guard !story.isFinished else { return places.set(story.id, isOut: false) }
     Haptics.shared.play(.tap)
     Sounds.shared.play(.fold)
-    if let from { folding.away(story, from: from) }
+    let found = isCovered ? nil : place(of: story.id)
+    let place =
+      from.map { box in
+        if let found, abs(found.box.minX - box.minX) < 2, abs(found.box.minY - box.minY) < 2 {
+          return found
+        }
+        return Place(box: box, look: box.height < 130 ? .strip : .card(picture: 120))
+      } ?? found
+    let flies = place.map { flies(story, $0, .fold) } ?? false
+    if !flies { places.set(story.id, isOut: false) }
     var was: Undo?
-    withAnimation(Move.house(500).delay(from == nil ? 0 : 0.4)) { was = store.done(story.id) }
-    guard let was else { return }
-    undo("Done with \(Words.short(story.title))", after: from == nil ? 0 : 520) { [self] in
+    withAnimation(Move.house(500).delay(flies ? 0.4 : 0)) { was = store.done(story.id) }
+    guard let was else { return places.set(story.id, isOut: false) }
+    undo("Done with \(Words.short(story.title))", after: flies ? 520 : 0) { [self] in
       Haptics.shared.play(.tap)
       Sounds.shared.play(.fold)
-      if from != nil { folding.back(story) }
+      guard let flight = flights.back(story.id) else { return put(back: was) }
+      places.set(story.id, isOut: true)
       put(back: was)
+      aim(flight)
     }
   }
-  func remove(_ story: Story) {
+  /// From its page: that folds up into the card first, and the card into the boat.
+  func finishOpen(_ story: Story) {
+    guard !story.isFinished, let page = pages.first(where: { $0.story?.id == story.id }) else {
+      return
+    }
+    let seen = place(of: story.id)
+    let isCard = if case .card? = seen?.look { true } else { false }
+    // (no card of it is in sight: one in the middle of the page)
+    let wide = (size.width - 44) / 2
+    let middle = Place(
+      box: CGRect(
+        x: (size.width - wide) / 2, y: size.height * 0.37, width: wide, height: wide * 1.28),
+      look: .card(picture: 120))
+    let place = isCard ? seen ?? middle : middle
+    page.after = { [self] in finish(story, from: place.box) }
+    page.place = place
+    page.layer.close()
+  }
+  /// The card leaves its place and is moved by `kind`. False: nothing may move.
+  private func flies(_ story: Story, _ place: Place, _ kind: Flight.Kind) -> Bool {
+    guard !Motion.isStill, !Move.isLess else { return false }
+    var picture: UIImage?
+    if case .fold = kind {
+      picture = StoryFace.picture(story, place, album, isNight ? .dark : .light)
+    }
+    places.set(story.id, isOut: true)
+    flights.add(Flight(story, place, kind, picture: picture))
+    return true
+  }
+  private var isNight: Bool {
+    switch library.settings.theme {
+    case .day: false
+    case .night: true
+    case .system: systemIsDark ?? (UITraitCollection.current.userInterfaceStyle == .dark)
+    }
+  }
+  /// The boat comes back to where the card has its place now.
+  private func aim(_ flight: Flight) {
+    Task {
+      try? await Task.sleep(for: .milliseconds(34))
+      if let place = place(of: flight.story.id) { flight.aim(place.box) }
+    }
+  }
+  func comesDown(_ flight: Flight) {
+    flights.end(flight)
+    if case .saved = flight.kind {
+      Haptics.shared.play(.thud)
+      Sounds.shared.play(.plop)
+      bar.gives(.card)
+    }
+    // (in Saved it stays where it was, and says that it was read)
+    withAnimation(flight.time.isBack ? nil : Move.or(.easeOut(duration: 0.2))) {
+      places.set(flight.story.id, isOut: false)
+    }
+  }
+  private var isCovered: Bool { story != nil && page.isOpen || searching.isOut || !path.isEmpty }
+
+  func remove(_ story: Story, pushed: Push? = nil) {
     Haptics.shared.play(.tap)
     Sounds.shared.play(.slide)
-    did("Removed. Search still finds it.") { store.remove(story.id) }
+    var flies = false
+    if !isCovered, let place = place(of: story.id) {
+      let push = pushed ?? Push(x: 0, speed: 900, turn: 0)
+      flies = self.flies(story, place, .off(push))
+    }
+    did("Removed. Search still finds it.", after: flies ? 0.14 : 0) {
+      store.remove(story.id)
+    } back: { [self] in
+      guard let way = flights.side(story.id) else { return }
+      places.set(story.id, isOut: false)
+      places.set(story.id, enters: .side(way))
+    }
   }
   func keep(_ story: Story, _ kept: Bool) {
     if kept {
@@ -251,6 +452,11 @@ import Wire
     } else {
       Haptics.shared.play(.tick)
       Sounds.shared.play(.paper)
+    }
+    if kept, tab == .browse, story.state == .table || story.state == .open, !isCovered,
+      let place = place(of: story.id)
+    {
+      _ = flies(story, place, .saved(savedKey))
     }
     did(
       kept
@@ -263,11 +469,17 @@ import Wire
     Sounds.shared.play(.paper)
     did("Back on the table") { store.putBack(story.id) }
   }
-  private func did(_ text: String, _ deed: () -> Undo?) {
+  private func did(
+    _ text: String, after seconds: Double = 0, _ deed: () -> Undo?,
+    back: @escaping @MainActor @Sendable () -> Void = {}
+  ) {
     var was: Undo?
-    withAnimation(Move.house(500)) { was = deed() }
+    withAnimation(Move.house(500).delay(seconds)) { was = deed() }
     guard let was else { return }
-    undo(text) { [self] in put(back: was) }
+    undo(text) { [self] in
+      back()
+      put(back: was)
+    }
   }
   private func put(back was: Undo) { withAnimation(Move.house(500)) { store.undo(was) } }
 
@@ -342,15 +554,33 @@ import Wire
   @ObservationIgnored var systemIsDark: Bool?
   /// A dark wave rises over the page, and the colours change under it.
   private(set) var wave: Settings.Theme?
+  /// It was pressed again on the way: the wave goes down, and nothing has changed.
+  private(set) var waveFalls = false
+  @ObservationIgnored private var next: Settings.Theme?
   func turn(to theme: Settings.Theme) {
+    if let wave {
+      waveFalls = theme != wave
+      next = theme
+      return
+    }
     guard theme != library.settings.theme else { return }
     guard !Move.isLess, !Motion.isStill else { return store.set(.theme(theme)) }
+    waveFalls = false
     wave = theme
   }
+  /// Night or day again, whichever it is not on its way to.
+  func turnNight(_ isNight: Bool) { turn(night: wave == nil ? !isNight : waveFalls != isNight) }
+  /// It is at the top, or down again.
   func waved() {
-    if let wave { store.set(.theme(wave)) }
-    wave = nil
+    if let wave, !waveFalls {
+      store.set(.theme(wave))
+    } else if let next, next != library.settings.theme {
+      store.set(.theme(next))
+    }
+    (wave, next) = (nil, nil)
   }
+  /// What the switch shows: where the wave leads, from the first moment.
+  func showsNight(_ isNight: Bool) -> Bool { wave == nil || waveFalls ? isNight : !isNight }
 
   func switchLock() {
     if lock.isOn {
@@ -635,6 +865,14 @@ enum Move {
     }
     if down || up || y < 40 { at = y }
   }
+  /// Something came down on it: it gives way, and comes back.
+  enum Weight: Equatable { case boat, card }
+  private(set) var given = 0
+  private(set) var weight = Weight.boat
+  func gives(_ weight: Weight) {
+    self.weight = weight
+    given += 1
+  }
   func open() {
     at = 0
     if isSmall { withAnimation(Move.house(450)) { isSmall = false } }
@@ -645,23 +883,15 @@ enum Move {
   }
 }
 
-/// The card that is being folded, one at a time. A newer one takes its place.
-@MainActor @Observable final class Folding {
-  struct Card: Identifiable, Equatable {
-    let id = UUID()
-    let story: Story
-    let from: CGRect
-    var isBack = false
-  }
-  private(set) var card: Card?
-  @ObservationIgnored private var was: [String: CGRect] = [:]
-  func away(_ story: Story, from: CGRect) {
-    was = [story.id: from]
-    card = Motion.isStill || Move.isLess ? nil : Card(story: story, from: from)
-  }
-  func back(_ story: Story) {
-    guard let from = was[story.id], !Motion.isStill, !Move.isLess else { return }
-    card = Card(story: story, from: from, isBack: true)
-  }
-  func ended(_ id: UUID) { if card?.id == id { card = nil } }
+/// The page of a story, and the place it came out of and goes back to.
+@MainActor @Observable final class StoryPage: Identifiable {
+  let id: Int
+  let layer = Layer { Move.page }
+  fileprivate(set) var story: Desk.OpenStory?
+  fileprivate(set) var place = Place(box: .zero)
+  /// The newer one lies over the other.
+  fileprivate(set) var order = 0
+  /// What happens once it is folded up.
+  @ObservationIgnored fileprivate var after: (() -> Void)?
+  init(_ id: Int) { self.id = id }
 }

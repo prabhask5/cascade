@@ -15,6 +15,8 @@ nonisolated struct River {
   var inset: CGFloat = 12
   var colours = Tone.parts
   var ink = Tone.ink
+  /// The boat of the opening has not come down on it yet.
+  var isBare = false
 
   /// Where a place on the river is, in a room of this size.
   func point(_ at: Double, in size: CGSize) -> CGPoint {
@@ -60,12 +62,16 @@ nonisolated struct River {
         run(0.004, max(0.005, place), in: size), with: .color(ink),
         style: .init(lineWidth: heard, lineCap: .round, lineJoin: .round))
     }
-    let here = point(place, in: size)
+    guard !isBare else { return }
     let (before, after) = (point(place - 0.012, in: size), point(place + 0.012, in: size))
     let lean = atan2(after.y - before.y, after.x - before.x) * 0.8
     Self.boat(
-      in: pen, at: CGPoint(x: here.x, y: here.y - boat * 0.36 - heard * 0.3), half: boat,
-      lean: Double(lean))
+      in: pen, at: mark(in: size), half: boat, lean: Double(lean))
+  }
+  /// The middle of the boat.
+  func mark(in size: CGSize) -> CGPoint {
+    let here = point(place, in: size)
+    return CGPoint(x: here.x, y: here.y - boat * 0.36 - heard * 0.3)
   }
 
   /// The paper boat, flat: sail of two sheets, hull of two.
@@ -96,11 +102,13 @@ struct StillRiver: View {
   let river: River
   init(_ river: River) { self.river = river }
   /// A small one of one thing, as on Carry on.
-  init(place: Double, boat: CGFloat = 13, line: CGFloat = 8, colour: Color = Tone.sea.opacity(0.55))
-  {
+  init(
+    place: Double, boat: CGFloat = 13, line: CGFloat = 8, colour: Color = Tone.sea.opacity(0.55),
+    isBare: Bool = false
+  ) {
     river = River(
       place: place, swing: line * 0.9, line: line, heard: line * 0.34, boat: boat,
-      inset: boat + 1, colours: [colour])
+      inset: boat + 1, colours: [colour], isBare: isBare)
   }
   var body: some View {
     Canvas { pen, size in river.draw(in: pen, size) }.accessibilityHidden(true)

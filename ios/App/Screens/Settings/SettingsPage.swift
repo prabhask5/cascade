@@ -75,10 +75,13 @@ private struct SettingsList: View {
         }
       }
       RowGroup {
-        RowSwitch("Night", "Follows your phone unless you change it.", isOn: scheme == .dark) {
+        RowSwitch(
+          "Night", "Follows your phone unless you change it.",
+          isOn: desk.showsNight(scheme == .dark)
+        ) {
           Haptics.shared.play(.rise)
           Sounds.shared.play(.wave)
-          desk.turn(night: scheme != .dark)
+          desk.turnNight(scheme == .dark)
         }
         .accessibilityIdentifier("night")
         RowKey("Sources", Words.sources(store.library.sources)) { desk.show(.sources) }

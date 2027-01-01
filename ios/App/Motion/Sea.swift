@@ -307,6 +307,8 @@ nonisolated struct OpeningFilm: Sendable {
   private static let place = -29.0
   /// From here on the page is seen behind the water.
   static let over = 1405.0
+  /// The boat leaves the water.
+  static let leaps = 1990.0
   private var from: (V3, Double)?
   /// How fast it fell with the water when it leapt, in pt a millisecond.
   private var fell = 0.0
@@ -334,7 +336,7 @@ nonisolated struct OpeningFilm: Sendable {
     let c = mix(-0.5, 1.3, seg(ms, 760, 1400)) * w
     sea.swell = (c, w * 0.38, hole ? 0 : h * 0.12 * swell)
     let x = mix(-120, w * 0.44, eo(seg(ms, 260, 1080))) + eio(seg(ms, 1200, 1900)) * w * 0.1
-    let lp = seg(ms, 1990, 2440)
+    let lp = seg(ms, Self.leaps, 2440)
     var b = sea.boats[0]
     if lp <= 0 {
       from = nil

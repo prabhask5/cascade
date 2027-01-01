@@ -26,7 +26,6 @@ nonisolated enum SeaScene: Hashable, Sendable {
   @ObservationIgnored fileprivate var thrown = false
   /// 0 to 1, of the sound that plays.
   @ObservationIgnored var loudness = 0.0
-  @ObservationIgnored var tilt = CGSize.zero
 
   /// The boat goes further with each digit.
   func digits(_ count: Int) {
@@ -52,6 +51,8 @@ nonisolated enum SeaScene: Hashable, Sendable {
   }
   /// The three falls of the first copy.
   func step(_ step: Int) { self.step = min(2, max(0, step)) }
+  /// Something fell on it, in its middle.
+  func touched() { splashes.append((0.5, 1.7)) }
   /// The boat of a pull leaves, and comes back.
   func leaves() { goal = 1.4 }
   func returns() {
@@ -144,11 +145,11 @@ struct SeaView: View {
       model.splashes = []
       model.lamp += (model.lampGoal - model.lamp) * min(1, dt * 5)
       if !moves { model.lamp = model.lampGoal }
-      now0.lean = (Double(model.tilt.width), Double(model.tilt.height))
       for i in now0.waters.indices where scene == .player {
         now0.waters[i].a = parts.waters[i].a * (0.42 + 0.9 * model.loudness)
       }
     }
+    if moves { now0.lean = Lean.shared.now() }
     for i in now0.boats.indices where i < parts.drift.count && parts.drift[i] != 0 {
       now0.boats[i].x += parts.drift[i] * dt
       if now0.boats[i].x > size.width + 60 {
