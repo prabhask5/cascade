@@ -132,12 +132,15 @@ export const changeSource = (id: string, change: { enabled?: boolean; title?: st
   save(id, change);
 
 export async function removeFeed(id: string): Promise<void> {
-  const { data } = await adminClient()
-    .from("cr_sources")
-    .select("kind")
-    .eq("user_id", owner())
-    .eq("id", id)
-    .maybeSingle();
+  const data = check(
+    await adminClient()
+      .from("cr_sources")
+      .select("kind")
+      .eq("user_id", owner())
+      .eq("id", id)
+      .maybeSingle(),
+    "read the source",
+  );
   if (!data) throw new ApiError("not_found", "There is no such source.");
   if (data.kind !== "feed")
     throw new ApiError("bad_request", "A built-in source is switched off, not taken away.");
@@ -146,12 +149,15 @@ export async function removeFeed(id: string): Promise<void> {
 
 /** Checks one feed now. */
 export async function checkFeed(id: string): Promise<Source> {
-  const { data } = await adminClient()
-    .from("cr_sources")
-    .select("id, kind, title, address, etag, last_modified")
-    .eq("user_id", owner())
-    .eq("id", id)
-    .maybeSingle();
+  const data = check(
+    await adminClient()
+      .from("cr_sources")
+      .select("id, kind, title, address, etag, last_modified")
+      .eq("user_id", owner())
+      .eq("id", id)
+      .maybeSingle(),
+    "read the source",
+  );
   if (!data) throw new ApiError("not_found", "There is no such source.");
   if (data.kind !== "feed")
     throw new ApiError("bad_request", "Only feeds are checked one at a time.");

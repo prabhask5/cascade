@@ -148,13 +148,16 @@ export async function bodies(ids: string[]): Promise<Body[]> {
 
 /** Where a picture is from, if it belongs to a text that is here. */
 export async function pictureUrl(hashed: string): Promise<string | null> {
-  const { data } = await adminClient()
-    .from("cr_bodies")
-    .select("pictures")
-    .eq("user_id", owner())
-    .contains("pictures", JSON.stringify([{ hash: hashed }]))
-    .limit(1);
-  const list = (data?.[0]?.pictures ?? []) as Picture[];
+  const rows = check(
+    await adminClient()
+      .from("cr_bodies")
+      .select("pictures")
+      .eq("user_id", owner())
+      .contains("pictures", JSON.stringify([{ hash: hashed }]))
+      .limit(1),
+    "look for the picture",
+  );
+  const list = (rows[0]?.pictures ?? []) as Picture[];
   return list.find((p) => p.hash === hashed)?.url ?? null;
 }
 
@@ -169,12 +172,14 @@ export async function make(entry: Entry): Promise<Made> {
 }
 
 export async function catalogueEntry(key: string): Promise<Entry | null> {
-  const { data } = await adminClient()
-    .from("cr_catalogue")
-    .select("key, kind, title, author, class, url, file")
-    .eq("key", key)
-    .maybeSingle();
-  return data as Entry | null;
+  return check(
+    await adminClient()
+      .from("cr_catalogue")
+      .select("key, kind, title, author, class, url, file")
+      .eq("key", key)
+      .maybeSingle(),
+    "look in the catalogue",
+  ) as Entry | null;
 }
 
 /** Says a source's trouble as an answer of this API. */
