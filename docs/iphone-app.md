@@ -95,19 +95,45 @@ The server lets go of its copy after two weeks. A download in the background ask
 
 Every failure is `{"error": {"code": "…", "message": "…"}}`: a word to act on, and a sentence that can be shown as it is. `429` and `503` come with `Retry-After`, in seconds: ask again no sooner.
 
-| Code             | Status | What to do                                                          |
-| ---------------- | ------ | ------------------------------------------------------------------- |
-| `bad_request`    | 400    | What was sent is not as described: a mistake in the app             |
-| `unauthorized`   | 401    | The token is not known or was stopped: ask for another              |
-| `forbidden`      | 403    | A token may not do this                                             |
-| `not_found`      | 404    | It is not there (any longer), or there is no such address           |
-| `conflict`       | 409    | It cannot be done as things are; the message says why               |
-| `rate_limited`   | 429    | Wait as long as `Retry-After` says                                  |
-| `internal_error` | 500    | Try again later                                                     |
-| `upstream_error` | 503    | Supabase, or a source, did not answer: as with no answer            |
-| `not_configured` | 503    | Cascade has not been set up yet: `GET /instance` says how far it is |
+| Code                            | Status | What to do                                                          |
+| ------------------------------- | ------ | ------------------------------------------------------------------- |
+| `bad_request`                   | 400    | What was sent is not as described: a mistake in the app             |
+| `unauthorized`                  | 401    | The token is not known or was stopped: ask for another              |
+| `forbidden`                     | 403    | That is a browser's alone                                           |
+| `needs_proof`, `wrong_passcode` | 403    | Part 8                                                              |
+| `wait`                          | 429    | Part 8                                                              |
+| `not_found`                     | 404    | It is not there (any longer), or there is no such address           |
+| `conflict`                      | 409    | It cannot be done as things are; the message says why               |
+| `rate_limited`                  | 429    | Wait as long as `Retry-After` says                                  |
+| `internal_error`                | 500    | Try again later                                                     |
+| `upstream_error`                | 503    | Supabase, or a source, did not answer: as with no answer            |
+| `not_configured`                | 503    | Cascade has not been set up yet: `GET /instance` says how far it is |
 
-## 8. The rest
+## 8. What needs the passcode
+
+Who may come in is not for a token alone: a program that found one must get no further with it. An app does these too, with the web app's passcode in the body of the very request:
+
+```json
+{ "name": "Watch", "proof": { "passcode": "123456" } }
+```
+
+| Request                                                  |                                                                                                         |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `POST /tokens`, `DELETE /tokens/{id}`                    | Makes a token, stops one. `GET /tokens` needs no passcode, and marks the app's own with `current: true` |
+| `DELETE /devices/{id}`                                   | Signs a device out                                                                                      |
+| `POST /auth/passkeys/read`, `DELETE /auth/passkeys/{id}` | The passkeys. A new one is made in the web app, because it belongs to its address                       |
+| `POST /auth/passcode/change`                             | `passcode` and `confirm`. Nobody is signed out by it, and every token goes on working                   |
+| `POST /auth/logout`                                      | Signs the app out: its token is stopped                                                                 |
+| `POST /auth/logout-everywhere`                           | Ends every session. Tokens go on working                                                                |
+| `POST /setup/migrate`, `POST /setup/sql/read`            | For _Connection_: updates the tables; the SQL to paste where the server can't                           |
+
+- **Ask for it each time, and keep it nowhere.** `passcode.length` of `/instance` says how many digits to draw; the last one sends it.
+- `403 needs_proof`: none was sent. `403 wrong_passcode`: _Not that one._ `429 wait`: too many wrong ones, everybody's together; `Retry-After` counts down, and `error.wrong` says whether this one was looked at. **None of them is a `401`**: that still means that the token was stopped.
+- Send it once. After no answer look what is there before you ask again, or there are two tokens.
+- After signing out, keep the token until there is a `200`, or a `401` to the next request. A failure or no answer says nothing: a token that was not stopped goes on working.
+- A server from before this has no `proof` in `/instance` and refuses all of it.
+
+## 9. The rest
 
 | For                          | Routes                                                                                                     |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -118,4 +144,4 @@ Every failure is `{"error": {"code": "…", "message": "…"}}`: a word to act o
 | Who is signed in, and tokens | `GET /devices`, `GET /tokens`                                                                              |
 | All of it as one file        | `GET /export`, `POST /import`                                                                              |
 
-A token cannot sign in or out, change the passcode or passkeys, change the Supabase connection, or make and stop tokens: those are done in the web app, and answer `403`.
+What a token can't do, with the passcode neither: make a passkey, have a browser's session, and set up another Supabase connection. Those answer `403 forbidden`.
